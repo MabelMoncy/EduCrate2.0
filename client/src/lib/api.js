@@ -325,14 +325,19 @@ export const deletePYQ = async (id) => {
   return response.json();
 };
 
-export const uploadPYQ = async (formData) => {
+export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
+  const headers = {
+    'X-CSRF-Token': getCsrfToken(),
+    ...(await authHeaders()),
+  };
+  if (adminUpload) {
+    headers['X-Admin-Upload'] = 'true';
+  }
+
   const response = await fetch(`${API_URL}/pyq`, {
     method: 'POST',
     // Do NOT set Content-Type header so browser adds boundary
-    headers: {
-      'X-CSRF-Token': getCsrfToken(),
-      ...(await authHeaders()),
-    },
+    headers,
     credentials: 'include',
     body: formData,
   });

@@ -765,6 +765,87 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         await runCheck(rejectPYQ);
       });
     });
+
+    describe('PYQ moderation status isolation (student vs admin upload)', () => {
+      const pdfFile = {
+        originalname: 'paper.pdf',
+        mimetype: 'application/pdf',
+        size: 512,
+        buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+      };
+
+      it('marks student portal upload as pending even if browser also has an admin cookie session', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'dual-session-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Dual Session PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: {}, // No x-admin-upload header (student portal)
+          file: pdfFile,
+          user: { _id: 'admin-cookie-user', role: 'admin' },
+          firebaseUser: { uid: 'student-firebase-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'pending');
+        assert.equal(savedDoc.uploadedByRole, 'student');
+        assert.equal(savedDoc.uploadedBy, 'student-firebase-uid');
+      });
+
+      it('publishes immediately only when verified admin sends x-admin-upload: true', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'admin-panel-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Admin Panel PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: { 'x-admin-upload': 'true' },
+          file: pdfFile,
+          user: { _id: 'admin-cookie-user', role: 'admin' },
+          firebaseUser: { uid: 'student-firebase-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'published');
+        assert.equal(savedDoc.uploadedByRole, 'admin');
+        assert.equal(savedDoc.uploadedBy, 'admin');
+      });
+
+      it('ignores forged x-admin-upload header when req.user is absent (student remains pending)', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'forged-header-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Forged Admin Upload', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: { 'x-admin-upload': 'true' },
+          file: pdfFile,
+          user: null,
+          firebaseUser: { uid: 'student-attacker-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'pending');
+        assert.equal(savedDoc.uploadedByRole, 'student');
+        assert.equal(savedDoc.uploadedBy, 'student-attacker-uid');
+      });
+    });
   });
 });
 

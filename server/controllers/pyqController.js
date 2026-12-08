@@ -96,7 +96,8 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error('File upload to storage failed. Please try again.');
     }
 
-    const isAdmin = !!req.user;
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdmin = !!req.user && requestedAdminMode;
     const uid = isAdmin ? 'admin' : req.firebaseUser.uid;
     const role = isAdmin ? 'admin' : 'student';
     const status = isAdmin ? 'published' : 'pending';

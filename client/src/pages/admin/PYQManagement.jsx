@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye } from 'lucide-react';
+import { useSearchParams, useOutletContext } from 'react-router-dom';
+import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ } from '../../lib/api';
 import PYQUploadModal from '../../components/PYQUploadModal';
@@ -7,29 +8,44 @@ import PYQViewerModal from '../../components/PYQViewerModal';
 
 export default function PYQManagement() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const outletContext = useOutletContext() || {};
+  const { refreshPendingCount } = outletContext;
   const [pyqs, setPyqs] = useState([]);
   const [pendingPyqs, setPendingPyqs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewPyq, setPreviewPyq] = useState(null);
-  const [activeTab, setActiveTab] = useState('published');
+  const initialTab = searchParams.get('tab') === 'pending' ? 'pending' : 'published';
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab === 'pending' || paramTab === 'published') {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
 
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+      setError('');
       const [publishedData, pendingData] = await Promise.all([
         getPYQs(),
         getPendingPYQs(),
       ]);
       setPyqs(Array.isArray(publishedData) ? publishedData : []);
       setPendingPyqs(Array.isArray(pendingData) ? pendingData : []);
+      if (refreshPendingCount) refreshPendingCount();
     } catch (err) {
       console.error('[PYQManagement] fetch error:', err);
+      setError(err.message || 'Failed to load PYQs.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshPendingCount]);
 
   useEffect(() => {
     if (user) {
@@ -44,6 +60,7 @@ export default function PYQManagement() {
       await deletePYQ(id);
       setPyqs(prev => prev.filter(p => p._id !== id));
       setPendingPyqs(prev => prev.filter(p => p._id !== id));
+      if (refreshPendingCount) refreshPendingCount();
     } catch (err) {
       console.error(err);
       alert(err.message || 'Failed to delete PYQ');
@@ -97,13 +114,13 @@ export default function PYQManagement() {
 
       <div className="flex items-center gap-4 border-b border-white/10 mb-6 pb-2">
         <button
-          onClick={() => setActiveTab('published')}
+          onClick={() => { setActiveTab('published'); setSearchParams({}); }}
           className={`pb-2 px-2 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'published' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-textMuted hover:text-white'}`}
         >
           Published ({pyqs.length})
         </button>
         <button
-          onClick={() => setActiveTab('pending')}
+          onClick={() => { setActiveTab('pending'); setSearchParams({ tab: 'pending' }); }}
           className={`pb-2 px-2 text-sm font-semibold transition-colors border-b-2 flex items-center gap-2 ${activeTab === 'pending' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-textMuted hover:text-white'}`}
         >
           Pending Approval 
@@ -112,6 +129,13 @@ export default function PYQManagement() {
           )}
         </button>
       </div>
+
+      {error && (
+        <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+          <AlertCircle size={18} />
+          {error}
+        </div>
+      )}
 
       <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden">
         {loading ? (

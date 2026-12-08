@@ -70,7 +70,7 @@ export default function PYQUploadModal({
         data.append(key, formData[key]);
       });
 
-      await uploadPYQ(data);
+      await uploadPYQ(data, { adminUpload: isAdmin });
       setShowSuccess(true);
     } catch (err) {
       console.error(err);
