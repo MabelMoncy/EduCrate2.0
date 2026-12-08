@@ -5,7 +5,7 @@ import { BookOpen, FolderHeart, UploadCloud, FileText, Eye, Download, Trash2, Lo
 import axios from 'axios';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export default function Library() {
   const [activeTab, setActiveTab] = useState('bookmarks'); // 'bookmarks', 'uploads'

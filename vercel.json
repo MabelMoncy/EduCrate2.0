@@ -15,23 +15,31 @@
   ],
   "routes": [
     {
+      "src": "/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+      },
+      "continue": true
+    },
+    {
       "src": "/api/(.*)",
       "dest": "server/server.js"
     },
     {
-      "src": "/(.*)",
-      "dest": "client/$1"
-    }
-  ],
-  "headers": [
+      "src": "/assets/(.*)",
+      "dest": "client/assets/$1"
+    },
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
-      ]
+      "src": "/(.*\\.(?:js|css|png|jpg|jpeg|gif|svg|ico|webp|webm|woff|woff2|txt|webmanifest|json))$",
+      "dest": "client/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "client/index.html"
     }
   ],
   "crons": [

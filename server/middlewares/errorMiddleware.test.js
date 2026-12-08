@@ -61,3 +61,52 @@ test('errorHandler sanitizes req.method, req.originalUrl, err.message, and err.s
     console.error = originalConsoleError;
   }
 });
+
+test('errorHandler returns 413 for Multer LIMIT_FILE_SIZE and 400 for other Multer/fileFilter errors', () => {
+  const prevEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const makeRes = () => ({
+      statusCode: 200,
+      body: null,
+      status(code) { this.statusCode = code; },
+      json(data) { this.body = data; },
+    });
+
+    const req = { method: 'POST', originalUrl: '/api/resources', ip: '1.2.3.4' };
+
+    // LIMIT_FILE_SIZE -> 413 with message exposed (not masked as 500)
+    const res413 = makeRes();
+    const sizeErr = Object.assign(new Error('File too large'), {
+      name: 'MulterError',
+      code: 'LIMIT_FILE_SIZE',
+    });
+    errorHandler(sizeErr, req, res413, () => {});
+    assert.equal(res413.statusCode, 413);
+    assert.equal(res413.body.message, 'File too large');
+
+    // Other MulterError -> 400
+    const resMulter400 = makeRes();
+    const fieldErr = Object.assign(new Error('Unexpected field'), {
+      name: 'MulterError',
+      code: 'LIMIT_UNEXPECTED_FILE',
+    });
+    errorHandler(fieldErr, req, resMulter400, () => {});
+    assert.equal(resMulter400.statusCode, 400);
+    assert.equal(resMulter400.body.message, 'Unexpected field');
+
+    // fileFilter PDF error -> 400
+    const resFilter400 = makeRes();
+    errorHandler(new Error('Only PDF files are allowed!'), req, resFilter400, () => {});
+    assert.equal(resFilter400.statusCode, 400);
+    assert.equal(resFilter400.body.message, 'Only PDF files are allowed!');
+
+    // CORS error -> 403
+    const resCors403 = makeRes();
+    errorHandler(new Error('Not allowed by CORS'), req, resCors403, () => {});
+    assert.equal(resCors403.statusCode, 403);
+    assert.equal(resCors403.body.message, 'Not allowed by CORS');
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+});

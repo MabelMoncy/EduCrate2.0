@@ -57,10 +57,11 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error('Only valid PDF files are allowed');
     }
 
-    const MAX_BYTES = 10 * 1024 * 1024;
+    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
     if (file.size > MAX_BYTES) {
       res.status(400);
-      throw new Error('File size must not exceed 10 MB');
+      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
     }
 
     // Malware scan — same ClamAV check that uploadResource performs

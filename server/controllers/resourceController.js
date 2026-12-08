@@ -416,10 +416,11 @@ const uploadResource = async (req, res, next) => {
     }
 
     // ── 6. File size guard ────────────────────────────────────────────────────
-    const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024; // 4 MB on Vercel serverless, 10 MB elsewhere
     if (file.size > MAX_BYTES) {
       res.status(400);
-      throw new Error('File size must not exceed 10 MB');
+      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
     }
 
     // ── 7. Build a structured storage folder & key ───────────────────────────

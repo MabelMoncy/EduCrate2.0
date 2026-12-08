@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 
 // ── Tab constants ──────────────────────────────────────────────────────────────
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 const TAB_NOTES = 'notes';
 
 export default function Semester() {
@@ -157,7 +158,7 @@ export default function Semester() {
   useEffect(() => {
     if (isSignedIn && firebaseUser) {
       firebaseUser.getIdToken().then(token => {
-        axios.get(`${import.meta.env.VITE_API_URL}/students/me/bookmarks`, {
+        axios.get(`${API_URL}/students/me/bookmarks`, {
           headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
           setSavedResourceIds(new Set(res.data.map(r => r._id)));
@@ -173,7 +174,7 @@ export default function Semester() {
     }
     try {
       const token = await firebaseUser?.getIdToken();
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/resources/${resource._id}/bookmark`, {}, {
+      const res = await axios.post(`${API_URL}/resources/${resource._id}/bookmark`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSavedResourceIds(prev => {
@@ -191,7 +192,7 @@ export default function Semester() {
     if (!window.confirm(`Delete "${resource.title}"? This cannot be undone.`)) return;
     try {
       const token = await firebaseUser.getIdToken();
-      await axios.delete(`${import.meta.env.VITE_API_URL}/resources/${resource._id}`, {
+      await axios.delete(`${API_URL}/resources/${resource._id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       // Remove from local notes state

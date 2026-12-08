@@ -3,6 +3,9 @@ import { Loader2, X, CheckCircle } from 'lucide-react';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { uploadPYQ } from '../lib/api';
 
+const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 4;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+
 export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) {
   const [uploading, setUploading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -18,9 +21,33 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
 
   const subjectsForSemester = getSubjectsForSemester(formData.semester);
 
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (!selected) {
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    if (selected.type !== 'application/pdf') {
+      alert('Only PDF files are allowed.');
+      e.target.value = '';
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    if (selected.size > MAX_FILE_SIZE_BYTES) {
+      alert(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB} MB.`);
+      e.target.value = '';
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    setFormData({ ...formData, file: selected });
+  };
+
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!formData.file) return alert('Please select a PDF file.');
+    if (formData.file.size > MAX_FILE_SIZE_BYTES) {
+      return alert(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB} MB.`);
+    }
     
     setUploading(true);
     try {
@@ -130,11 +157,13 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
               </div>
 
               <div>
-                <label className="block text-sm text-gray-400 mb-1">PDF File</label>
+                <label className="block text-sm text-gray-400 mb-1">
+                  PDF File <span className="text-xs text-textMuted font-normal">(max {MAX_FILE_SIZE_MB} MB)</span>
+                </label>
                 <input 
                   type="file" 
-                  accept=".pdf"
-                  onChange={e => setFormData({ ...formData, file: e.target.files[0] })}
+                  accept=".pdf,application/pdf"
+                  onChange={handleFileChange}
                   className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-500/10 file:text-indigo-400 hover:file:bg-indigo-500/20 transition-all cursor-pointer" 
                   required 
                 />
