@@ -33,6 +33,7 @@ export default function Account() {
   const [bookmarks, setBookmarks] = useState([]);
   
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [resubmitPyq, setResubmitPyq] = useState(null);
   const [previewPYQ, setPreviewPYQ] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
   
@@ -59,9 +60,10 @@ export default function Account() {
         axios.get('/api/students/me/bookmarks', config)
       ]);
       
-      setUploadedPYQs(pyqsRes.data);
-      setUploadedNotes(notesRes.data);
-      setBookmarks(bookmarksRes.data.filter((v,i,a) => a.findIndex(t => (t._id === v._id)) === i));
+      setUploadedPYQs(Array.isArray(pyqsRes.data) ? pyqsRes.data : []);
+      setUploadedNotes(Array.isArray(notesRes.data) ? notesRes.data : []);
+      const rawBookmarks = Array.isArray(bookmarksRes.data) ? bookmarksRes.data.filter(Boolean) : [];
+      setBookmarks(rawBookmarks.filter((v, i, a) => a.findIndex(t => t._id === v._id) === i));
     } catch (err) {
       console.error('Failed to fetch account data:', err);
     } finally {
@@ -70,9 +72,12 @@ export default function Account() {
   }, [firebaseUser]);
 
   useEffect(() => {
-    if (!firebaseUser) return;
+    if (!firebaseUser || emailVerificationRequired) {
+      setLoading(false);
+      return;
+    }
     fetchAllData();
-  }, [firebaseUser, fetchAllData]);
+  }, [firebaseUser, emailVerificationRequired, fetchAllData]);
 
   const handleLogout = async () => {
     await logout();
@@ -113,6 +118,7 @@ export default function Account() {
       setUploadedPYQs(prev => prev.filter(p => p._id !== id));
     } catch (err) {
       console.error(err);
+      alert(err.response?.data?.message || 'Failed to delete PYQ. Please try again.');
     }
   };
 
@@ -259,6 +265,22 @@ export default function Account() {
           </div>
         </div>
 
+        {!firebaseUser && user ? (
+          <div className="bg-surface border border-white/10 rounded-2xl p-8 text-center">
+            <h2 className="text-xl font-bold text-white mb-2">Admin Account Active</h2>
+            <p className="text-sm text-textMuted mb-6">
+              You are signed in as an administrator ({user.email}). Student uploads and bookmarks are available when signed in with a student Google account.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
+            >
+              Open Admin Control Center
+            </button>
+          </div>
+        ) : (
+        <>
         {/* TAB BAR */}
         <div className="flex space-x-2 border-b border-white/5 mb-8 pb-2 overflow-x-auto hide-scrollbar sticky top-16 bg-[#0f1523] z-10 pt-2">
           <button onClick={() => setActiveTab('overview')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'overview' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
@@ -357,7 +379,13 @@ export default function Account() {
                           
                           <div className="flex items-center gap-2">
                             {item.status === 'rejected' && (
-                              <button onClick={() => setShowUploadModal(true)} className="px-4 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold transition-colors flex items-center justify-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setResubmitPyq(item);
+                                  setShowUploadModal(true);
+                                }}
+                                className="px-4 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold transition-colors flex items-center justify-center gap-2"
+                              >
                                 <RefreshCw size={16} /> Resubmit
                               </button>
                             )}
@@ -390,7 +418,7 @@ export default function Account() {
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <UploadCloud size={48} className="opacity-20 mb-4" />
                       <p>You haven&apos;t uploaded any study notes yet.</p>
-                      <button onClick={() => navigate('/library')} className="text-indigo-400 text-sm mt-3 hover:underline">Go to Library to upload notes</button>
+                      <button onClick={() => navigate('/')} className="text-indigo-400 text-sm mt-3 hover:underline">Browse Semesters to upload notes</button>
                     </div>
                   ) : (
                     <div className="divide-y divide-white/5">
@@ -462,6 +490,8 @@ export default function Account() {
             )}
           </div>
         )}
+        </>
+        )}
       </div>
 
       {/* Edit Profile Modal */}
@@ -516,7 +546,11 @@ export default function Account() {
 
       {showUploadModal && (
         <PYQUploadModal 
-          onClose={() => setShowUploadModal(false)}
+          initialData={resubmitPyq}
+          onClose={() => {
+            setShowUploadModal(false);
+            setResubmitPyq(null);
+          }}
           onSuccess={fetchAllData}
         />
       )}

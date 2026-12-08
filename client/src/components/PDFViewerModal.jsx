@@ -326,13 +326,36 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
             </div>
           </div>
         ) : showViewer ? (
-          /* Native browser PDF viewer via iframe */
-          <iframe
-            src={blobUrl}
-            title={title}
-            className="w-full h-full border-0"
-            onError={() => setIframeFailed(true)}
-          />
+          /* Native browser PDF viewer via iframe + mobile helper banner */
+          <div className="flex flex-col w-full h-full">
+            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-indigo-500/10 border-b border-indigo-500/20 text-xs text-indigo-200">
+              <span>Preview blank on mobile?</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {externalUrl && (
+                  <button
+                    type="button"
+                    onClick={handleOpenInDrive}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white font-medium"
+                  >
+                    Open in Drive
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primaryHover text-white font-medium"
+                >
+                  Download
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={blobUrl}
+              title={title}
+              className="w-full flex-1 border-0"
+              onError={() => setIframeFailed(true)}
+            />
+          </div>
         ) : null}
       </main>
     </div>

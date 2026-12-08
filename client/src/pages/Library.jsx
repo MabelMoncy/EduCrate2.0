@@ -31,8 +31,9 @@ export default function Library() {
         
         if (activeTab === 'bookmarks') {
           const res = await axios.get(`${API_URL}/students/me/bookmarks`, config);
+          const rawBookmarks = Array.isArray(res.data) ? res.data.filter(Boolean) : [];
           // ensure no duplicates from previous backend bug
-          const uniqueBookmarks = res.data.filter((v,i,a) => a.findIndex(t => (t._id === v._id)) === i);
+          const uniqueBookmarks = rawBookmarks.filter((v, i, a) => a.findIndex(t => t._id === v._id) === i);
           setBookmarks(uniqueBookmarks);
         } else if (activeTab === 'uploads') {
           const res = await axios.get(`${API_URL}/resources/me/uploads`, config);

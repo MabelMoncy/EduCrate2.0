@@ -253,7 +253,7 @@ const getResourceFileUrl = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -283,7 +283,7 @@ const streamResourceFile = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -335,14 +335,21 @@ const uploadResource = async (req, res, next) => {
       res.status(400);
       throw new Error('Please upload a PDF file');
     }
-    if (!title || !title.trim()) {
+    if (!title || typeof title !== 'string' || !title.trim()) {
       res.status(400);
       throw new Error('Title is required');
     }
-    // description is optional — no validation needed
+    const cleanTitle = stripHtml(title.trim()).substring(0, 200);
+    if (!cleanTitle.trim()) {
+      res.status(400);
+      throw new Error('Title is required');
+    }
+    const cleanDescription = typeof description === 'string' && description.trim()
+      ? stripHtml(description.trim()).substring(0, 1000)
+      : '';
 
     // ── 2. Semester allowlist validation ─────────────────────────────────────
-    if (!semester || !VALID_SEMESTERS.includes(semester)) {
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
       res.status(400);
       throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
     }
@@ -354,7 +361,7 @@ const uploadResource = async (req, res, next) => {
     }
 
     // ── 4. Subject allowlist validation (only for configured semesters) ───────
-    if (!subject || !subject.trim()) {
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
       res.status(400);
       throw new Error('Subject is required');
     }
@@ -446,8 +453,8 @@ const uploadResource = async (req, res, next) => {
     // ── 9. Persist metadata in MongoDB ───────────────────────────────────────
     const resource = await Resource.create({
       // M16 — strip HTML tags before persisting (defence-in-depth against stored XSS)
-      title: stripHtml(title.trim()).substring(0, 200),
-      description: description ? stripHtml(description.trim()).substring(0, 1000) : '',
+      title: cleanTitle,
+      description: cleanDescription,
       semester,
       subject,
       type,
@@ -524,13 +531,19 @@ const updateResourcePin = async (req, res, next) => {
       throw new Error('isPinned must be a boolean');
     }
 
+    const existing = await Resource.findById(req.params.id);
+    if (!existing || existing.isDeleted) {
+      res.status(404);
+      throw new Error('Resource not found');
+    }
+
     const resource = await Resource.findByIdAndUpdate(
       req.params.id,
       { isPinned },
       { new: true, runValidators: true }
     );
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -550,7 +563,7 @@ const updateResourcePin = async (req, res, next) => {
 const toggleBookmark = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -586,19 +599,32 @@ const toggleBookmark = async (req, res, next) => {
 const getMyBookmarks = async (req, res, next) => {
   try {
     const student = await Student.findOne({ firebaseUid: req.student.firebaseUid })
-      .populate('savedResources');
-    res.json(student.savedResources || []);
+      .populate({
+        path: 'savedResources',
+        match: { isDeleted: false },
+        select: '-fileUrl',
+      });
+    if (!student) {
+      res.status(404);
+      throw new Error('Student not found');
+    }
+    res.json((student.savedResources || []).filter(Boolean));
   } catch (error) {
     next(error);
   }
 };
 
 // ── @desc    Get My Uploads                                                ────
-// ── @route   GET /api/resources/my-uploads                                 ────
+// ── @route   GET /api/resources/me/uploads                                 ────
 // ── @access  Firebase User                                                 ────
 const getMyUploads = async (req, res, next) => {
   try {
-    const resources = await Resource.find({ uploadedBy: req.firebaseUser.uid }).sort({ createdAt: -1 });
+    const resources = await Resource.find({
+      uploadedBy: req.firebaseUser.uid,
+      isDeleted: false,
+    })
+      .select('-fileUrl')
+      .sort({ createdAt: -1 });
     res.json(resources);
   } catch (error) {
     next(error);

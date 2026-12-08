@@ -3,6 +3,8 @@ import { Bell, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
 export default function NotificationBell() {
   const { firebaseUser, isSignedIn } = useAuth();
   const [notifications, setNotifications] = useState([]);
@@ -16,7 +18,7 @@ export default function NotificationBell() {
 
     const fetchNotifications = async () => {
       try {
-        const res = await fetch('/api/students/me/notifications', {
+        const res = await fetch(`${API_URL}/students/me/notifications`, {
           headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
         });
         if (res.ok) {
@@ -52,11 +54,17 @@ export default function NotificationBell() {
 
   const handleMarkAsRead = async (id) => {
     try {
-      await fetch(`/api/students/me/notifications/${id}/read`, {
+      const res = await fetch(`${API_URL}/students/me/notifications/${id}/read`, {
         method: 'PATCH',
-        headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await firebaseUser.getIdToken()}`,
+        },
+        body: JSON.stringify({}),
       });
-      setNotifications(prev => prev.filter(n => n._id !== id));
+      if (res.ok) {
+        setNotifications(prev => prev.filter(n => n._id !== id));
+      }
     } catch (err) {
       console.error('Failed to mark read', err);
     }
@@ -75,7 +83,7 @@ export default function NotificationBell() {
     setSelectedNotification(null);
   };
 
-  if (!isSignedIn) return null;
+  if (!isSignedIn || !firebaseUser) return null;
 
   return (
     <div className="relative" ref={dropdownRef}>

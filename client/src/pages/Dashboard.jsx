@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import { FileText, Eye, Loader2, ArrowRight, Pin } from 'lucide-react';
-import { getResources } from '../lib/api';
+import { getResources, getResourcesPaginated } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function Dashboard() {
@@ -14,6 +14,7 @@ export default function Dashboard() {
   const showAll = searchParams.get('view') === 'all' || !!searchTerm;
 
   const [recentResources, setRecentResources] = useState([]);
+  const [totalResourceCount, setTotalResourceCount] = useState(0);
   const [pinnedNotes, setPinnedNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewResource, setPreviewResource] = useState(null);
@@ -32,14 +33,15 @@ export default function Dashboard() {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      const [recents, pinned] = await Promise.all([
-        getResources({
-          ...(showAll ? {} : { limit: 3 }),
+      const [recentsData, pinned] = await Promise.all([
+        getResourcesPaginated({
+          ...(showAll ? { limit: 100 } : { limit: 3 }),
           ...(searchTerm ? { search: searchTerm } : {}),
         }),
         getResources({ isPinned: 'true', limit: 4 }),
       ]);
-      setRecentResources(Array.isArray(recents) ? recents : (recents?.resources || []));
+      setRecentResources(recentsData.resources);
+      setTotalResourceCount(recentsData.total);
       setPinnedNotes(Array.isArray(pinned) ? pinned : (pinned?.resources || []));
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
@@ -109,10 +111,10 @@ export default function Dashboard() {
           </div>
           <div>
             <div className="text-xl font-bold text-white">
-              {recentResources.length}
+              {totalResourceCount}
             </div>
             <div className="text-xs text-gray-400">
-              Community Resource{recentResources.length !== 1 ? 's' : ''}
+              Community Resource{totalResourceCount !== 1 ? 's' : ''}
             </div>
           </div>
         </div>

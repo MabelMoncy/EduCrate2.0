@@ -5,17 +5,31 @@ import { uploadPYQ } from '../lib/api';
 
 const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 4;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const ACTIVE_PYQ_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5'];
+const ALL_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
 
-export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) {
+export default function PYQUploadModal({
+  onClose,
+  onSuccess,
+  isAdmin = false,
+  defaultSemester = 'S1',
+  defaultYear = '',
+  initialData = null,
+}) {
   const [uploading, setUploading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
+  const availableSemesters = isAdmin ? ALL_SEMESTERS : ACTIVE_PYQ_SEMESTERS;
+  const resolvedSemester = availableSemesters.includes(initialData?.semester || defaultSemester)
+    ? (initialData?.semester || defaultSemester)
+    : availableSemesters[0];
+
   const [formData, setFormData] = useState({
-    semester: 'S1',
-    subject: '',
-    year: new Date().getFullYear().toString(),
-    title: '',
-    description: '',
+    semester: resolvedSemester,
+    subject: initialData?.subject || '',
+    year: String(initialData?.year || defaultYear || new Date().getFullYear()),
+    title: initialData?.title || '',
+    description: initialData?.description || '',
     file: null,
   });
 
@@ -107,7 +121,7 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
                     onChange={e => setFormData({ ...formData, semester: e.target.value, subject: '' })}
                     className="w-full bg-[#151a28] border border-white/10 rounded-xl px-3 py-2 text-white"
                   >
-                    {['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'].map(s => <option key={s} value={s}>{s}</option>)}
+                    {availableSemesters.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div>

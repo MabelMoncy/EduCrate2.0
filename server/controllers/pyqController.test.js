@@ -4,7 +4,7 @@ import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { s3 } from '../config/s3.js';
-import { uploadPYQ, approvePYQ, rejectPYQ, deletePYQ } from './pyqController.js';
+import { uploadPYQ, approvePYQ, rejectPYQ, deletePYQ, getPYQViewUrl, streamPYQFile } from './pyqController.js';
 
 describe('pyqController — Content Sanitization & Stored XSS Prevention', () => {
   let originalPYQCreate;
@@ -737,6 +737,32 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         assert.equal(createdAuditLog.resourceTitle, 'KTU S1 Calculus 2021');
         assert.equal(createdAuditLog.performedBy, 'admin-user-id-888');
         assert.equal(jsonResult.message, 'PYQ rejected successfully');
+      });
+    });
+
+    describe('soft-deleted PYQ guards', () => {
+      it('getPYQViewUrl, streamPYQFile, approvePYQ, and rejectPYQ return 404 when isDeleted is true', async () => {
+        PYQ.findById = async () => ({
+          _id: '507f1f77bcf86cd799439099',
+          isDeleted: true,
+          storageKey: 'educrate/pyq/S1/2023/test/doc.pdf',
+        });
+
+        const runCheck = async (handler) => {
+          let statusCode = 200;
+          let caught = null;
+          const res = { status(c) { statusCode = c; return this; } };
+          await handler({ params: { id: '507f1f77bcf86cd799439099' }, query: {}, user: { _id: 'admin' } }, res, (e) => {
+            caught = e;
+          });
+          assert.equal(statusCode, 404);
+          assert.match(caught.message, /PYQ not found/);
+        };
+
+        await runCheck(getPYQViewUrl);
+        await runCheck(streamPYQFile);
+        await runCheck(approvePYQ);
+        await runCheck(rejectPYQ);
       });
     });
   });

@@ -31,7 +31,7 @@ export default function PYQHub() {
           <ArrowRight size={14} />
           <span className="text-white font-medium">2024 Scheme</span>
         </div>
-        <div className="flex items-start justify-between mb-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-3">
           <div>
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">2024 Scheme PYQs</h2>
             <p className="text-textMuted max-w-2xl text-sm md:text-base">
@@ -40,7 +40,7 @@ export default function PYQHub() {
           </div>
           <button 
             onClick={() => isSignedIn ? setShowUploadModal(true) : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })}
-            className="hidden md:flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/20 shrink-0"
+            className="flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/20 shrink-0 self-start"
           >
             <Plus size={16} />
             Upload PYQ

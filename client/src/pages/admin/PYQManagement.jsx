@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle } from 'lucide-react';
+import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ } from '../../lib/api';
 import PYQUploadModal from '../../components/PYQUploadModal';
+import PYQViewerModal from '../../components/PYQViewerModal';
 
 export default function PYQManagement() {
   const { user } = useAuth();
@@ -11,6 +12,7 @@ export default function PYQManagement() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [previewPyq, setPreviewPyq] = useState(null);
   const [activeTab, setActiveTab] = useState('published');
 
   const fetchData = useCallback(async () => {
@@ -149,6 +151,13 @@ export default function PYQManagement() {
                     {activeTab === 'pending' ? (
                       <div className="flex items-center justify-end gap-2">
                         <button
+                          onClick={() => setPreviewPyq(p)}
+                          className="p-2 rounded-lg text-indigo-300 hover:text-indigo-200 hover:bg-indigo-500/10 transition-colors"
+                          title="Preview PDF"
+                        >
+                          <Eye size={18} />
+                        </button>
+                        <button
                           disabled={busyId === p._id}
                           onClick={() => handleApprove(p._id)}
                           className="p-2 rounded-lg text-green-400/80 hover:text-green-400 hover:bg-green-500/10 transition-colors disabled:opacity-50"
@@ -166,14 +175,23 @@ export default function PYQManagement() {
                         </button>
                       </div>
                     ) : (
-                      <button
-                        disabled={busyId === p._id}
-                        onClick={() => handleDelete(p._id)}
-                        className="p-2 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
-                        title="Delete"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => setPreviewPyq(p)}
+                          className="p-2 rounded-lg text-indigo-300/70 hover:text-indigo-300 hover:bg-indigo-500/10 transition-colors"
+                          title="Preview PDF"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button
+                          disabled={busyId === p._id}
+                          onClick={() => handleDelete(p._id)}
+                          className="p-2 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -189,6 +207,10 @@ export default function PYQManagement() {
           onClose={() => setShowUploadModal(false)}
           onSuccess={fetchData}
         />
+      )}
+
+      {previewPyq && (
+        <PYQViewerModal pyq={previewPyq} onClose={() => setPreviewPyq(null)} />
       )}
     </div>
   );
