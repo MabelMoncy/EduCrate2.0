@@ -51,7 +51,7 @@ const pyqSchema = mongoose.Schema(
     status: {
       type: String,
       enum: ['pending', 'published', 'rejected'],
-      default: 'published',
+      default: 'pending',
     },
     isDeleted: {
       type: Boolean,

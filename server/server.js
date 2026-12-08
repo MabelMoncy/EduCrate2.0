@@ -35,8 +35,8 @@ if (!isVercel && process.env.NODE_ENV !== 'test') {
 
 const app = express();
 
-// If behind a reverse proxy (Render/Heroku/Nginx), set TRUST_PROXY=true
-if (process.env.TRUST_PROXY === 'true') {
+// If behind a reverse proxy (Vercel/Render/Heroku/Nginx), trust the first proxy hop
+if (process.env.TRUST_PROXY === 'true' || isVercel) {
   app.set('trust proxy', 1);
 }
 
@@ -63,6 +63,7 @@ app.use(helmet({
     includeSubDomains: true,
     preload: true,
   },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   crossOriginResourcePolicy: { policy: 'same-site' },
 }));
 app.use(cookieParser());
@@ -85,16 +86,23 @@ const allowedOrigins = [
 ];
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow non-browser clients (curl/Postman) that don't send an Origin header
-      if (!origin) return callback(null, true);
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    // Allow non-browser clients (curl/Postman/cron) that don't send an Origin header
+    if (!origin) return callback(null, { origin: true, credentials: true });
 
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, { origin: true, credentials: true });
+    }
 
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
+    // Allow same-origin requests on Vercel / reverse-proxied deployments (e.g. educrate.vercel.app, *.vercel.app, educrate.live)
+    const host = (req.get('host') || '').trim();
+    const proto = req.protocol || 'https';
+    if (host && (origin === `${proto}://${host}` || origin === `https://${host}`)) {
+      return callback(null, { origin: true, credentials: true });
+    }
+
+    return callback(new Error('Not allowed by CORS'));
   })
 );
 // M19 — 100kb is plenty for any JSON API payload (login body is <1kb; no endpoint needs 10mb JSON)
@@ -160,9 +168,9 @@ app.use(async (req, res, next) => {
 app.use('/api', apiRoutes);
 
 // SPA fallback — serves the React build for any non-API route.
-// Only active in production when the client build is co-located with the server.
-// In development, Vite runs its own dev server on a separate port.
-if (process.env.NODE_ENV === 'production') {
+// Only active in persistent non-Vercel production builds where client/dist is co-located.
+// On Vercel, static assets and SPA routing are handled directly by vercel.json.
+if (process.env.NODE_ENV === 'production' && !isVercel) {
   const { default: path } = await import('path');
   const { fileURLToPath } = await import('url');
   const __dirname = path.dirname(fileURLToPath(import.meta.url));

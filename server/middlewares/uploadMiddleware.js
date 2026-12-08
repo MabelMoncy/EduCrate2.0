@@ -12,10 +12,15 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
+const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+// Vercel serverless functions enforce a 4.5 MB hard request payload limit
+export const MAX_UPLOAD_MB = isVercel ? 4 : 10;
+export const MAX_UPLOAD_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
+
 const upload = multer({
   storage,
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB limit
+    fileSize: MAX_UPLOAD_BYTES,
   },
   fileFilter,
 });

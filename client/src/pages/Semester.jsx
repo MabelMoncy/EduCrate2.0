@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 
 // ── Tab constants ──────────────────────────────────────────────────────────────
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 const TAB_NOTES = 'notes';
 
 export default function Semester() {
@@ -35,7 +36,7 @@ export default function Semester() {
   const { isSignedIn, openSignInPrompt, firebaseUser } = useAuth();
 
   const semesterNumber = id ? id.replace('S', '') : '';
-  const subjects = getSubjectsForSemester(id);
+  const subjects = useMemo(() => getSubjectsForSemester(id), [id]);
   const hasSubjects = subjects.length > 0;
 
   // S6–S8 are 'upcoming' — students can browse but not upload
@@ -157,7 +158,7 @@ export default function Semester() {
   useEffect(() => {
     if (isSignedIn && firebaseUser) {
       firebaseUser.getIdToken().then(token => {
-        axios.get(`${import.meta.env.VITE_API_URL}/students/me/bookmarks`, {
+        axios.get(`${API_URL}/students/me/bookmarks`, {
           headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
           setSavedResourceIds(new Set(res.data.map(r => r._id)));
@@ -173,7 +174,7 @@ export default function Semester() {
     }
     try {
       const token = await firebaseUser?.getIdToken();
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/resources/${resource._id}/bookmark`, {}, {
+      const res = await axios.post(`${API_URL}/resources/${resource._id}/bookmark`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSavedResourceIds(prev => {
@@ -191,7 +192,7 @@ export default function Semester() {
     if (!window.confirm(`Delete "${resource.title}"? This cannot be undone.`)) return;
     try {
       const token = await firebaseUser.getIdToken();
-      await axios.delete(`${import.meta.env.VITE_API_URL}/resources/${resource._id}`, {
+      await axios.delete(`${API_URL}/resources/${resource._id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       // Remove from local notes state
@@ -382,13 +383,21 @@ export default function Semester() {
             {subjects.map(subject => (
               <SubjectFolder key={subject} subject={subject} />
             ))}
+            {notes['Other']?.length > 0 && (
+              <SubjectFolder key="Other" subject="Other" />
+            )}
           </div>
         ) : (
           /* Fallback flat list for semesters without subject config */
           <FlatNotesList
             items={Object.values(notes).flat()}
+            savedResourceIds={savedResourceIds}
+            isSignedIn={isSignedIn}
+            firebaseUser={firebaseUser}
+            onToggleBookmark={handleToggleBookmark}
             onPreview={handlePreview}
             onDownload={handleDownload}
+            onDelete={handleDelete}
             onUpload={() => handleUploadClick(TAB_NOTES)}
           />
         )}
@@ -475,7 +484,17 @@ export default function Semester() {
 
 // ── Pure presentational sub-components (outside main component for perf) ────
 
-function FlatNotesList({ items, onPreview, onDownload, onUpload }) {
+function FlatNotesList({
+  items,
+  savedResourceIds,
+  isSignedIn,
+  firebaseUser,
+  onToggleBookmark,
+  onPreview,
+  onDownload,
+  onDelete,
+  onUpload,
+}) {
   if (items.length === 0) {
     return (
       <EmptyState
@@ -489,35 +508,57 @@ function FlatNotesList({ items, onPreview, onDownload, onUpload }) {
   }
   return (
     <div className="space-y-2.5">
-      {items.map((item, i) => (
-        <div
-          key={item._id || i}
-          className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-white/5 hover:border-white/10 transition-all group"
-        >
-          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <FileText className="text-primary" size={18} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-white text-sm truncate flex items-center gap-1.5">
-              {item.isPinned && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
-                  <Pin size={10} /> Pinned
-                </span>
+      {items.map((item, i) => {
+        const isBookmarked = savedResourceIds?.has(item._id);
+        const isOwner = isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid;
+        return (
+          <div
+            key={item._id || i}
+            className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-white/5 hover:border-white/10 transition-all group"
+          >
+            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <FileText className="text-primary" size={18} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-white text-sm truncate flex items-center gap-1.5">
+                {item.isPinned && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
+                    <Pin size={10} /> Pinned
+                  </span>
+                )}
+                <span className="truncate">{item.title}</span>
+              </p>
+              <p className="text-xs text-textMuted truncate">{item.description}</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {item.subject && <span className="text-primary/70 mr-2">{item.subject}</span>}
+                {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(item)}
+                className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/20 text-primary hover:bg-primary/30' : 'bg-white/5 text-textMuted hover:bg-white/10 hover:text-white'}`}
+                title={isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
+              >
+                <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
+              </button>
+              <button onClick={() => onPreview(item)} className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors" title="Preview"><Eye size={15} /></button>
+              <button type="button" onClick={() => onDownload(item)} className="p-2 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title="Download"><Download size={15} /></button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(item)}
+                  className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+                  title="Delete my upload"
+                >
+                  <Trash2 size={15} />
+                </button>
               )}
-              <span className="truncate">{item.title}</span>
-            </p>
-            <p className="text-xs text-textMuted truncate">{item.description}</p>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {item.subject && <span className="text-primary/70 mr-2">{item.subject}</span>}
-              {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}
-            </p>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-            <button onClick={() => onPreview(item)} className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors" title="Preview"><Eye size={15} /></button>
-            <button type="button" onClick={() => onDownload(item)} className="p-2 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title="Download"><Download size={15} /></button>
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

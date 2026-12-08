@@ -106,6 +106,14 @@ export const protectAdminOrUser = async (req, res, next) => {
         const adminUser = await verifyAdminCookie(req);
         if (adminUser) {
             req.user = adminUser;
+            // If a valid Firebase Bearer token is also present (e.g. admin testing student
+            // portal in the same browser), attach req.firebaseUser so controllers know a
+            // student session is also active.
+            try {
+                req.firebaseUser = await verifyFirebaseUser(req);
+            } catch (_firebaseErr) {
+                // Admin cookie is already valid; ignore missing/stale bearer token here.
+            }
             return next();
         }
 

@@ -92,12 +92,14 @@ export const AuthProvider = ({ children }) => {
   /**
    * Clears client-side session state and invalidates the server-side cookie.
    */
-  const logout = async () => {
-    try {
-      // Best-effort: tell server to blacklist the JTI and clear cookies
-      await logoutApi();
-    } catch (_e) {
-      // If the server call fails, still clear client state
+  const logout = useCallback(async () => {
+    if (auth?.user) {
+      try {
+        // Best-effort: tell server to blacklist the admin JTI and clear cookies
+        await logoutApi();
+      } catch (_e) {
+        // If the server call fails, still clear client state
+      }
     }
     try {
       if (firebaseAuth?.currentUser) {
@@ -108,7 +110,7 @@ export const AuthProvider = ({ children }) => {
     }
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
     setAuth(null);
-  };
+  }, [auth?.user]);
 
   const openSignInPrompt = ({ reason = 'default', afterSignIn = null } = {}) => {
     setSignInPrompt({
@@ -168,6 +170,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin: auth?.user?.role === 'admin',
     firebaseUser,
     studentData,
+    setStudentData,
     emailVerificationRequired,
     firebaseLoading,
     isFirebaseConfigured,
@@ -186,6 +189,7 @@ export const AuthProvider = ({ children }) => {
     emailVerificationRequired,
     firebaseLoading,
     firebaseUser,
+    logout,
     studentData,
     signInPrompt,
     signInWithGoogle,

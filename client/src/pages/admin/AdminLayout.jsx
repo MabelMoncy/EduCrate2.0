@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BarChart3, Files, LogOut, Settings, ShieldCheck, FileQuestion } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getPendingPYQs } from '../../lib/api';
 
 const navItems = [
   { to: '/admin', label: 'Overview', Icon: BarChart3, end: true },
@@ -13,6 +14,28 @@ const navItems = [
 export default function AdminLayout() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const refreshPendingCount = useCallback(async () => {
+    if (!user) return;
+    try {
+      const pending = await getPendingPYQs();
+      setPendingCount(Array.isArray(pending) ? pending.length : 0);
+    } catch (_err) {
+      // Non-fatal: sidebar badge simply stays at last known count
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshPendingCount();
+    const interval = setInterval(refreshPendingCount, 30000);
+    const onFocus = () => refreshPendingCount();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refreshPendingCount]);
 
   const handleLogout = async () => {
     await logout();
@@ -49,7 +72,12 @@ export default function AdminLayout() {
               }
             >
               <Icon size={18} />
-              {label}
+              <span className="flex-1">{label}</span>
+              {to === '/admin/pyqs' && pendingCount > 0 && (
+                <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                  {pendingCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -86,6 +114,11 @@ export default function AdminLayout() {
                   }
                 >
                   {label}
+                  {to === '/admin/pyqs' && pendingCount > 0 && (
+                    <span className="ml-1.5 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {pendingCount}
+                    </span>
+                  )}
                 </NavLink>
               ))}
               <button
@@ -100,7 +133,7 @@ export default function AdminLayout() {
         </header>
 
         <main className="p-4 md:p-8">
-          <Outlet />
+          <Outlet context={{ refreshPendingCount }} />
         </main>
       </div>
     </div>

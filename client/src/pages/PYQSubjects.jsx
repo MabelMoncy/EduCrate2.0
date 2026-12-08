@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { ArrowRight, Loader2, FileQuestion, Plus, Eye, X } from 'lucide-react';
@@ -19,23 +19,24 @@ export default function PYQSubjects() {
   const [searchQuery, setSearchQuery] = useState('');
   const [previewPYQ, setPreviewPYQ] = useState(null);
 
-  useEffect(() => {
-    const fetchPYQs = async () => {
-      try {
-        setLoading(true);
-        const res = await fetch(`/api/pyq?semester=${semId}&year=${year}`);
-        if (!res.ok) throw new Error('Failed to fetch PYQs');
-        const data = await res.json();
-        // Fallback for pagination vs array
-        setPyqs(data.pyqs || data);
-      } catch (err) {
-        console.error('Error fetching PYQs:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchPYQs();
+  const fetchPYQs = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/pyq?semester=${semId}&year=${year}`);
+      if (!res.ok) throw new Error('Failed to fetch PYQs');
+      const data = await res.json();
+      // Fallback for pagination vs array
+      setPyqs(data.pyqs || data);
+    } catch (err) {
+      console.error('Error fetching PYQs:', err);
+    } finally {
+      setLoading(false);
+    }
   }, [semId, year]);
+
+  useEffect(() => {
+    fetchPYQs();
+  }, [fetchPYQs]);
 
   const categories = ['All Subjects', ...new Set(pyqs.map(p => p.subject))].slice(0, 5);
 
@@ -67,7 +68,7 @@ export default function PYQSubjects() {
           <ArrowRight size={12} />
           <span className="text-white font-medium tracking-wider">{year} SERIES</span>
         </div>
-        <div className="flex items-start justify-between mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
           <div>
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">University PYQs: {year}</h2>
             <p className="text-textMuted max-w-2xl text-sm md:text-base">
@@ -76,7 +77,7 @@ export default function PYQSubjects() {
           </div>
           <button 
             onClick={() => isSignedIn ? setShowUploadModal(true) : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })}
-            className="hidden md:flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/20 shrink-0"
+            className="flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/20 shrink-0 self-start"
           >
             <Plus size={16} />
             Upload PYQ
@@ -177,6 +178,9 @@ export default function PYQSubjects() {
 
       {showUploadModal && (
         <PYQUploadModal 
+          defaultSemester={semId}
+          defaultYear={year}
+          onSuccess={fetchPYQs}
           onClose={() => setShowUploadModal(false)}
         />
       )}

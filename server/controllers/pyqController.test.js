@@ -4,7 +4,7 @@ import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { s3 } from '../config/s3.js';
-import { uploadPYQ, approvePYQ, rejectPYQ, deletePYQ } from './pyqController.js';
+import { uploadPYQ, approvePYQ, rejectPYQ, deletePYQ, getPYQViewUrl, streamPYQFile } from './pyqController.js';
 
 describe('pyqController — Content Sanitization & Stored XSS Prevention', () => {
   let originalPYQCreate;
@@ -737,6 +737,113 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         assert.equal(createdAuditLog.resourceTitle, 'KTU S1 Calculus 2021');
         assert.equal(createdAuditLog.performedBy, 'admin-user-id-888');
         assert.equal(jsonResult.message, 'PYQ rejected successfully');
+      });
+    });
+
+    describe('soft-deleted PYQ guards', () => {
+      it('getPYQViewUrl, streamPYQFile, approvePYQ, and rejectPYQ return 404 when isDeleted is true', async () => {
+        PYQ.findById = async () => ({
+          _id: '507f1f77bcf86cd799439099',
+          isDeleted: true,
+          storageKey: 'educrate/pyq/S1/2023/test/doc.pdf',
+        });
+
+        const runCheck = async (handler) => {
+          let statusCode = 200;
+          let caught = null;
+          const res = { status(c) { statusCode = c; return this; } };
+          await handler({ params: { id: '507f1f77bcf86cd799439099' }, query: {}, user: { _id: 'admin' } }, res, (e) => {
+            caught = e;
+          });
+          assert.equal(statusCode, 404);
+          assert.match(caught.message, /PYQ not found/);
+        };
+
+        await runCheck(getPYQViewUrl);
+        await runCheck(streamPYQFile);
+        await runCheck(approvePYQ);
+        await runCheck(rejectPYQ);
+      });
+    });
+
+    describe('PYQ moderation status isolation (student vs admin upload)', () => {
+      const pdfFile = {
+        originalname: 'paper.pdf',
+        mimetype: 'application/pdf',
+        size: 512,
+        buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+      };
+
+      it('marks student portal upload as pending even if browser also has an admin cookie session', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'dual-session-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Dual Session PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: {}, // No x-admin-upload header (student portal)
+          file: pdfFile,
+          user: { _id: 'admin-cookie-user', role: 'admin' },
+          firebaseUser: { uid: 'student-firebase-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'pending');
+        assert.equal(savedDoc.uploadedByRole, 'student');
+        assert.equal(savedDoc.uploadedBy, 'student-firebase-uid');
+      });
+
+      it('publishes immediately only when verified admin sends x-admin-upload: true', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'admin-panel-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Admin Panel PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: { 'x-admin-upload': 'true' },
+          file: pdfFile,
+          user: { _id: 'admin-cookie-user', role: 'admin' },
+          firebaseUser: { uid: 'student-firebase-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'published');
+        assert.equal(savedDoc.uploadedByRole, 'admin');
+        assert.equal(savedDoc.uploadedBy, 'admin');
+      });
+
+      it('ignores forged x-admin-upload header when req.user is absent (student remains pending)', async () => {
+        s3.send = async () => ({});
+        let savedDoc = null;
+        PYQ.create = async (doc) => {
+          savedDoc = doc;
+          return { ...doc, _id: 'forged-header-pyq' };
+        };
+
+        const req = {
+          body: { title: 'Forged Admin Upload', semester: 'S4', subject: 'OS', year: '2024' },
+          headers: { 'x-admin-upload': 'true' },
+          file: pdfFile,
+          user: null,
+          firebaseUser: { uid: 'student-attacker-uid' },
+        };
+        const res = { status() { return this; }, json(d) { return d; } };
+
+        await uploadPYQ(req, res, (e) => { if (e) throw e; });
+
+        assert.equal(savedDoc.status, 'pending');
+        assert.equal(savedDoc.uploadedByRole, 'student');
+        assert.equal(savedDoc.uploadedBy, 'student-attacker-uid');
       });
     });
   });

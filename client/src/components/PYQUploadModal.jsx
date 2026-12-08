@@ -3,24 +3,65 @@ import { Loader2, X, CheckCircle } from 'lucide-react';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { uploadPYQ } from '../lib/api';
 
-export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) {
+const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 4;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const ACTIVE_PYQ_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5'];
+const ALL_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
+
+export default function PYQUploadModal({
+  onClose,
+  onSuccess,
+  isAdmin = false,
+  defaultSemester = 'S1',
+  defaultYear = '',
+  initialData = null,
+}) {
   const [uploading, setUploading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
+  const availableSemesters = isAdmin ? ALL_SEMESTERS : ACTIVE_PYQ_SEMESTERS;
+  const resolvedSemester = availableSemesters.includes(initialData?.semester || defaultSemester)
+    ? (initialData?.semester || defaultSemester)
+    : availableSemesters[0];
+
   const [formData, setFormData] = useState({
-    semester: 'S1',
-    subject: '',
-    year: new Date().getFullYear().toString(),
-    title: '',
-    description: '',
+    semester: resolvedSemester,
+    subject: initialData?.subject || '',
+    year: String(initialData?.year || defaultYear || new Date().getFullYear()),
+    title: initialData?.title || '',
+    description: initialData?.description || '',
     file: null,
   });
 
   const subjectsForSemester = getSubjectsForSemester(formData.semester);
 
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (!selected) {
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    if (selected.type !== 'application/pdf') {
+      alert('Only PDF files are allowed.');
+      e.target.value = '';
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    if (selected.size > MAX_FILE_SIZE_BYTES) {
+      alert(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB} MB.`);
+      e.target.value = '';
+      setFormData({ ...formData, file: null });
+      return;
+    }
+    setFormData({ ...formData, file: selected });
+  };
+
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!formData.file) return alert('Please select a PDF file.');
+    if (formData.file.size > MAX_FILE_SIZE_BYTES) {
+      return alert(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB} MB.`);
+    }
     
     setUploading(true);
     try {
@@ -29,7 +70,7 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
         data.append(key, formData[key]);
       });
 
-      await uploadPYQ(data);
+      await uploadPYQ(data, { adminUpload: isAdmin });
       setShowSuccess(true);
     } catch (err) {
       console.error(err);
@@ -80,7 +121,7 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
                     onChange={e => setFormData({ ...formData, semester: e.target.value, subject: '' })}
                     className="w-full bg-[#151a28] border border-white/10 rounded-xl px-3 py-2 text-white"
                   >
-                    {['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'].map(s => <option key={s} value={s}>{s}</option>)}
+                    {availableSemesters.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div>
@@ -130,11 +171,13 @@ export default function PYQUploadModal({ onClose, onSuccess, isAdmin = false }) 
               </div>
 
               <div>
-                <label className="block text-sm text-gray-400 mb-1">PDF File</label>
+                <label className="block text-sm text-gray-400 mb-1">
+                  PDF File <span className="text-xs text-textMuted font-normal">(max {MAX_FILE_SIZE_MB} MB)</span>
+                </label>
                 <input 
                   type="file" 
-                  accept=".pdf"
-                  onChange={e => setFormData({ ...formData, file: e.target.files[0] })}
+                  accept=".pdf,application/pdf"
+                  onChange={handleFileChange}
                   className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-500/10 file:text-indigo-400 hover:file:bg-indigo-500/20 transition-all cursor-pointer" 
                   required 
                 />

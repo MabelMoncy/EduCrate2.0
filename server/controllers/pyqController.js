@@ -57,10 +57,11 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error('Only valid PDF files are allowed');
     }
 
-    const MAX_BYTES = 10 * 1024 * 1024;
+    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
     if (file.size > MAX_BYTES) {
       res.status(400);
-      throw new Error('File size must not exceed 10 MB');
+      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
     }
 
     // Malware scan — same ClamAV check that uploadResource performs
@@ -95,7 +96,8 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error('File upload to storage failed. Please try again.');
     }
 
-    const isAdmin = !!req.user;
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdmin = !!req.user && requestedAdminMode;
     const uid = isAdmin ? 'admin' : req.firebaseUser.uid;
     const role = isAdmin ? 'admin' : 'student';
     const status = isAdmin ? 'published' : 'pending';
@@ -222,7 +224,7 @@ export const getPYQViewUrl = async (req, res, next) => {
     const pyqId = req.params.id;
 
     const pyq = await PYQ.findById(pyqId);
-    if (!pyq || (!pyq.storageKey && !pyq.fileUrl)) {
+    if (!pyq || pyq.isDeleted || (!pyq.storageKey && !pyq.fileUrl)) {
       res.status(404);
       throw new Error('PYQ not found or missing file reference');
     }
@@ -247,7 +249,7 @@ export const streamPYQFile = async (req, res, next) => {
     const pyqId = req.params.id;
 
     const pyq = await PYQ.findById(pyqId);
-    if (!pyq) {
+    if (!pyq || pyq.isDeleted) {
       res.status(404);
       throw new Error('PYQ not found');
     }
@@ -319,7 +321,7 @@ export const getPendingPYQs = async (req, res, next) => {
 export const approvePYQ = async (req, res, next) => {
   try {
     const pyq = await PYQ.findById(req.params.id);
-    if (!pyq) {
+    if (!pyq || pyq.isDeleted) {
       res.status(404);
       throw new Error('PYQ not found');
     }
@@ -363,7 +365,7 @@ export const approvePYQ = async (req, res, next) => {
 export const rejectPYQ = async (req, res, next) => {
   try {
     const pyq = await PYQ.findById(req.params.id);
-    if (!pyq) {
+    if (!pyq || pyq.isDeleted) {
       res.status(404);
       throw new Error('PYQ not found');
     }
@@ -394,6 +396,7 @@ export const rejectPYQ = async (req, res, next) => {
       }
     }
 
+    clearCache('/pyq');
     res.json({ message: 'PYQ rejected successfully' });
   } catch (error) {
     next(error);

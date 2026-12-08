@@ -72,6 +72,34 @@ export const getResources = async (params = {}) => {
   return Array.isArray(data) ? data : [];
 };
 
+export const getResourcesPaginated = async (params = {}) => {
+  const queryParams = new URLSearchParams({ page: 1, ...params }).toString();
+  const url = `${API_URL}/resources?${queryParams}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const detail = await readErrorDetail(response, 'Failed to fetch resources');
+    if (import.meta.env.DEV) console.error('[api] getResourcesPaginated:', detail);
+    throw new Error('Unable to load resources. Please try again.');
+  }
+
+  const data = await response.json();
+  if (Array.isArray(data)) {
+    return { resources: data, total: data.length, page: 1, pages: 1 };
+  }
+  return {
+    resources: Array.isArray(data?.resources) ? data.resources : [],
+    total: typeof data?.total === 'number' ? data.total : 0,
+    page: data?.page || 1,
+    pages: data?.pages || 1,
+  };
+};
+
 export const uploadResource = async (formData) => {
   const response = await fetch(`${API_URL}/resources`, {
     method: 'POST',
@@ -297,14 +325,19 @@ export const deletePYQ = async (id) => {
   return response.json();
 };
 
-export const uploadPYQ = async (formData) => {
+export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
+  const headers = {
+    'X-CSRF-Token': getCsrfToken(),
+    ...(await authHeaders()),
+  };
+  if (adminUpload) {
+    headers['X-Admin-Upload'] = 'true';
+  }
+
   const response = await fetch(`${API_URL}/pyq`, {
     method: 'POST',
     // Do NOT set Content-Type header so browser adds boundary
-    headers: {
-      'X-CSRF-Token': getCsrfToken(),
-      ...(await authHeaders()),
-    },
+    headers,
     credentials: 'include',
     body: formData,
   });

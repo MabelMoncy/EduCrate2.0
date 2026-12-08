@@ -3,7 +3,7 @@ import { X, Upload, Loader2, BookOpen, FileQuestion, ChevronDown } from 'lucide-
 import { uploadResource } from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 
-const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 4;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 /**
