@@ -17,6 +17,9 @@
     "mongoose": "^9.7.4",
     "supertest": "^7.3.2"
   },
+  "overrides": {
+    "jose": "^4.15.9"
+  },
   "allowScripts": {
     "@firebase/util@1.15.1": true,
     "@firebase/util@1.15.3": true,
