@@ -146,7 +146,7 @@ export const uploadResource = async (formData) => {
       type: formData.get('type') || 'notes',
     });
 
-    const response = await fetch(`${API_URL}/resources`, {
+    const response = await fetch(`${API_URL}/resources/direct`, {
       method: 'POST',
       headers: await jsonHeaders({ csrf: true, auth: true }),
       credentials: 'include',
@@ -409,7 +409,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
       headers['X-Admin-Upload'] = 'true';
     }
 
-    const response = await fetch(`${API_URL}/pyq`, {
+    const response = await fetch(`${API_URL}/pyq/direct`, {
       method: 'POST',
       headers,
       credentials: 'include',
