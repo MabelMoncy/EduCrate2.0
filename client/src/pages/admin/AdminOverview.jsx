@@ -111,7 +111,7 @@ export default function AdminOverview() {
         </div>
       )}
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
         <StatCard
           label="Total Notes"
           value={stats.totalDocuments}
@@ -130,9 +130,6 @@ export default function AdminOverview() {
           helper="Shown in Department Papers"
           Icon={Pin}
         />
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3 mt-4">
         <StatCard
           label="Total Published PYQs"
           value={pyqCount}
@@ -147,13 +144,13 @@ export default function AdminOverview() {
         />
       </section>
 
-      <section className="rounded-2xl border border-white/8 bg-surface p-6">
-        <div className="mb-6">
-          <h2 className="text-xl font-bold">Uploads by Semester</h2>
-          <p className="text-sm text-textMuted">A quick distribution view across S1-S8.</p>
+      <section className="rounded-2xl border border-white/8 bg-surface p-4 sm:p-6">
+        <div className="mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-bold">Uploads by Semester</h2>
+          <p className="text-xs sm:text-sm text-textMuted">A quick distribution view across S1-S8.</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {stats.semesterCounts.map(({ semester, count }) => (
             <div key={semester} className="rounded-xl border border-white/8 bg-[#111827] p-4">
               <div className="mb-3 flex items-center justify-between">
