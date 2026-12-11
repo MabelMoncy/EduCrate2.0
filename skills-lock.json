@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "seo-aeo-geo": {
+      "commit": "9d281db6e7a5c4a0084ba89c91633a07f5f7e42b",
+      "computedHash": "2f204e1c0c316905ba2b572b93fdf414dc105cf066e2f75934dd1b6705cd60b3",
+      "skillPath": "skills/seo-aeo-geo/SKILL.md",
+      "source": "rampstackco/claude-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

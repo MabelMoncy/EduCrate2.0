@@ -1,16 +1,37 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { ArrowRight, Loader2, FileQuestion, Plus, Eye, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
+import usePageMeta from '../hooks/usePageMeta';
 import Fuse from 'fuse.js';
 
 export default function PYQSubjects() {
   const { semId, year } = useParams();
   const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt } = useAuth();
+
+  const breadcrumbSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'PYQ Hub', item: 'https://educrate20.vercel.app/pyqs' },
+        { '@type': 'ListItem', position: 2, name: semId, item: `https://educrate20.vercel.app/pyqs/${semId}` },
+        { '@type': 'ListItem', position: 3, name: String(year), item: `https://educrate20.vercel.app/pyqs/${semId}/${year}` },
+      ],
+    }),
+    [semId, year]
+  );
+
+  usePageMeta({
+    title: `KTU ${semId} (${year}) Question Papers (PYQs) | EduCrate`,
+    description: `View and download KTU B.Tech 2024 Scheme ${semId} ${year} previous year question papers by subject on EduCrate.`,
+    path: `/pyqs/${semId}/${year}`,
+    schema: breadcrumbSchema,
+  });
   const [showUploadModal, setShowUploadModal] = useState(false);
   
   const [pyqs, setPyqs] = useState([]);

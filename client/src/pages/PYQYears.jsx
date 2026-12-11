@@ -2,10 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { ArrowRight, Calendar, Loader2 } from 'lucide-react';
+import usePageMeta from '../hooks/usePageMeta';
 
 export default function PYQYears() {
   const { semId } = useParams();
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: `KTU ${semId} Previous Year Question Papers by Year | EduCrate`,
+    description: `Select an exam year to view KTU B.Tech 2024 Scheme ${semId} previous year question papers (PYQs) on EduCrate.`,
+    path: `/pyqs/${semId}`,
+  });
   const [years, setYears] = useState([]);
   const [loading, setLoading] = useState(true);
 

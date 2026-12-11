@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Loader2 } from 'lucide-react';
 import { loginAdmin } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import usePageMeta from '../hooks/usePageMeta';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -14,9 +15,12 @@ export default function Login() {
 
   const redirectTo = location.state?.from?.pathname || '/admin';
 
-  useEffect(() => {
-    document.title = 'Admin Login | EduCrate';
-  }, []);
+  usePageMeta({
+    title: 'Admin Login | EduCrate',
+    description: 'Administrator sign-in for EduCrate.',
+    path: '/login',
+    robots: 'noindex, nofollow',
+  });
 
   if (isAdmin) {
     return <Navigate to={redirectTo} replace />;

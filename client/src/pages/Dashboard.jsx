@@ -5,8 +5,15 @@ import PDFPreviewModal from '../components/PDFPreviewModal';
 import { FileText, Eye, Loader2, ArrowRight, Pin } from 'lucide-react';
 import { getResources, getResourcesPaginated } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import usePageMeta from '../hooks/usePageMeta';
 
 export default function Dashboard() {
+  usePageMeta({
+    title: 'EduCrate — KTU B.Tech 2024 Scheme Notes, PYQs & Study Repository',
+    description:
+      'Access centralized KTU B.Tech 2024 Scheme lecture notes, previous year question papers (PYQs), and study materials organized across Semesters S1–S8.',
+    path: '/',
+  });
   const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
