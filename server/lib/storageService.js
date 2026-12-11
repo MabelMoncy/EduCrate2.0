@@ -1,7 +1,8 @@
 import {
   PutObjectCommand,
   GetObjectCommand,
-  DeleteObjectCommand
+  DeleteObjectCommand,
+  HeadObjectCommand
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3, B2_BUCKET } from '../config/s3.js';
@@ -128,6 +129,86 @@ export async function getSignedDownloadUrl(storageKey, expiresIn = 600, options 
   });
 
   return getSignedUrl(s3, command, { expiresIn });
+}
+
+export const MAX_DIRECT_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB
+const VALID_STORAGE_KEY_REGEX = /^educrate\/[a-zA-Z0-9/_-]+\.pdf$/;
+
+/**
+ * Generates a presigned S3 PutObject URL for direct browser-to-Backblaze B2 uploads.
+ * Bypasses Vercel's 4.5 MB serverless request body limit for larger PDFs (up to 30 MB).
+ */
+export async function getPresignedUploadUrl(storageKey, contentType = 'application/pdf', expiresIn = 300) {
+  if (!storageKey || !VALID_STORAGE_KEY_REGEX.test(storageKey) || storageKey.includes('..')) {
+    throw new Error('Invalid storage key');
+  }
+
+  const command = new PutObjectCommand({
+    Bucket: B2_BUCKET,
+    Key: storageKey,
+    ContentType: contentType,
+  });
+
+  const uploadUrl = await getSignedUrl(s3, command, { expiresIn });
+  const endpoint = process.env.B2_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com';
+  const fileUrl = `${endpoint}/${B2_BUCKET}/${storageKey}`;
+
+  return { uploadUrl, storageKey, fileUrl };
+}
+
+/**
+ * Verifies a directly-uploaded PDF in Backblaze B2 exists, is within maxBytes,
+ * and starts with the %PDF- magic header.
+ */
+export async function verifyUploadedPdfObject(storageKey, maxBytes = MAX_DIRECT_UPLOAD_BYTES) {
+  if (!storageKey || typeof storageKey !== 'string' || !VALID_STORAGE_KEY_REGEX.test(storageKey) || storageKey.includes('..')) {
+    const err = new Error('Invalid storage key');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const head = await s3.send(
+    new HeadObjectCommand({
+      Bucket: B2_BUCKET,
+      Key: storageKey,
+    })
+  );
+
+  const contentLength = Number(head.ContentLength || 0);
+  if (contentLength <= 0) {
+    const err = new Error('Uploaded file is empty');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (contentLength > maxBytes) {
+    const err = new Error(`File size must not exceed ${Math.round(maxBytes / (1024 * 1024))} MB`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const rangeRes = await s3.send(
+    new GetObjectCommand({
+      Bucket: B2_BUCKET,
+      Key: storageKey,
+      Range: 'bytes=0-4',
+    })
+  );
+
+  const chunks = [];
+  for await (const chunk of rangeRes.Body) {
+    chunks.push(chunk);
+  }
+  const headerBuf = Buffer.concat(chunks);
+  if (headerBuf.length < 5 || headerBuf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    const err = new Error('File content does not match PDF format');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const endpoint = process.env.B2_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com';
+  const fileUrl = `${endpoint}/${B2_BUCKET}/${storageKey}`;
+
+  return { contentLength, fileUrl };
 }
 
 /**

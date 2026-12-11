@@ -8,6 +8,8 @@ import {
   uploadPdfWithThumbnail,
   getSignedDownloadUrl,
   getFileObject,
+  verifyUploadedPdfObject,
+  MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
 import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
@@ -23,10 +25,10 @@ const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
 // @access  Admin or Student
 export const uploadPYQ = async (req, res, next) => {
   try {
-    const { title, description, semester, subject, year } = req.body;
+    const { title, description, semester, subject, year, storageKey: directStorageKey } = req.body;
     const file = req.file;
 
-    if (!file) {
+    if (!file && !directStorageKey) {
       res.status(400);
       throw new Error('Please upload a PDF file');
     }
@@ -52,31 +54,6 @@ export const uploadPYQ = async (req, res, next) => {
       res.status(400);
       throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
     }
-    if (file.mimetype !== 'application/pdf' || !validatePdfMagicBytes(file.buffer)) {
-      res.status(400);
-      throw new Error('Only valid PDF files are allowed');
-    }
-
-    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > MAX_BYTES) {
-      res.status(400);
-      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
-    }
-
-    // Malware scan — same ClamAV check that uploadResource performs
-    try {
-      await scanBuffer(file.buffer);
-    } catch (scanErr) {
-      res.status(400);
-      throw new Error(scanErr.message);
-    }
-
-    const safeSubject = sanitise(subject);
-    const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
-    const folder = `educrate/pyq/${semester}/${year}/${safeSubject}`;
-    const publicId = `${Date.now()}_${safeName}`;
-
     const cleanTitle = stripHtml(title.trim()).substring(0, 200);
     const cleanDescription = typeof description === 'string' && description.trim()
       ? stripHtml(description.trim()).substring(0, 1000)
@@ -88,12 +65,51 @@ export const uploadPYQ = async (req, res, next) => {
     }
 
     let b2;
-    try {
-      b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
-    } catch (b2Err) {
-      console.error('[Backblaze B2] PYQ upload error:', b2Err);
-      res.status(500);
-      throw new Error('File upload to storage failed. Please try again.');
+    let fileSizeBytes;
+
+    if (file) {
+      if (file.mimetype !== 'application/pdf' || !validatePdfMagicBytes(file.buffer)) {
+        res.status(400);
+        throw new Error('Only valid PDF files are allowed');
+      }
+
+      const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+      const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
+      if (file.size > MAX_BYTES) {
+        res.status(400);
+        throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
+      }
+
+      // Malware scan — same ClamAV check that uploadResource performs
+      try {
+        await scanBuffer(file.buffer);
+      } catch (scanErr) {
+        res.status(400);
+        throw new Error(scanErr.message);
+      }
+
+      const safeSubject = sanitise(subject);
+      const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
+      const folder = `educrate/pyq/${semester}/${year}/${safeSubject}`;
+      const publicId = `${Date.now()}_${safeName}`;
+
+      try {
+        b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
+      } catch (b2Err) {
+        console.error('[Backblaze B2] PYQ upload error:', b2Err);
+        res.status(500);
+        throw new Error('File upload to storage failed. Please try again.');
+      }
+      fileSizeBytes = file.size;
+    } else {
+      const verified = await verifyUploadedPdfObject(directStorageKey, MAX_DIRECT_UPLOAD_BYTES);
+      fileSizeBytes = verified.contentLength;
+      b2 = {
+        storageKey: directStorageKey,
+        fileUrl: verified.fileUrl,
+        thumbnailKey: null,
+        thumbnailUrl: null,
+      };
     }
 
     const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
@@ -112,7 +128,7 @@ export const uploadPYQ = async (req, res, next) => {
       thumbnailKey: b2.thumbnailKey,
       thumbnailUrl: b2.thumbnailUrl,
       fileUrl: b2.fileUrl,
-      fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+      fileSize: `${(fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`,
       uploadedBy: uid,
       uploadedByRole: role,
       status,

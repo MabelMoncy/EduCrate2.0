@@ -10,6 +10,9 @@ import {
   getSignedDownloadUrl,
   getThumbnailObject,
   getFileObject,
+  getPresignedUploadUrl,
+  verifyUploadedPdfObject,
+  MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse');
@@ -326,12 +329,12 @@ const streamResourceFile = async (req, res, next) => {
 // ── @access  Authenticated admin or Firebase user                           ────
 const uploadResource = async (req, res, next) => {
   try {
-    const { title, description, semester, subject } = req.body;
+    const { title, description, semester, subject, storageKey: directStorageKey } = req.body;
     const type = (req.body.type || 'notes').toLowerCase().trim();
     const file = req.file;
 
     // ── 1. Required field validation ─────────────────────────────────────────
-    if (!file) {
+    if (!file && !directStorageKey) {
       res.status(400);
       throw new Error('Please upload a PDF file');
     }
@@ -370,84 +373,95 @@ const uploadResource = async (req, res, next) => {
       throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
     }
 
-    // ── 5. MIME type double-check (multer already filters, belt & braces) ─────
-    if (file.mimetype !== 'application/pdf') {
-      res.status(400);
-      throw new Error('Only PDF files are allowed');
-    }
-
-    // ── 5b. Magic byte check — prevents MIME type spoofing (H7) ──────────────
-    if (!validatePdfMagicBytes(file.buffer)) {
-      res.status(400);
-      throw new Error('File content does not match PDF format');
-    }
-
-    // ── 5c. Malware scan (H9) ─────────────────────────────────────────────────
-    try {
-      await scanBuffer(file.buffer);
-    } catch (scanErr) {
-      res.status(400);
-      throw new Error(scanErr.message);
-    }
-
-    // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
-    // If the user is NOT an admin (req.user is not set from protectAdmin), we strictly check text
-    if (!req.user) {
-      try {
-        const pdfData = await pdfParse(file.buffer, { max: 2 }); // only read first 2 pages
-        const text = pdfData.text.toLowerCase();
-
-        const pyqPatterns = [
-          /question paper/,
-          /pyq/,
-          /previous year/,
-          /maximum marks:/,
-          /max marks:/,
-          /time:\s*3\s*hours/,
-          /end semester examination/,
-          /b\.tech degree examination/
-        ];
-
-        const isLikelyPYQ = pyqPatterns.some(pattern => pattern.test(text));
-
-        if (isLikelyPYQ) {
-          res.status(400);
-          throw new Error('Question papers cannot be uploaded as notes. Please upload only study notes.');
-        }
-      } catch (parseErr) {
-        if (parseErr.message.includes('Question papers cannot be uploaded')) {
-          throw parseErr;
-        }
-        console.warn('PDF parse warning:', parseErr.message);
-      }
-    }
-
-    // ── 6. File size guard ────────────────────────────────────────────────────
-    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024; // 4 MB on Vercel serverless, 10 MB elsewhere
-    if (file.size > MAX_BYTES) {
-      res.status(400);
-      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
-    }
-
-    // ── 7. Build a structured storage folder & key ───────────────────────────
-    // Folder:    <semester>/<type>/<subject>
-    // Public ID: <timestamp>_<filename_without_extension>
-    // Example:   S4/notes/Operating_Systems/1716000000000_unit3_notes
-    const safeSubject = sanitise(subject);
-    // L34 — cap safeName to 100 chars to stay within storage key limits
-    const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
-    const folder = `educrate/${semester}/${type}/${safeSubject}`;
-    const publicId = `${Date.now()}_${safeName}`;
-
-    // ── 8. Upload buffer to Backblaze B2 ─────────────────────────────────────
     let b2;
-    try {
-      b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
-    } catch (b2Err) {
-      console.error('[Backblaze B2] Upload error:', b2Err);
-      res.status(500);
-      throw new Error('File upload to storage failed. Please try again.');
+    let fileSizeBytes;
+
+    if (file) {
+      // ── 5. MIME type double-check (multer already filters, belt & braces) ─────
+      if (file.mimetype !== 'application/pdf') {
+        res.status(400);
+        throw new Error('Only PDF files are allowed');
+      }
+
+      // ── 5b. Magic byte check — prevents MIME type spoofing (H7) ──────────────
+      if (!validatePdfMagicBytes(file.buffer)) {
+        res.status(400);
+        throw new Error('File content does not match PDF format');
+      }
+
+      // ── 5c. Malware scan (H9) ─────────────────────────────────────────────────
+      try {
+        await scanBuffer(file.buffer);
+      } catch (scanErr) {
+        res.status(400);
+        throw new Error(scanErr.message);
+      }
+
+      // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
+      // If the user is NOT an admin (req.user is not set from protectAdmin), we strictly check text
+      if (!req.user) {
+        try {
+          const pdfData = await pdfParse(file.buffer, { max: 2 }); // only read first 2 pages
+          const text = pdfData.text.toLowerCase();
+
+          const pyqPatterns = [
+            /question paper/,
+            /pyq/,
+            /previous year/,
+            /maximum marks:/,
+            /max marks:/,
+            /time:\s*3\s*hours/,
+            /end semester examination/,
+            /b\.tech degree examination/
+          ];
+
+          const isLikelyPYQ = pyqPatterns.some(pattern => pattern.test(text));
+
+          if (isLikelyPYQ) {
+            res.status(400);
+            throw new Error('Question papers cannot be uploaded as notes. Please upload only study notes.');
+          }
+        } catch (parseErr) {
+          if (parseErr.message.includes('Question papers cannot be uploaded')) {
+            throw parseErr;
+          }
+          console.warn('PDF parse warning:', parseErr.message);
+        }
+      }
+
+      // ── 6. File size guard ────────────────────────────────────────────────────
+      const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+      const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024; // 4 MB on Vercel serverless, 10 MB elsewhere
+      if (file.size > MAX_BYTES) {
+        res.status(400);
+        throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
+      }
+
+      // ── 7. Build a structured storage folder & key ───────────────────────────
+      const safeSubject = sanitise(subject);
+      const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
+      const folder = `educrate/${semester}/${type}/${safeSubject}`;
+      const publicId = `${Date.now()}_${safeName}`;
+
+      // ── 8. Upload buffer to Backblaze B2 ─────────────────────────────────────
+      try {
+        b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
+      } catch (b2Err) {
+        console.error('[Backblaze B2] Upload error:', b2Err);
+        res.status(500);
+        throw new Error('File upload to storage failed. Please try again.');
+      }
+      fileSizeBytes = file.size;
+    } else {
+      // Direct-to-B2 presigned upload registration (supports up to 30 MB on Vercel)
+      const verified = await verifyUploadedPdfObject(directStorageKey, MAX_DIRECT_UPLOAD_BYTES);
+      fileSizeBytes = verified.contentLength;
+      b2 = {
+        storageKey: directStorageKey,
+        fileUrl: verified.fileUrl,
+        thumbnailKey: null,
+        thumbnailUrl: null,
+      };
     }
 
     // ── 9. Persist metadata in MongoDB ───────────────────────────────────────
@@ -463,7 +477,7 @@ const uploadResource = async (req, res, next) => {
       thumbnailKey: b2.thumbnailKey,
       thumbnailUrl: b2.thumbnailUrl,
       fileType: 'pdf',
-      fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+      fileSize: `${(fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`,
       uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
     });
 
@@ -678,6 +692,81 @@ const getThumbnail = async (req, res, next) => {
   }
 };
 
+// ── @desc    Generate a presigned Backblaze B2 upload URL (up to 30 MB) ──────
+// ── @route   POST /api/storage/presign-upload                              ────
+// ── @access  Authenticated admin or Firebase user                           ────
+const createPresignedUpload = async (req, res, next) => {
+  try {
+    const {
+      kind = 'resource',
+      fileName,
+      fileSize,
+      contentType,
+      semester,
+      subject,
+      type = 'notes',
+      year,
+    } = req.body;
+
+    if (contentType !== 'application/pdf') {
+      res.status(400);
+      throw new Error('Only PDF files are allowed');
+    }
+
+    const sizeNum = Number(fileSize);
+    if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_DIRECT_UPLOAD_BYTES) {
+      res.status(400);
+      throw new Error('File size must be between 1 byte and 30 MB');
+    }
+
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+      res.status(400);
+      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    }
+
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
+      res.status(400);
+      throw new Error('Subject is required');
+    }
+
+    if (!fileName || typeof fileName !== 'string') {
+      res.status(400);
+      throw new Error('File name is required');
+    }
+
+    const safeSubject = sanitise(subject);
+    const safeName = sanitise(fileName.replace(/\.pdf$/i, '')).substring(0, 100) || 'document';
+    let folder;
+
+    if (kind === 'pyq') {
+      const parsedYear = parseInt(year, 10);
+      if (isNaN(parsedYear)) {
+        res.status(400);
+        throw new Error('Valid year is required');
+      }
+      folder = `educrate/pyq/${semester}/${parsedYear}/${safeSubject}`;
+    } else {
+      const normalizedType = String(type || 'notes').toLowerCase().trim();
+      if (!VALID_TYPES.includes(normalizedType)) {
+        res.status(400);
+        throw new Error(`Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`);
+      }
+      if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
+        res.status(400);
+        throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
+      }
+      folder = `educrate/${semester}/${normalizedType}/${safeSubject}`;
+    }
+
+    const storageKey = `${folder}/${Date.now()}_${safeName}.pdf`;
+    const presigned = await getPresignedUploadUrl(storageKey, 'application/pdf', 300);
+
+    res.json(presigned);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   buildResourceQuery,
   getResources,
@@ -690,4 +779,5 @@ export {
   getMyUploads,
   getThumbnail,
   streamResourceFile,
+  createPresignedUpload,
 };

@@ -100,7 +100,75 @@ export const getResourcesPaginated = async (params = {}) => {
   };
 };
 
+const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.5 * 1024 * 1024;
+
+const directUploadToB2 = async (file, meta) => {
+  const presignRes = await fetch(`${API_URL}/storage/presign-upload`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({
+      ...meta,
+      fileName: file.name,
+      fileSize: file.size,
+      contentType: file.type || 'application/pdf',
+    }),
+  });
+
+  if (!presignRes.ok) {
+    const detail = await readErrorDetail(presignRes, 'Failed to prepare upload');
+    throw new Error(detail);
+  }
+
+  const { uploadUrl, storageKey } = await presignRes.json();
+
+  const putRes = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: file,
+  });
+
+  if (!putRes.ok) {
+    throw new Error('Direct file upload to storage failed. Please try again.');
+  }
+
+  return storageKey;
+};
+
 export const uploadResource = async (formData) => {
+  const file = formData.get('file');
+
+  if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
+    const storageKey = await directUploadToB2(file, {
+      kind: 'resource',
+      semester: formData.get('semester'),
+      subject: formData.get('subject'),
+      type: formData.get('type') || 'notes',
+    });
+
+    const response = await fetch(`${API_URL}/resources`, {
+      method: 'POST',
+      headers: await jsonHeaders({ csrf: true, auth: true }),
+      credentials: 'include',
+      body: JSON.stringify({
+        title: formData.get('title'),
+        description: formData.get('description'),
+        semester: formData.get('semester'),
+        subject: formData.get('subject'),
+        type: formData.get('type') || 'notes',
+        storageKey,
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await readErrorDetail(response, 'Failed to upload resource');
+      if (import.meta.env.DEV) console.error('[api] uploadResource:', detail);
+      throw new Error(detail || 'Upload failed. Please try again.');
+    }
+
+    return response.json();
+  }
+
   const response = await fetch(`${API_URL}/resources`, {
     method: 'POST',
     // Do NOT set Content-Type — let browser set multipart/form-data with boundary
@@ -326,6 +394,44 @@ export const deletePYQ = async (id) => {
 };
 
 export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
+  const file = formData.get('file');
+
+  if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
+    const storageKey = await directUploadToB2(file, {
+      kind: 'pyq',
+      semester: formData.get('semester'),
+      subject: formData.get('subject'),
+      year: formData.get('year'),
+    });
+
+    const headers = await jsonHeaders({ csrf: true, auth: true });
+    if (adminUpload) {
+      headers['X-Admin-Upload'] = 'true';
+    }
+
+    const response = await fetch(`${API_URL}/pyq`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify({
+        title: formData.get('title'),
+        description: formData.get('description'),
+        semester: formData.get('semester'),
+        subject: formData.get('subject'),
+        year: formData.get('year'),
+        storageKey,
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await readErrorDetail(response, 'Failed to upload PYQ');
+      if (import.meta.env.DEV) console.error('[api] uploadPYQ:', detail);
+      throw new Error(detail || 'Upload failed. Please try again.');
+    }
+
+    return response.json();
+  }
+
   const headers = {
     'X-CSRF-Token': getCsrfToken(),
     ...(await authHeaders()),
