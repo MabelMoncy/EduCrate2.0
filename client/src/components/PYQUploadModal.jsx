@@ -5,7 +5,6 @@ import { uploadPYQ } from '../lib/api';
 
 const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 30;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-const ACTIVE_PYQ_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5'];
 const ALL_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
 
 export default function PYQUploadModal({
@@ -19,7 +18,7 @@ export default function PYQUploadModal({
   const [uploading, setUploading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const availableSemesters = isAdmin ? ALL_SEMESTERS : ACTIVE_PYQ_SEMESTERS;
+  const availableSemesters = ALL_SEMESTERS;
   const resolvedSemester = availableSemesters.includes(initialData?.semester || defaultSemester)
     ? (initialData?.semester || defaultSemester)
     : availableSemesters[0];

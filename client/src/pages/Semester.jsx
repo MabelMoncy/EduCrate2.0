@@ -16,9 +16,7 @@ import {
   FolderHeart,
   ChevronRight,
   ChevronDown,
-  Lock,
   Trash2,
-  X,
   Pin,
 } from 'lucide-react';
 import { getResources, getResourceFileUrl } from '../lib/api';
@@ -58,10 +56,6 @@ export default function Semester() {
   const subjects = useMemo(() => getSubjectsForSemester(id), [id]);
   const hasSubjects = subjects.length > 0;
 
-  // S6–S8 are 'upcoming' — students can browse but not upload
-  const semesterNum = parseInt(id?.replace('S', '') || '0', 10);
-  const uploadAllowed = semesterNum < 6;
-
   // ── State ──────────────────────────────────────────────────────────────────
   const [notes, setNotes] = useState({});   // { [subject]: Resource[] }
   const [loadingNotes, setLoadingNotes] = useState(false);
@@ -72,7 +66,6 @@ export default function Semester() {
     type: TAB_NOTES,
     subject: '',   // pre-selected subject when opened from a specific folder
   });
-  const [notLiveModal, setNotLiveModal] = useState(false);
 
   // ── Data fetching ──────────────────────────────────────────────────────────
 
@@ -148,9 +141,7 @@ export default function Semester() {
 
   // subject is optional — passed when clicking upload from inside a specific subject folder
   const handleUploadClick = (type, subject = '') => {
-    if (!uploadAllowed) {
-      setNotLiveModal(true);
-    } else if (!isSignedIn) {
+    if (!isSignedIn) {
       openSignInPrompt({
         reason: 'upload',
         afterSignIn: () => setUploadModal({ isOpen: true, type, subject }),
@@ -232,7 +223,7 @@ export default function Semester() {
     const isBookmarked = savedResourceIds.has(item._id);
     const isOwner = isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid;
     return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-white/3 border border-white/5 hover:border-white/10 hover:bg-white/5 transition-all group">
+    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors group">
       <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
         <FileText className="text-primary" size={16} />
       </div>
@@ -296,7 +287,7 @@ export default function Semester() {
     const count = items.length;
 
     return (
-      <div className="border border-white/8 rounded-xl overflow-hidden transition-all">
+      <div className="rounded-xl bg-surface overflow-hidden transition-colors">
         {/* Folder header — click to expand/collapse */}
         <button
           onClick={() => toggleFolder(subject)}
@@ -321,7 +312,7 @@ export default function Semester() {
 
         {/* Expanded content */}
         {isOpen && (
-          <div className="border-t border-white/5 bg-[#0f1524] p-3 space-y-2">
+          <div className="border-t border-white/5 bg-canvas p-3 space-y-2">
             {count > 0 ? (
               items.map((item, i) => <ResourceRow key={item._id || i} item={item} />)
             ) : (
@@ -383,7 +374,7 @@ export default function Semester() {
           </h3>
           <button
             onClick={() => handleUploadClick(TAB_NOTES)}
-            className="flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-[0_0_15px_rgba(37,99,235,0.3)]"
+            className="flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors"
             id="upload-notes-btn"
           >
             <Upload size={16} />
@@ -438,65 +429,6 @@ export default function Semester() {
           onClose={() => setPreviewResource(null)}
         />
       )}
-
-      {/* ── "Semester Not Live" blocking modal ── */}
-      {notLiveModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="not-live-title"
-        >
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setNotLiveModal(false)}
-          />
-
-          {/* Panel */}
-          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[#151c2e] border border-white/10 shadow-2xl overflow-hidden animate-[fadeInScale_0.2s_ease]">
-            {/* Top accent bar */}
-            <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-
-            <div className="p-7 flex flex-col items-center text-center gap-4">
-              {/* Icon */}
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
-                <Lock size={26} className="text-indigo-400" />
-              </div>
-
-              {/* Text */}
-              <div>
-                <h2 id="not-live-title" className="text-lg font-bold text-white mb-1">
-                  Semester Not Live Yet
-                </h2>
-                <p className="text-textMuted text-sm leading-relaxed">
-                  Uploads are disabled for <span className="text-white font-medium">Semester {semesterNumber}</span>. According to the <span className="text-white font-medium">2024 scheme</span>, no students are enrolled in this semester yet.
-                </p>
-                <p className="text-textMuted text-sm mt-2">
-                  Uploads will be enabled once this semester goes live.
-                </p>
-              </div>
-
-              {/* Action */}
-              <button
-                onClick={() => setNotLiveModal(false)}
-                className="mt-1 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors"
-              >
-                Got it
-              </button>
-            </div>
-
-            {/* Close icon */}
-            <button
-              onClick={() => setNotLiveModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-textMuted hover:text-white hover:bg-white/8 transition-colors"
-              aria-label="Close"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
     </Layout>
   );
 }
@@ -533,7 +465,7 @@ function FlatNotesList({
         return (
           <div
             key={item._id || i}
-            className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-white/5 hover:border-white/10 transition-all group"
+            className="flex items-center gap-3 p-4 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors group"
           >
             <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
               <FileText className="text-primary" size={18} />
@@ -590,7 +522,7 @@ function EmptyState({ icon: Icon, message, sub, onUpload, uploadLabel }) {
       <p className="text-textMuted text-sm">{sub}</p>
       <button
         onClick={onUpload}
-        className="mt-3 flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all shadow-[0_0_15px_rgba(37,99,235,0.3)]"
+        className="mt-3 flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors"
       >
         <Upload size={16} />
         {uploadLabel}

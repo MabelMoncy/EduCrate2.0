@@ -41,7 +41,7 @@ export default function PYQYears() {
     <Layout>
       <header className="mb-10">
         <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <span className="cursor-pointer hover:text-white" onClick={() => navigate('/pyqs')}>PYQ Hub</span>
+          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate('/pyqs')}>PYQ Hub</button>
           <ArrowRight size={14} />
           <span className="text-white font-medium">{semId} Years</span>
         </div>
@@ -59,22 +59,23 @@ export default function PYQYears() {
       ) : years.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {years.map(year => (
-            <div 
+            <button
               key={year}
+              type="button"
               onClick={() => navigate(`/pyqs/${semId}/${year}`)}
-              className="p-6 rounded-2xl bg-surface border border-white/10 hover:border-primary/50 hover:bg-[#252c3e] cursor-pointer transition-all flex items-center justify-between group"
+              className="w-full text-left p-6 rounded-2xl bg-surface hover:bg-surfaceElevated cursor-pointer transition-colors flex items-center justify-between group"
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Calendar size={24} />
                 </div>
                 <div>
-                  <h4 className="text-2xl font-bold text-white">{year}</h4>
+                  <h4 className="text-2xl font-bold text-white tabular-nums">{year}</h4>
                   <p className="text-xs text-textMuted uppercase tracking-wider mt-1">Series</p>
                 </div>
               </div>
               <ArrowRight className="text-primary opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" size={20} />
-            </div>
+            </button>
           ))}
         </div>
       ) : (

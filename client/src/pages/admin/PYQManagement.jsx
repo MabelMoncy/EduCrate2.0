@@ -137,7 +137,7 @@ export default function PYQManagement() {
         </div>
       )}
 
-      <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden">
+      <div className="bg-surface rounded-2xl overflow-hidden">
         {loading ? (
           <div className="p-12 flex justify-center"><Loader2 className="animate-spin text-textMuted" /></div>
         ) : (activeTab === 'published' ? pyqs : pendingPyqs).length === 0 ? (

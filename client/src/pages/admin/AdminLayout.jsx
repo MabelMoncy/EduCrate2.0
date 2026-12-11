@@ -44,7 +44,7 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-background text-white">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-white/8 bg-[#0f1523] md:flex md:flex-col">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-white/8 bg-canvas md:flex md:flex-col">
         <div className="border-b border-white/8 p-6">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
@@ -95,7 +95,7 @@ export default function AdminLayout() {
       </aside>
 
       <div className="md:ml-72 min-w-0">
-        <header className="sticky top-0 z-20 border-b border-white/8 bg-[#0f1523]/95 px-4 py-3.5 sm:py-4 backdrop-blur md:px-8">
+        <header className="sticky top-0 z-20 border-b border-white/8 bg-background/95 px-4 py-3.5 sm:py-4 backdrop-blur md:px-8">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">

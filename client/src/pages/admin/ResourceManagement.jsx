@@ -81,7 +81,7 @@ export default function ResourceManagement() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Filter resources"
-              className="w-full rounded-xl border border-white/8 bg-[#151a28] py-2.5 pl-10 pr-4 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-primary/60 sm:w-72"
+              className="w-full rounded-xl bg-surface py-2.5 pl-10 pr-4 text-sm text-white outline-none transition-colors placeholder:text-textMuted focus:ring-2 focus:ring-primary/50 sm:w-72"
             />
           </div>
           <button
@@ -103,7 +103,7 @@ export default function ResourceManagement() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-white/8 bg-surface">
+      <div className="overflow-hidden rounded-2xl bg-surface">
         {loading ? (
           <div className="flex items-center gap-3 p-6 text-textMuted">
             <Loader2 className="animate-spin" size={20} />

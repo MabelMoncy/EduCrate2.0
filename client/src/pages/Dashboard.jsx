@@ -154,7 +154,9 @@ export default function Dashboard() {
                     <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/5 text-textMuted tabular-nums">
                       {s.id}
                     </span>
-                    <ArrowRight size={14} className="text-textMuted" />
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                      Notes
+                    </span>
                   </div>
 
                   <div>
