@@ -232,6 +232,18 @@ export async function getFileObject(storageKey) {
 }
 
 /**
+ * Downloads a B2 object into a Buffer (used for malware scan / PDF inspection on direct uploads).
+ */
+export async function getFileBuffer(storageKey) {
+  const { stream } = await getFileObject(storageKey);
+  const chunks = [];
+  for await (const chunk of stream) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
  * Fetches thumbnail object from B2 for streaming to client with caching headers.
  *
  * @param {string} thumbnailKey - S3 thumbnail object key
@@ -267,7 +279,7 @@ export async function deleteStorageAsset(storageKey, thumbnailKey) {
         })
       );
     } catch (err) {
-      console.error(`[storageService] Failed to delete ${storageKey} from B2:`, err.message);
+      console.error('[storageService] Failed to delete object from B2:', err.message);
     }
   }
 
@@ -280,7 +292,7 @@ export async function deleteStorageAsset(storageKey, thumbnailKey) {
         })
       );
     } catch (err) {
-      console.error(`[storageService] Failed to delete thumbnail ${thumbnailKey} from B2:`, err.message);
+      console.error('[storageService] Failed to delete thumbnail from B2:', err.message);
     }
   }
 }

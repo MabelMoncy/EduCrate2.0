@@ -9,6 +9,7 @@ import {
   updateResourcePin,
   getThumbnail,
   createPresignedUpload,
+  registerDirectResource,
 } from '../controllers/resourceController.js';
 import { loginAdmin, logoutAdmin } from '../controllers/authController.js';
 import { protectAdmin } from '../middlewares/authMiddleware.js';
@@ -17,7 +18,7 @@ import { protectStudent } from '../middlewares/protectStudent.js';
 import upload from '../middlewares/uploadMiddleware.js';
 import { cacheMiddleware } from '../lib/cache.js';
 
-import { uploadPYQ, listPYQs, deletePYQ, getPYQViewUrl, streamPYQFile, getPendingPYQs, getMyPYQUploads, approvePYQ, rejectPYQ } from '../controllers/pyqController.js';
+import { uploadPYQ, registerStudentDirectPYQ, registerAdminDirectPYQ, listPYQs, deletePYQ, getPYQViewUrl, streamPYQFile, getPendingPYQs, getMyPYQUploads, approvePYQ, rejectPYQ } from '../controllers/pyqController.js';
 import { getMyNotifications, markNotificationRead } from '../controllers/notificationController.js';
 import { triggerCleanup } from '../controllers/cronController.js';
 import { submitFeedback } from '../controllers/feedbackController.js';
@@ -76,6 +77,8 @@ router.route('/resources')
   .get(resourcesCache, getResources)                                                          // public catalogue metadata; files still require auth
   .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadResource); // H1/H8 — authenticated upload with rate limit
 
+router.post('/resources/direct', uploadRateLimit, protectAdminOrUser, registerDirectResource);
+
 router.route('/resources/:id')
   .delete(protectAdminOrUser, deleteResource);
 
@@ -91,6 +94,9 @@ const pyqCache = cacheMiddleware(300);
 router.route('/pyq')
   .get(pyqCache, listPYQs)
   .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadPYQ);
+
+router.post('/pyq/direct', uploadRateLimit, protectUser, registerStudentDirectPYQ);
+router.post('/pyq/admin/direct', uploadRateLimit, protectAdmin, registerAdminDirectPYQ);
 
 router.get('/pyq/pending', protectAdmin, getPendingPYQs);
 router.patch('/pyq/:id/approve', protectAdmin, approvePYQ);
