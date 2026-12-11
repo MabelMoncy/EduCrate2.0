@@ -94,21 +94,31 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <div className="md:ml-72">
-        <header className="sticky top-0 z-20 border-b border-white/8 bg-[#0f1523]/95 px-4 py-4 backdrop-blur md:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Admin Panel</p>
-              <h1 className="text-2xl font-bold">Resource Control Center</h1>
+      <div className="md:ml-72 min-w-0">
+        <header className="sticky top-0 z-20 border-b border-white/8 bg-[#0f1523]/95 px-4 py-3.5 sm:py-4 backdrop-blur md:px-8">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-primary">Admin Panel</p>
+                <h1 className="text-xl sm:text-2xl font-bold truncate">Resource Control Center</h1>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="md:hidden inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 shrink-0"
+              >
+                <LogOut size={14} />
+                Logout
+              </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 md:hidden">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
               {navItems.map(({ to, label, end }) => (
                 <NavLink
                   key={to}
                   to={to}
                   end={end}
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                    `whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors shrink-0 ${
                       isActive ? 'bg-primary text-white' : 'bg-white/5 text-textMuted'
                     }`
                   }
@@ -121,13 +131,6 @@ export default function AdminLayout() {
                   )}
                 </NavLink>
               ))}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300"
-              >
-                Logout
-              </button>
             </div>
           </div>
         </header>
