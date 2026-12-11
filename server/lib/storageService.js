@@ -279,7 +279,7 @@ export async function deleteStorageAsset(storageKey, thumbnailKey) {
         })
       );
     } catch (err) {
-      console.error(`[storageService] Failed to delete ${storageKey} from B2:`, err.message);
+      console.error('[storageService] Failed to delete object from B2:', err.message);
     }
   }
 
@@ -292,7 +292,7 @@ export async function deleteStorageAsset(storageKey, thumbnailKey) {
         })
       );
     } catch (err) {
-      console.error(`[storageService] Failed to delete thumbnail ${thumbnailKey} from B2:`, err.message);
+      console.error('[storageService] Failed to delete thumbnail from B2:', err.message);
     }
   }
 }
