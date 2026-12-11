@@ -67,7 +67,7 @@ export default function AdminOverview() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-surface p-5 text-textMuted">
+      <div className="flex items-center gap-3 rounded-xl bg-surface p-5 text-textMuted">
         <Loader2 className="animate-spin" size={20} />
         Loading admin overview...
       </div>
@@ -144,7 +144,7 @@ export default function AdminOverview() {
         />
       </section>
 
-      <section className="rounded-2xl border border-white/8 bg-surface p-4 sm:p-6">
+      <section className="rounded-2xl bg-surface p-4 sm:p-6">
         <div className="mb-4 sm:mb-6">
           <h2 className="text-lg sm:text-xl font-bold">Uploads by Semester</h2>
           <p className="text-xs sm:text-sm text-textMuted">A quick distribution view across S1-S8.</p>
@@ -152,7 +152,7 @@ export default function AdminOverview() {
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {stats.semesterCounts.map(({ semester, count }) => (
-            <div key={semester} className="rounded-xl border border-white/8 bg-[#111827] p-4">
+            <div key={semester} className="rounded-xl bg-canvas p-4">
               <div className="mb-3 flex items-center justify-between">
                 <span className="font-semibold text-white">{semester}</span>
                 <span className="text-sm text-textMuted">{count} file{count !== 1 ? 's' : ''}</span>
@@ -173,7 +173,7 @@ export default function AdminOverview() {
 
 function StatCard({ label, value, helper, Icon }) {
   return (
-    <div className="rounded-2xl border border-white/8 bg-surface p-6">
+    <div className="rounded-2xl bg-surface p-6">
       <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
         <Icon size={22} />
       </div>

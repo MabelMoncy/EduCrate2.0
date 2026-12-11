@@ -83,9 +83,9 @@ export default function PYQSubjects() {
     <Layout>
       <header className="mb-8">
         <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <span className="cursor-pointer hover:text-white" onClick={() => navigate('/pyqs')}>RESOURCES</span>
+          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate('/pyqs')}>RESOURCES</button>
           <ArrowRight size={12} />
-          <span className="cursor-pointer hover:text-white" onClick={() => navigate(`/pyqs/${semId}`)}>QUESTION PAPERS</span>
+          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate(`/pyqs/${semId}`)}>QUESTION PAPERS</button>
           <ArrowRight size={12} />
           <span className="text-white font-medium tracking-wider">{year} SERIES</span>
         </div>
@@ -97,8 +97,9 @@ export default function PYQSubjects() {
             </p>
           </div>
           <button 
+            type="button"
             onClick={() => isSignedIn ? setShowUploadModal(true) : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })}
-            className="flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-indigo-500/20 shrink-0 self-start"
+            className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0 self-start"
           >
             <Plus size={16} />
             Upload PYQ
@@ -112,11 +113,13 @@ export default function PYQSubjects() {
             placeholder="Search for a subject..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface border border-white/10 text-white placeholder:text-textMuted focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all"
+            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface text-white placeholder:text-textMuted focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
           />
           {searchQuery && (
             <button 
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-white"
             >
               <X size={18} />
@@ -130,11 +133,12 @@ export default function PYQSubjects() {
         {categories.map(cat => (
           <button
             key={cat}
+            type="button"
             onClick={() => setFilter(cat)}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
               filter === cat 
-                ? 'bg-indigo-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.4)]' 
-                : 'bg-white/5 text-textMuted hover:bg-white/10 hover:text-white'
+                ? 'bg-primary text-white' 
+                : 'bg-surface text-textMuted hover:bg-surfaceElevated hover:text-white'
             }`}
           >
             {cat}
@@ -151,8 +155,8 @@ export default function PYQSubjects() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {filteredPYQs.map(pyq => {
             return (
-              <div key={pyq._id} className="rounded-2xl bg-[#1c2235] border border-white/5 overflow-hidden flex flex-col group">
-                <div className="h-40 bg-[#151a28] flex items-center justify-center relative overflow-hidden group">
+              <div key={pyq._id} className="rounded-2xl bg-surface overflow-hidden flex flex-col group">
+                <div className="h-40 bg-canvas flex items-center justify-center relative overflow-hidden group">
                   {pyq.thumbnailUrl ? (
                     <img 
                       src={pyq.thumbnailUrl} 
@@ -175,8 +179,9 @@ export default function PYQSubjects() {
                   
                   <div className="mt-4 flex gap-2">
                     <button 
+                      type="button"
                       onClick={() => handleView(pyq)}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm transition-colors shadow-lg shadow-indigo-500/20"
+                      className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
                     >
                       <Eye size={16} />
                       View Paper

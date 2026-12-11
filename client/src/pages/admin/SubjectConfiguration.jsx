@@ -21,7 +21,7 @@ export default function SubjectConfiguration() {
         {VALID_SEMESTERS.map(semester => {
           const subjects = SEMESTER_SUBJECTS[semester] || [];
           return (
-            <section key={semester} className="rounded-2xl border border-white/8 bg-surface p-5">
+            <section key={semester} className="rounded-2xl bg-surface p-5">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-lg font-semibold">{semester}</h3>
                 <span className="rounded-full bg-white/8 px-2.5 py-1 text-xs text-textMuted">

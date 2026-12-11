@@ -8,6 +8,7 @@ import {
   deleteResource,
   updateResourcePin,
   getThumbnail,
+  createPresignedUpload,
 } from '../controllers/resourceController.js';
 import { loginAdmin, logoutAdmin } from '../controllers/authController.js';
 import { protectAdmin } from '../middlewares/authMiddleware.js';
@@ -81,6 +82,7 @@ router.route('/resources/:id')
 router.patch('/resources/:id/pin', protectAdmin, updateResourcePin);
 router.get('/resources/:id/file-url', protectAdminOrUser, getResourceFileUrl); // signed file URLs require authentication
 router.get('/resources/:id/stream', protectAdminOrUser, streamResourceFile);
+router.post('/storage/presign-upload', uploadRateLimit, protectAdminOrUser, createPresignedUpload);
 router.get('/storage/thumbnail', getThumbnail); // cached public thumbnails
 
 const pyqCache = cacheMiddleware(300);

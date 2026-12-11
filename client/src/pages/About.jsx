@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Check } from 'lucide-react';
 import Layout from '../components/Layout';
 import usePageMeta from '../hooks/usePageMeta';
 
@@ -11,7 +12,7 @@ const FAQS = [
   {
     question: 'Which KTU syllabus and semesters does EduCrate cover?',
     answer:
-      'EduCrate focuses exclusively on the KTU B.Tech 2024 Scheme across Semesters S1 through S8. Subjects and resource folders for S1–S5 are actively populated, with S6–S8 structured for upcoming semesters.',
+      'EduCrate covers the KTU B.Tech 2024 Scheme across all semesters S1 through S8, with subject-wise notes and PYQ folders unlocked for student browsing and contributions.',
   },
   {
     question: 'How are uploaded notes and PYQs verified on EduCrate?',
@@ -71,7 +72,7 @@ export default function About() {
           </p>
         </header>
 
-        <section aria-labelledby="what-is-educrate" className="bg-surface border border-white/5 p-6 md:p-8 rounded-xl space-y-4">
+        <section aria-labelledby="what-is-educrate" className="bg-surface p-6 md:p-8 rounded-xl space-y-4">
           <h2 id="what-is-educrate" className="text-xl md:text-2xl font-bold text-white">
             What is EduCrate and who is it for?
           </h2>
@@ -96,9 +97,9 @@ export default function About() {
               'Moderated student uploads for reliable community sharing',
               'Personal Library bookmarks and in-browser PDF preview',
             ].map((feature, index) => (
-              <li key={index} className="flex items-start gap-3 bg-white/5 p-4 rounded-lg border border-white/5">
-                <div className="w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
-                  ✓
+              <li key={index} className="flex items-start gap-3 bg-surface p-4 rounded-lg">
+                <div className="w-6 h-6 rounded-full bg-primary/15 text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Check size={14} />
                 </div>
                 <span>{feature}</span>
               </li>
@@ -112,7 +113,7 @@ export default function About() {
           </h2>
           <div className="space-y-4">
             {FAQS.map((item) => (
-              <div key={item.question} className="bg-surface border border-white/5 p-5 rounded-xl">
+              <div key={item.question} className="bg-surface p-5 rounded-xl">
                 <h3 className="text-lg font-semibold text-white mb-2">{item.question}</h3>
                 <p className="text-gray-300 text-sm md:text-base">{item.answer}</p>
               </div>
@@ -120,7 +121,7 @@ export default function About() {
           </div>
         </section>
 
-        <div className="bg-primary/10 border border-primary/20 p-6 rounded-xl text-center">
+        <div className="bg-primary/10 p-6 rounded-xl text-center">
           <p className="text-primary font-medium text-lg">
             EduCrate aims to be a reliable academic companion for KTU 2024 Scheme students by keeping quality study resources accessible in one centralized platform.
           </p>

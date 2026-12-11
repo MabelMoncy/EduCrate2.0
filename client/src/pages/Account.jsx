@@ -224,7 +224,7 @@ export default function Account() {
         )}
 
         {/* PREMIUM PROFILE HERO */}
-        <div className="relative rounded-3xl bg-surface border border-white/10 overflow-hidden mb-8 shadow-2xl">
+        <div className="relative rounded-3xl bg-surface overflow-hidden mb-8 shadow-2xl">
           {/* Gradient Banner */}
           <div className="h-32 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-800 opacity-80"></div>
           
@@ -233,7 +233,7 @@ export default function Account() {
               
               <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
                 {/* Avatar with Glow */}
-                <div className="w-28 h-28 rounded-full bg-[#151a28] flex items-center justify-center overflow-hidden border-4 border-surface shadow-[0_0_20px_rgba(99,102,241,0.4)] z-10 shrink-0">
+                <div className="w-28 h-28 rounded-full bg-canvas flex items-center justify-center overflow-hidden border-4 border-surface z-10 shrink-0">
                   {profilePic ? (
                     <img src={profilePic} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
@@ -273,7 +273,7 @@ export default function Account() {
         </div>
 
         {!firebaseUser && user ? (
-          <div className="bg-surface border border-white/10 rounded-2xl p-8 text-center">
+          <div className="bg-surface rounded-2xl p-8 text-center">
             <h2 className="text-xl font-bold text-white mb-2">Admin Account Active</h2>
             <p className="text-sm text-textMuted mb-6">
               You are signed in as an administrator ({user.email}). Student uploads and bookmarks are available when signed in with a student Google account.
@@ -289,7 +289,7 @@ export default function Account() {
         ) : (
         <>
         {/* TAB BAR */}
-        <div className="flex space-x-2 border-b border-white/5 mb-8 pb-2 overflow-x-auto hide-scrollbar sticky top-16 bg-[#0f1523] z-10 pt-2">
+        <div className="flex space-x-2 border-b border-white/5 mb-8 pb-2 overflow-x-auto hide-scrollbar sticky top-16 bg-background z-10 pt-2">
           <button onClick={() => setActiveTab('overview')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'overview' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
             <User size={16} /> Overview
           </button>
@@ -317,7 +317,7 @@ export default function Account() {
                 <div>
                   <h3 className="text-xl font-bold text-white mb-4">Activity Stats</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-surface border border-white/5 hover:border-white/10 rounded-2xl p-6 transition-all group relative overflow-hidden">
+                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <FileQuestion size={100} />
                       </div>
@@ -326,7 +326,7 @@ export default function Account() {
                       <p className="text-sm text-textMuted">PYQs Uploaded</p>
                     </div>
                     
-                    <div className="bg-surface border border-white/5 hover:border-white/10 rounded-2xl p-6 transition-all group relative overflow-hidden">
+                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <UploadCloud size={100} />
                       </div>
@@ -335,7 +335,7 @@ export default function Account() {
                       <p className="text-sm text-textMuted">Notes Uploaded</p>
                     </div>
                     
-                    <div className="bg-surface border border-white/5 hover:border-white/10 rounded-2xl p-6 transition-all group relative overflow-hidden">
+                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <Bookmark size={100} />
                       </div>
@@ -361,7 +361,7 @@ export default function Account() {
                   </button>
                 </div>
                 
-                <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden">
+                <div className="bg-surface rounded-2xl overflow-hidden">
                   {uploadedPYQs.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <BookOpen size={48} className="opacity-20 mb-4" />
@@ -420,7 +420,7 @@ export default function Account() {
                   <UploadCloud size={20} className="text-violet-400" />
                   My Uploaded Notes
                 </h3>
-                <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden">
+                <div className="bg-surface rounded-2xl overflow-hidden">
                   {uploadedNotes.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <UploadCloud size={48} className="opacity-20 mb-4" />
@@ -461,7 +461,7 @@ export default function Account() {
                   <Bookmark size={20} className="text-cyan-400" />
                   Saved Resources
                 </h3>
-                <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden">
+                <div className="bg-surface rounded-2xl overflow-hidden">
                   {bookmarks.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <FolderHeart size={48} className="opacity-20 mb-4" />
@@ -504,7 +504,7 @@ export default function Account() {
       {/* Edit Profile Modal */}
       {showEditProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-surface border border-white/10 rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-surface rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
             <button onClick={() => setShowEditProfile(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white">
               <X size={20} />
             </button>

@@ -12,6 +12,8 @@ export const s3 = new S3Client({
   endpoint,
   region,
   forcePathStyle: true,
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED',
   credentials: accessKeyId && secretAccessKey ? {
     accessKeyId,
     secretAccessKey,

@@ -7,11 +7,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#0f1523',
-        surface: '#1e2433',
-        primary: '#7c7cff',
-        primaryHover: '#6262ff',
-        textMuted: '#9ca3af',
+        background: '#0b101b',
+        canvas: '#090d16',
+        surface: '#141b29',
+        surfaceElevated: '#1b2436',
+        primary: '#6366f1',
+        primaryHover: '#4f46e5',
+        textMuted: '#94a3b8',
       },
       fontFamily: {
         inter: ['Inter', 'sans-serif'],
