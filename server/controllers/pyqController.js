@@ -132,86 +132,124 @@ export const uploadPYQ = async (req, res, next) => {
   }
 };
 
-// @desc    Register a direct-to-B2 uploaded PYQ (up to 30 MB)
+const validateAndVerifyDirectPYQ = async (body) => {
+  const { title, description, semester, subject, year, storageKey } = body || {};
+
+  if (
+    !title ||
+    typeof title !== 'string' ||
+    !title.trim() ||
+    !subject ||
+    typeof subject !== 'string' ||
+    !subject.trim() ||
+    !semester ||
+    !year
+  ) {
+    const err = new Error('Title, semester, subject, and year are required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const parsedYear = parseInt(year, 10);
+  if (isNaN(parsedYear)) {
+    const err = new Error('Valid year is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!VALID_SEMESTERS.includes(semester)) {
+    const err = new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanTitle = stripHtml(title.trim()).substring(0, 200);
+  const cleanDescription = typeof description === 'string' && description.trim()
+    ? stripHtml(description.trim()).substring(0, 1000)
+    : '';
+  if (!cleanTitle.trim()) {
+    const err = new Error('Title is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+  if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
+    try {
+      const buffer = await getFileBuffer(storageKey);
+      await scanBuffer(buffer);
+    } catch (scanErr) {
+      await deleteStorageAsset(storageKey, null);
+      const err = new Error(scanErr.message);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  return {
+    cleanTitle,
+    cleanDescription,
+    semester,
+    subject,
+    parsedYear,
+    storageKey,
+    fileUrl: verified.fileUrl,
+    fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
+  };
+};
+
+// @desc    Register a direct-to-B2 uploaded PYQ as a student (up to 30 MB)
 // @route   POST /api/pyq/direct
-// @access  Admin or Student
-export const registerDirectPYQ = async (req, res, next) => {
+// @access  Authenticated Student (protectUser)
+export const registerStudentDirectPYQ = async (req, res, next) => {
   try {
-    const { title, description, semester, subject, year, storageKey } = req.body;
-
-    if (
-      !title ||
-      typeof title !== 'string' ||
-      !title.trim() ||
-      !subject ||
-      typeof subject !== 'string' ||
-      !subject.trim() ||
-      !semester ||
-      !year
-    ) {
-      res.status(400);
-      throw new Error('Title, semester, subject, and year are required');
-    }
-    const parsedYear = parseInt(year, 10);
-    if (isNaN(parsedYear)) {
-      res.status(400);
-      throw new Error('Valid year is required');
-    }
-    if (!VALID_SEMESTERS.includes(semester)) {
-      res.status(400);
-      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
-    }
-
-    const cleanTitle = stripHtml(title.trim()).substring(0, 200);
-    const cleanDescription = typeof description === 'string' && description.trim()
-      ? stripHtml(description.trim()).substring(0, 1000)
-      : '';
-    if (!cleanTitle.trim()) {
-      res.status(400);
-      throw new Error('Title is required');
-    }
-
-    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
-
-    if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
-      try {
-        const buffer = await getFileBuffer(storageKey);
-        await scanBuffer(buffer);
-      } catch (scanErr) {
-        await deleteStorageAsset(storageKey, null);
-        res.status(400);
-        throw new Error(scanErr.message);
-      }
-    }
-
-    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
-    const isAdmin = !!req.user && requestedAdminMode;
-    const uid = isAdmin ? 'admin' : req.firebaseUser.uid;
-    const role = isAdmin ? 'admin' : 'student';
-    const status = isAdmin ? 'published' : 'pending';
-
+    const data = await validateAndVerifyDirectPYQ(req.body);
     const pyq = await PYQ.create({
-      title: cleanTitle,
-      description: cleanDescription,
-      semester,
-      subject,
-      year: parsedYear,
-      storageKey,
+      title: data.cleanTitle,
+      description: data.cleanDescription,
+      semester: data.semester,
+      subject: data.subject,
+      year: data.parsedYear,
+      storageKey: data.storageKey,
       thumbnailKey: null,
       thumbnailUrl: null,
-      fileUrl: verified.fileUrl,
-      fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedBy: uid,
-      uploadedByRole: role,
-      status,
+      fileUrl: data.fileUrl,
+      fileSize: data.fileSize,
+      uploadedBy: req.firebaseUser.uid,
+      uploadedByRole: 'student',
+      status: 'pending',
     });
-
-    if (isAdmin) {
-      clearCache('/pyq');
-    }
-
     res.status(201).json(pyq);
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
+    next(error);
+  }
+};
+
+// @desc    Register a direct-to-B2 uploaded PYQ as an admin (up to 30 MB)
+// @route   POST /api/pyq/admin/direct
+// @access  Authenticated Admin (protectAdmin)
+export const registerAdminDirectPYQ = async (req, res, next) => {
+  try {
+    const data = await validateAndVerifyDirectPYQ(req.body);
+    const pyq = await PYQ.create({
+      title: data.cleanTitle,
+      description: data.cleanDescription,
+      semester: data.semester,
+      subject: data.subject,
+      year: data.parsedYear,
+      storageKey: data.storageKey,
+      thumbnailKey: null,
+      thumbnailUrl: null,
+      fileUrl: data.fileUrl,
+      fileSize: data.fileSize,
+      uploadedBy: 'admin',
+      uploadedByRole: 'admin',
+      status: 'published',
+    });
+    clearCache('/pyq');
+    res.status(201).json(pyq);
+  } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };

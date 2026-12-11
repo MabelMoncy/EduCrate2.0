@@ -18,7 +18,7 @@ import { protectStudent } from '../middlewares/protectStudent.js';
 import upload from '../middlewares/uploadMiddleware.js';
 import { cacheMiddleware } from '../lib/cache.js';
 
-import { uploadPYQ, registerDirectPYQ, listPYQs, deletePYQ, getPYQViewUrl, streamPYQFile, getPendingPYQs, getMyPYQUploads, approvePYQ, rejectPYQ } from '../controllers/pyqController.js';
+import { uploadPYQ, registerStudentDirectPYQ, registerAdminDirectPYQ, listPYQs, deletePYQ, getPYQViewUrl, streamPYQFile, getPendingPYQs, getMyPYQUploads, approvePYQ, rejectPYQ } from '../controllers/pyqController.js';
 import { getMyNotifications, markNotificationRead } from '../controllers/notificationController.js';
 import { triggerCleanup } from '../controllers/cronController.js';
 import { submitFeedback } from '../controllers/feedbackController.js';
@@ -95,7 +95,8 @@ router.route('/pyq')
   .get(pyqCache, listPYQs)
   .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadPYQ);
 
-router.post('/pyq/direct', uploadRateLimit, protectAdminOrUser, registerDirectPYQ);
+router.post('/pyq/direct', uploadRateLimit, protectUser, registerStudentDirectPYQ);
+router.post('/pyq/admin/direct', uploadRateLimit, protectAdmin, registerAdminDirectPYQ);
 
 router.get('/pyq/pending', protectAdmin, getPendingPYQs);
 router.patch('/pyq/:id/approve', protectAdmin, approvePYQ);
