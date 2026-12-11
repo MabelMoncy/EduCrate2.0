@@ -4,10 +4,17 @@ import { useAuth } from '../context/AuthContext';
 import { BookOpen, FolderHeart, UploadCloud, FileText, Eye, Download, Trash2, Loader2 } from 'lucide-react';
 import axios from 'axios';
 import PDFPreviewModal from '../components/PDFPreviewModal';
+import usePageMeta from '../hooks/usePageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export default function Library() {
+  usePageMeta({
+    title: 'My Library — Bookmarked Notes & Uploads | EduCrate',
+    description:
+      'Access your bookmarked KTU B.Tech 2024 Scheme notes and contributed study materials in your EduCrate Library.',
+    path: '/library',
+  });
   const [activeTab, setActiveTab] = useState('bookmarks'); // 'bookmarks', 'uploads'
   const { isSignedIn, firebaseUser, openSignInPrompt } = useAuth();
   

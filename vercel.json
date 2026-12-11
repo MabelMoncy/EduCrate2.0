@@ -34,7 +34,7 @@
       "dest": "client/assets/$1"
     },
     {
-      "src": "/(.*\\.(?:js|css|png|jpg|jpeg|gif|svg|ico|webp|webm|woff|woff2|txt|webmanifest|json))$",
+      "src": "/(.*\\.(?:js|css|png|jpg|jpeg|gif|svg|ico|webp|webm|woff|woff2|txt|xml|webmanifest|json))$",
       "dest": "client/$1"
     },
     {

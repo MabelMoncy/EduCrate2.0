@@ -24,6 +24,7 @@ import {
 import { getResources, getResourceFileUrl } from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
+import usePageMeta from '../hooks/usePageMeta';
 import axios from 'axios';
 
 // ── Tab constants ──────────────────────────────────────────────────────────────
@@ -36,6 +37,24 @@ export default function Semester() {
   const { isSignedIn, openSignInPrompt, firebaseUser } = useAuth();
 
   const semesterNumber = id ? id.replace('S', '') : '';
+  const semesterSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate20.vercel.app/' },
+        { '@type': 'ListItem', position: 2, name: `Semester ${semesterNumber}`, item: `https://educrate20.vercel.app/semester/${id}` },
+      ],
+    }),
+    [id, semesterNumber]
+  );
+
+  usePageMeta({
+    title: `KTU S${semesterNumber} Notes & Study Materials (2024 Scheme) | EduCrate`,
+    description: `Browse KTU B.Tech 2024 Scheme Semester ${semesterNumber} (${id}) subject-wise lecture notes, study guides, and academic resources on EduCrate.`,
+    path: `/semester/${id}`,
+    schema: semesterSchema,
+  });
   const subjects = useMemo(() => getSubjectsForSemester(id), [id]);
   const hasSubjects = subjects.length > 0;
 

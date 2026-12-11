@@ -10,9 +10,16 @@ import {
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
 import PDFPreviewModal from '../components/PDFPreviewModal';
+import usePageMeta from '../hooks/usePageMeta';
 import axios from 'axios';
 
 export default function Account() {
+  usePageMeta({
+    title: 'Student Account | EduCrate',
+    description: 'Manage your EduCrate student profile, bookmarks, and uploads.',
+    path: '/account',
+    robots: 'noindex, nofollow',
+  });
   const navigate = useNavigate();
   const {
     user,

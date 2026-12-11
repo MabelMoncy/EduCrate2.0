@@ -4,8 +4,15 @@ import Layout from '../components/Layout';
 import { ArrowRight, Lock, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQUploadModal from '../components/PYQUploadModal';
+import usePageMeta from '../hooks/usePageMeta';
 
 export default function PYQHub() {
+  usePageMeta({
+    title: 'KTU B.Tech 2024 Scheme PYQ Hub — Previous Year Question Papers | EduCrate',
+    description:
+      'Browse and download KTU B.Tech 2024 Scheme Previous Year Question Papers (PYQs) organized by semester (S1–S8), exam year, and subject.',
+    path: '/pyqs',
+  });
   const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt } = useAuth();
   const [showUploadModal, setShowUploadModal] = useState(false);
