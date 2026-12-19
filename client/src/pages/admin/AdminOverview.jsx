@@ -67,8 +67,8 @@ export default function AdminOverview() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-surface p-5 text-textMuted">
-        <Loader2 className="animate-spin" size={20} />
+      <div className="flex items-center gap-3 rounded-xl bg-surface border border-border p-5 text-textMuted">
+        <Loader2 className="animate-spin text-primary" size={20} />
         Loading admin overview...
       </div>
     );
@@ -76,7 +76,7 @@ export default function AdminOverview() {
 
   if (error) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-red-300">
+      <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-5 text-red-700 dark:text-red-300">
         <ServerCrash size={20} />
         {error}
       </div>
@@ -88,14 +88,14 @@ export default function AdminOverview() {
       {pendingPyqCount > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
               <Clock size={20} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-foreground">
                 {pendingPyqCount} Pending PYQ Upload{pendingPyqCount !== 1 ? 's' : ''} Awaiting Review
               </h3>
-              <p className="text-xs text-amber-200/80 mt-0.5">
+              <p className="text-xs text-amber-800 dark:text-amber-200/80 mt-0.5">
                 Students have uploaded question papers that need admin approval before appearing in the student portal.
               </p>
             </div>
@@ -144,20 +144,20 @@ export default function AdminOverview() {
         />
       </section>
 
-      <section className="rounded-2xl bg-surface p-4 sm:p-6">
+      <section className="rounded-2xl bg-surface border border-border shadow-card p-4 sm:p-6">
         <div className="mb-4 sm:mb-6">
-          <h2 className="text-lg sm:text-xl font-bold">Uploads by Semester</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-foreground">Uploads by Semester</h2>
           <p className="text-xs sm:text-sm text-textMuted">A quick distribution view across S1-S8.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {stats.semesterCounts.map(({ semester, count }) => (
-            <div key={semester} className="rounded-xl bg-canvas p-4">
+            <div key={semester} className="rounded-xl bg-canvas border border-border p-4">
               <div className="mb-3 flex items-center justify-between">
-                <span className="font-semibold text-white">{semester}</span>
+                <span className="font-semibold text-foreground">{semester}</span>
                 <span className="text-sm text-textMuted">{count} file{count !== 1 ? 's' : ''}</span>
               </div>
-              <div className="h-2 rounded-full bg-white/8">
+              <div className="h-2 rounded-full bg-border">
                 <div
                   className="h-full rounded-full bg-primary"
                   style={{ width: `${(count / stats.maxCount) * 100}%` }}
@@ -173,12 +173,12 @@ export default function AdminOverview() {
 
 function StatCard({ label, value, helper, Icon }) {
   return (
-    <div className="rounded-2xl bg-surface p-6">
-      <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
+    <div className="rounded-2xl bg-surface border border-border shadow-card p-6">
+      <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primaryText">
         <Icon size={22} />
       </div>
       <p className="text-sm font-medium text-textMuted">{label}</p>
-      <p className="mt-1 text-3xl font-bold text-white">{value}</p>
+      <p className="mt-1 text-3xl font-bold text-foreground">{value}</p>
       <p className="mt-2 text-xs text-textMuted">{helper}</p>
     </div>
   );

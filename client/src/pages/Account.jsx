@@ -162,9 +162,9 @@ export default function Account() {
 
   const getStatusBadge = (status) => {
     switch (status) {
-      case 'published': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-green-500/20 text-green-400 rounded-lg"><CheckCircle2 size={12}/> Published</span>;
-      case 'pending': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded-lg"><Clock size={12}/> Pending Review</span>;
-      case 'rejected': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-red-500/20 text-red-400 rounded-lg"><AlertTriangle size={12}/> Rejected</span>;
+      case 'published': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 rounded-lg"><CheckCircle2 size={12}/> Published</span>;
+      case 'pending': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-amber-500/12 text-amber-700 dark:text-amber-400 rounded-lg"><Clock size={12}/> Pending Review</span>;
+      case 'rejected': return <span className="flex items-center gap-1 text-xs font-semibold px-2 py-1 bg-red-500/12 text-red-600 dark:text-red-400 rounded-lg"><AlertTriangle size={12}/> Rejected</span>;
       default: return null;
     }
   };
@@ -182,10 +182,10 @@ export default function Account() {
       <div className="max-w-5xl mx-auto pb-20">
         
         {emailVerificationRequired && (
-          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <p className="font-semibold text-sm text-white">Email verification required</p>
-              <p className="text-xs text-amber-200/80">
+              <p className="font-semibold text-sm text-foreground">Email verification required</p>
+              <p className="text-xs text-amber-700 dark:text-amber-200/80">
                 Please verify your email address to access your student profile, bookmarks, and uploads.
               </p>
             </div>
@@ -200,7 +200,7 @@ export default function Account() {
                     alert('Could not send verification email. Please try again later.');
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition-colors"
+                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 text-xs font-semibold transition-colors"
               >
                 Resend Email
               </button>
@@ -215,7 +215,7 @@ export default function Account() {
                     alert('Email is not yet verified. Please click the link in your verification email first.');
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
+                className="px-3 py-1.5 rounded-xl bg-surface border border-border hover:bg-surfaceElevated text-foreground text-xs font-semibold transition-colors"
               >
                 I&apos;ve Verified
               </button>
@@ -224,35 +224,35 @@ export default function Account() {
         )}
 
         {/* PREMIUM PROFILE HERO */}
-        <div className="relative rounded-3xl bg-surface overflow-hidden mb-8 shadow-2xl">
+        <div className="relative rounded-3xl bg-surface border border-border overflow-hidden mb-8 shadow-card">
           {/* Gradient Banner */}
-          <div className="h-32 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-800 opacity-80"></div>
+          <div className="h-32 w-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600"></div>
           
           <div className="px-6 sm:px-10 pb-8 relative">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 -mt-12">
               
               <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
                 {/* Avatar with Glow */}
-                <div className="w-28 h-28 rounded-full bg-canvas flex items-center justify-center overflow-hidden border-4 border-surface z-10 shrink-0">
+                <div className="w-28 h-28 rounded-full bg-canvas flex items-center justify-center overflow-hidden border-4 border-surface shadow-md z-10 shrink-0">
                   {profilePic ? (
                     <img src={profilePic} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
-                    <User size={48} className="text-indigo-400" />
+                    <User size={48} className="text-primaryText" />
                   )}
                 </div>
                 
                 <div className="text-center sm:text-left mb-1">
-                  <h1 className="text-3xl font-bold text-white mb-1 flex items-center justify-center sm:justify-start gap-3">
+                  <h1 className="text-3xl font-bold text-foreground mb-1 flex items-center justify-center sm:justify-start gap-3">
                     {profileName}
-                    <button onClick={openEditModal} className="text-textMuted hover:text-indigo-400 transition-colors p-1" title="Edit Profile">
+                    <button onClick={openEditModal} className="text-textMuted hover:text-primaryText transition-colors p-1" title="Edit Profile">
                       <Edit3 size={16} />
                     </button>
                   </h1>
-                  <p className="text-indigo-200/80 text-sm">{profileEmail}</p>
+                  <p className="text-textSecondary text-sm">{profileEmail}</p>
                   
                   <div className="flex items-center justify-center sm:justify-start gap-3 mt-3">
                     {institution && (
-                      <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-gray-300">
+                      <span className="px-3 py-1 rounded-full bg-canvas border border-border text-xs font-medium text-textSecondary">
                         {institution}
                       </span>
                     )}
@@ -263,7 +263,7 @@ export default function Account() {
 
               <button 
                 onClick={handleLogout}
-                className="px-5 py-2 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 font-semibold transition-colors flex items-center justify-center gap-2 shrink-0 self-center sm:self-end mb-2"
+                className="px-5 py-2 rounded-xl border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-semibold transition-colors flex items-center justify-center gap-2 shrink-0 self-center sm:self-end mb-2"
               >
                 <LogOut size={16} />
                 Sign Out
@@ -273,8 +273,8 @@ export default function Account() {
         </div>
 
         {!firebaseUser && user ? (
-          <div className="bg-surface rounded-2xl p-8 text-center">
-            <h2 className="text-xl font-bold text-white mb-2">Admin Account Active</h2>
+          <div className="bg-surface border border-border rounded-2xl p-8 text-center">
+            <h2 className="text-xl font-bold text-foreground mb-2">Admin Account Active</h2>
             <p className="text-sm text-textMuted mb-6">
               You are signed in as an administrator ({user.email}). Student uploads and bookmarks are available when signed in with a student Google account.
             </p>
@@ -289,24 +289,24 @@ export default function Account() {
         ) : (
         <>
         {/* TAB BAR */}
-        <div className="flex space-x-2 border-b border-white/5 mb-8 pb-2 overflow-x-auto hide-scrollbar sticky top-16 bg-background z-10 pt-2">
-          <button onClick={() => setActiveTab('overview')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'overview' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
+        <div className="flex space-x-2 border-b border-border mb-8 pb-2 overflow-x-auto hide-scrollbar sticky top-16 bg-background z-10 pt-2">
+          <button onClick={() => setActiveTab('overview')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'overview' ? 'bg-primary/10 text-primaryText border border-primary/25' : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'}`}>
             <User size={16} /> Overview
           </button>
-          <button onClick={() => setActiveTab('pyqs')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'pyqs' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
+          <button onClick={() => setActiveTab('pyqs')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'pyqs' ? 'bg-primary/10 text-primaryText border border-primary/25' : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'}`}>
             <BookOpen size={16} /> My PYQs
           </button>
-          <button onClick={() => setActiveTab('notes')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'notes' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
+          <button onClick={() => setActiveTab('notes')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'notes' ? 'bg-primary/10 text-primaryText border border-primary/25' : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'}`}>
             <UploadCloud size={16} /> My Notes
           </button>
-          <button onClick={() => setActiveTab('saved')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'saved' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-textMuted hover:text-white hover:bg-white/5 border border-transparent'}`}>
+          <button onClick={() => setActiveTab('saved')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all whitespace-nowrap text-sm ${activeTab === 'saved' ? 'bg-primary/10 text-primaryText border border-primary/25' : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'}`}>
             <FolderHeart size={16} /> Saved Resources
           </button>
         </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-textMuted gap-3">
-            <Loader2 className="animate-spin text-indigo-500" size={32} />
+            <Loader2 className="animate-spin text-primary" size={32} />
             <p>Loading your data...</p>
           </div>
         ) : (
@@ -315,32 +315,32 @@ export default function Account() {
             {activeTab === 'overview' && (
               <div className="space-y-8">
                 <div>
-                  <h3 className="text-xl font-bold text-white mb-4">Activity Stats</h3>
+                  <h3 className="text-xl font-bold text-foreground mb-4">Activity Stats</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
+                    <div className="bg-surface border border-border shadow-card hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <FileQuestion size={100} />
                       </div>
-                      <FileQuestion className="text-indigo-400 mb-4" size={28} />
-                      <p className="text-3xl font-bold text-white mb-1">{uploadedPYQs.length}</p>
+                      <FileQuestion className="text-primaryText mb-4" size={28} />
+                      <p className="text-3xl font-bold text-foreground mb-1">{uploadedPYQs.length}</p>
                       <p className="text-sm text-textMuted">PYQs Uploaded</p>
                     </div>
                     
-                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
+                    <div className="bg-surface border border-border shadow-card hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <UploadCloud size={100} />
                       </div>
-                      <UploadCloud className="text-violet-400 mb-4" size={28} />
-                      <p className="text-3xl font-bold text-white mb-1">{uploadedNotes.length}</p>
+                      <UploadCloud className="text-violet-600 dark:text-violet-400 mb-4" size={28} />
+                      <p className="text-3xl font-bold text-foreground mb-1">{uploadedNotes.length}</p>
                       <p className="text-sm text-textMuted">Notes Uploaded</p>
                     </div>
                     
-                    <div className="bg-surface hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
+                    <div className="bg-surface border border-border shadow-card hover:bg-surfaceElevated rounded-2xl p-6 transition-colors group relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                         <Bookmark size={100} />
                       </div>
-                      <Bookmark className="text-cyan-400 mb-4" size={28} />
-                      <p className="text-3xl font-bold text-white mb-1">{bookmarks.length}</p>
+                      <Bookmark className="text-cyan-600 dark:text-cyan-400 mb-4" size={28} />
+                      <p className="text-3xl font-bold text-foreground mb-1">{bookmarks.length}</p>
                       <p className="text-sm text-textMuted">Saved Resources</p>
                     </div>
                   </div>
@@ -352,31 +352,31 @@ export default function Account() {
             {activeTab === 'pyqs' && (
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                    <BookOpen size={20} className="text-indigo-400" />
+                  <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
+                    <BookOpen size={20} className="text-primaryText" />
                     My Uploaded PYQs
                   </h3>
-                  <button onClick={() => setShowUploadModal(true)} className="text-sm font-semibold text-indigo-400 hover:text-indigo-300">
+                  <button onClick={() => setShowUploadModal(true)} className="text-sm font-semibold text-primaryText hover:underline">
                     Upload New
                   </button>
                 </div>
                 
-                <div className="bg-surface rounded-2xl overflow-hidden">
+                <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
                   {uploadedPYQs.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <BookOpen size={48} className="opacity-20 mb-4" />
                       <p className="mb-4">You haven&apos;t uploaded any PYQs yet.</p>
-                      <button onClick={() => setShowUploadModal(true)} className="px-6 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold transition-colors">
+                      <button onClick={() => setShowUploadModal(true)} className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold transition-colors">
                         Upload PYQ
                       </button>
                     </div>
                   ) : (
-                    <div className="divide-y divide-white/5">
+                    <div className="divide-y divide-border">
                       {uploadedPYQs.map((item) => (
-                        <div key={item._id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/5 transition-colors">
+                        <div key={item._id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surfaceElevated transition-colors">
                           <div>
                             <div className="flex items-center gap-3 mb-1">
-                              <h4 className="font-semibold text-white">{item.title}</h4>
+                              <h4 className="font-semibold text-foreground">{item.title}</h4>
                               {getStatusBadge(item.status)}
                             </div>
                             <p className="text-sm text-textMuted">
@@ -391,17 +391,17 @@ export default function Account() {
                                   setResubmitPyq(item);
                                   setShowUploadModal(true);
                                 }}
-                                className="px-4 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold transition-colors flex items-center justify-center gap-2"
+                                className="px-4 py-2 rounded-xl bg-primary/15 text-primaryText hover:bg-primary/25 font-semibold transition-colors flex items-center justify-center gap-2"
                               >
                                 <RefreshCw size={16} /> Resubmit
                               </button>
                             )}
                             {(item.status === 'published' || item.status === 'pending') && (
-                              <button onClick={() => setPreviewPYQ(item)} className="p-2.5 rounded-xl bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white font-semibold transition-colors" title="View">
+                              <button onClick={() => setPreviewPYQ(item)} className="p-2.5 rounded-xl bg-canvas border border-border text-textSecondary hover:bg-surfaceElevated hover:text-foreground font-semibold transition-colors" title="View">
                                 <Eye size={18} />
                               </button>
                             )}
-                            <button onClick={() => handleDeletePYQ(item._id)} className="p-2.5 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 font-semibold transition-colors" title="Delete">
+                            <button onClick={() => handleDeletePYQ(item._id)} className="p-2.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 font-semibold transition-colors" title="Delete">
                               <Trash2 size={18} />
                             </button>
                           </div>
@@ -416,35 +416,35 @@ export default function Account() {
             {/* MY NOTES TAB */}
             {activeTab === 'notes' && (
               <div>
-                <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                  <UploadCloud size={20} className="text-violet-400" />
+                <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+                  <UploadCloud size={20} className="text-primaryText" />
                   My Uploaded Notes
                 </h3>
-                <div className="bg-surface rounded-2xl overflow-hidden">
+                <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
                   {uploadedNotes.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <UploadCloud size={48} className="opacity-20 mb-4" />
                       <p>You haven&apos;t uploaded any study notes yet.</p>
-                      <button onClick={() => navigate('/')} className="text-indigo-400 text-sm mt-3 hover:underline">Browse Semesters to upload notes</button>
+                      <button onClick={() => navigate('/')} className="text-primaryText text-sm mt-3 hover:underline">Browse Semesters to upload notes</button>
                     </div>
                   ) : (
-                    <div className="divide-y divide-white/5">
+                    <div className="divide-y divide-border">
                       {uploadedNotes.map(item => (
-                        <div key={item._id} className="flex items-center gap-3 p-5 hover:bg-white/5 transition-all group">
-                          <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center flex-shrink-0">
-                            <UploadCloud className="text-violet-400" size={18} />
+                        <div key={item._id} className="flex items-center gap-3 p-5 hover:bg-surfaceElevated transition-all group">
+                          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <UploadCloud className="text-primaryText" size={18} />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-white text-sm truncate">{item.title}</p>
+                            <p className="font-semibold text-foreground text-sm truncate">{item.title}</p>
                             <p className="text-xs text-textMuted truncate">{item.description}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                              {item.subject && <span className="text-violet-400/70 mr-2">{item.subject}</span>}
+                            <p className="text-xs text-textMuted/80 mt-0.5">
+                              {item.subject && <span className="text-primaryText mr-2">{item.subject}</span>}
                               {item.fileSize || '—'}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button onClick={() => setPreviewResource(item)} className="p-2.5 rounded-lg bg-white/5 text-gray-300 hover:text-white hover:bg-white/10 transition-colors" title="Preview"><Eye size={16} /></button>
-                            <button onClick={() => handleDeleteNote(item._id)} className="p-2.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors" title="Delete"><Trash2 size={16} /></button>
+                            <button onClick={() => setPreviewResource(item)} className="p-2.5 rounded-lg bg-canvas border border-border text-textSecondary hover:text-foreground hover:bg-surfaceElevated transition-colors" title="Preview"><Eye size={16} /></button>
+                            <button onClick={() => handleDeleteNote(item._id)} className="p-2.5 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors" title="Delete"><Trash2 size={16} /></button>
                           </div>
                         </div>
                       ))}
@@ -457,36 +457,36 @@ export default function Account() {
             {/* SAVED TAB */}
             {activeTab === 'saved' && (
               <div>
-                <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                  <Bookmark size={20} className="text-cyan-400" />
+                <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+                  <Bookmark size={20} className="text-primaryText" />
                   Saved Resources
                 </h3>
-                <div className="bg-surface rounded-2xl overflow-hidden">
+                <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
                   {bookmarks.length === 0 ? (
                     <div className="p-16 text-center text-textMuted flex flex-col items-center">
                       <FolderHeart size={48} className="opacity-20 mb-4" />
                       <p>You haven&apos;t saved any resources yet.</p>
-                      <button onClick={() => navigate('/library')} className="text-indigo-400 text-sm mt-3 hover:underline">Explore Library</button>
+                      <button onClick={() => navigate('/library')} className="text-primaryText text-sm mt-3 hover:underline">Explore Library</button>
                     </div>
                   ) : (
-                    <div className="divide-y divide-white/5">
+                    <div className="divide-y divide-border">
                       {bookmarks.map(item => (
-                        <div key={item._id} className="flex items-center gap-3 p-5 hover:bg-white/5 transition-all group">
-                          <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center flex-shrink-0">
-                            <Bookmark className="text-cyan-400 fill-cyan-400" size={18} />
+                        <div key={item._id} className="flex items-center gap-3 p-5 hover:bg-surfaceElevated transition-all group">
+                          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <Bookmark className="text-primaryText fill-current" size={18} />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-white text-sm truncate">{item.title}</p>
+                            <p className="font-semibold text-foreground text-sm truncate">{item.title}</p>
                             <p className="text-xs text-textMuted truncate">{item.description}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">
-                              {item.subject && <span className="text-cyan-400/70 mr-2">{item.subject}</span>}
+                            <p className="text-xs text-textMuted/80 mt-0.5">
+                              {item.subject && <span className="text-primaryText mr-2">{item.subject}</span>}
                               {item.fileSize || '—'}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button onClick={() => setPreviewResource(item)} className="p-2.5 rounded-lg bg-white/5 text-gray-300 hover:text-white hover:bg-white/10 transition-colors" title="Preview"><Eye size={16} /></button>
-                            <button onClick={() => handleDownloadNote(item)} className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors" title="Download"><Download size={16} /></button>
-                            <button onClick={() => handleRemoveBookmark(item._id)} className="p-2.5 rounded-lg bg-white/5 text-cyan-400 hover:bg-white/10 transition-colors" title="Remove Bookmark"><X size={16} /></button>
+                            <button onClick={() => setPreviewResource(item)} className="p-2.5 rounded-lg bg-canvas border border-border text-textSecondary hover:text-foreground hover:bg-surfaceElevated transition-colors" title="Preview"><Eye size={16} /></button>
+                            <button onClick={() => handleDownloadNote(item)} className="p-2.5 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors" title="Download"><Download size={16} /></button>
+                            <button onClick={() => handleRemoveBookmark(item._id)} className="p-2.5 rounded-lg bg-canvas border border-border text-primaryText hover:bg-surfaceElevated transition-colors" title="Remove Bookmark"><X size={16} /></button>
                           </div>
                         </div>
                       ))}
@@ -503,38 +503,38 @@ export default function Account() {
 
       {/* Edit Profile Modal */}
       {showEditProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
-            <button onClick={() => setShowEditProfile(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
+            <button onClick={() => setShowEditProfile(false)} className="absolute top-4 right-4 text-textMuted hover:text-foreground">
               <X size={20} />
             </button>
-            <h3 className="text-xl font-bold text-white mb-6">Edit Profile</h3>
+            <h3 className="text-xl font-bold text-foreground mb-6">Edit Profile</h3>
             
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Display Name</label>
+                <label className="block text-sm font-medium text-textSecondary mb-1">Display Name</label>
                 <input 
                   type="text" 
                   value={editForm.displayName} 
                   onChange={e => setEditForm({...editForm, displayName: e.target.value})}
-                  className="w-full bg-[#151a28] border border-white/10 rounded-xl px-4 py-2.5 text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground focus:border-primary focus:bg-surface focus:outline-none"
                   required
                 />
               </div>
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Institution / College (Optional)</label>
+                <label className="block text-sm font-medium text-textSecondary mb-1">Institution / College (Optional)</label>
                 <input 
                   type="text" 
                   value={editForm.institution} 
                   onChange={e => setEditForm({...editForm, institution: e.target.value})}
                   placeholder="e.g. Model Engineering College"
-                  className="w-full bg-[#151a28] border border-white/10 rounded-xl px-4 py-2.5 text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground focus:border-primary focus:bg-surface focus:outline-none"
                 />
               </div>
               
               <div className="pt-4 flex gap-3">
-                <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-white font-medium hover:bg-white/5 transition-colors">Cancel</button>
-                <button type="submit" disabled={savingProfile} className="flex-1 py-2.5 rounded-xl bg-indigo-500 text-white font-medium hover:bg-indigo-600 transition-colors disabled:opacity-50 flex justify-center items-center gap-2">
+                <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 py-2.5 rounded-xl border border-border text-foreground font-medium hover:bg-surfaceElevated transition-colors">Cancel</button>
+                <button type="submit" disabled={savingProfile} className="flex-1 py-2.5 rounded-xl bg-primary text-white font-medium hover:bg-primaryHover transition-colors disabled:opacity-50 flex justify-center items-center gap-2">
                   {savingProfile ? <><Loader2 size={16} className="animate-spin" /> Saving...</> : 'Save Changes'}
                 </button>
               </div>

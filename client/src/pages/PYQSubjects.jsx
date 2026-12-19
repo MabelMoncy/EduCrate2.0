@@ -83,15 +83,15 @@ export default function PYQSubjects() {
     <Layout>
       <header className="mb-8">
         <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate('/pyqs')}>RESOURCES</button>
+          <button type="button" className="hover:text-foreground transition-colors" onClick={() => navigate('/pyqs')}>RESOURCES</button>
           <ArrowRight size={12} />
-          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate(`/pyqs/${semId}`)}>QUESTION PAPERS</button>
+          <button type="button" className="hover:text-foreground transition-colors" onClick={() => navigate(`/pyqs/${semId}`)}>QUESTION PAPERS</button>
           <ArrowRight size={12} />
-          <span className="text-white font-medium tracking-wider">{year} SERIES</span>
+          <span className="text-foreground font-medium tracking-wider">{year} SERIES</span>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">University PYQs: {year}</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">University PYQs: {year}</h2>
             <p className="text-textMuted max-w-2xl text-sm md:text-base">
               High-quality PDF scans of previous year question papers. Curated for the CS department with full marking schemes and verified answer keys.
             </p>
@@ -99,7 +99,7 @@ export default function PYQSubjects() {
           <button 
             type="button"
             onClick={() => isSignedIn ? setShowUploadModal(true) : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })}
-            className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0 self-start"
+            className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0 self-start shadow-sm"
           >
             <Plus size={16} />
             Upload PYQ
@@ -113,14 +113,14 @@ export default function PYQSubjects() {
             placeholder="Search for a subject..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface text-white placeholder:text-textMuted focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface border border-border text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
           />
           {searchQuery && (
             <button 
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-foreground"
             >
               <X size={18} />
             </button>
@@ -135,10 +135,10 @@ export default function PYQSubjects() {
             key={cat}
             type="button"
             onClick={() => setFilter(cat)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
               filter === cat 
-                ? 'bg-primary text-white' 
-                : 'bg-surface text-textMuted hover:bg-surfaceElevated hover:text-white'
+                ? 'bg-primary text-white border-primary' 
+                : 'bg-surface text-textMuted border-border hover:bg-surfaceElevated hover:text-foreground'
             }`}
           >
             {cat}
@@ -148,28 +148,28 @@ export default function PYQSubjects() {
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-textMuted">
-          <Loader2 className="animate-spin mb-4" size={32} />
+          <Loader2 className="animate-spin mb-4 text-primary" size={32} />
           <p>Loading subjects...</p>
         </div>
       ) : filteredPYQs.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {filteredPYQs.map(pyq => {
             return (
-              <div key={pyq._id} className="rounded-2xl bg-surface overflow-hidden flex flex-col group">
-                <div className="h-40 bg-canvas flex items-center justify-center relative overflow-hidden group">
+              <div key={pyq._id} className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover transition-all overflow-hidden flex flex-col group">
+                <div className="h-40 bg-canvas border-b border-border flex items-center justify-center relative overflow-hidden group">
                   {pyq.thumbnailUrl ? (
                     <img 
                       src={pyq.thumbnailUrl} 
                       alt={`${pyq.title} thumbnail`}
-                      className="w-full h-full object-cover opacity-60 group-hover:opacity-80 group-hover:scale-105 transition-all duration-500"
+                      className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
                     />
                   ) : (
-                    <FileQuestion size={40} className="text-indigo-400/20 group-hover:scale-110 transition-transform duration-500" />
+                    <FileQuestion size={40} className="text-primaryText/30 group-hover:scale-110 transition-transform duration-500" />
                   )}
                 </div>
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex justify-between items-start mb-2">
-                    <h4 className="font-semibold text-white text-sm line-clamp-2 pr-2 leading-tight">
+                    <h4 className="font-semibold text-foreground text-sm line-clamp-2 pr-2 leading-tight">
                       {pyq.title}
                     </h4>
                   </div>

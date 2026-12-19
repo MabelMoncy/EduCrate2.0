@@ -64,16 +64,16 @@ export default function About() {
 
   return (
     <Layout>
-      <article className="max-w-4xl mx-auto md:mx-0 space-y-10 text-gray-300 leading-relaxed">
+      <article className="max-w-4xl mx-auto space-y-10 text-textSecondary leading-relaxed">
         <header className="mb-8 text-center md:text-left mt-4 md:mt-0">
-          <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">About EduCrate 2.0</h1>
+          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">About EduCrate 2.0</h1>
           <p className="text-textMuted max-w-2xl mx-auto md:mx-0">
             A centralized digital repository for KTU B.Tech 2024 Scheme notes, PYQs, and study materials.
           </p>
         </header>
 
-        <section aria-labelledby="what-is-educrate" className="bg-surface p-6 md:p-8 rounded-xl space-y-4">
-          <h2 id="what-is-educrate" className="text-xl md:text-2xl font-bold text-white">
+        <section aria-labelledby="what-is-educrate" className="bg-surface border border-border shadow-card p-6 md:p-8 rounded-xl space-y-4">
+          <h2 id="what-is-educrate" className="text-xl md:text-2xl font-bold text-foreground">
             What is EduCrate and who is it for?
           </h2>
           <p>
@@ -85,7 +85,7 @@ export default function About() {
         </section>
 
         <section aria-labelledby="key-features">
-          <h2 id="key-features" className="text-2xl font-bold text-white mb-4 text-center md:text-left">
+          <h2 id="key-features" className="text-2xl font-bold text-foreground mb-4 text-center md:text-left">
             What does EduCrate include?
           </h2>
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -97,32 +97,32 @@ export default function About() {
               'Moderated student uploads for reliable community sharing',
               'Personal Library bookmarks and in-browser PDF preview',
             ].map((feature, index) => (
-              <li key={index} className="flex items-start gap-3 bg-surface p-4 rounded-lg">
-                <div className="w-6 h-6 rounded-full bg-primary/15 text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+              <li key={index} className="flex items-start gap-3 bg-surface border border-border shadow-card p-4 rounded-lg">
+                <div className="w-6 h-6 rounded-full bg-primary/12 text-primaryText flex items-center justify-center flex-shrink-0 mt-0.5">
                   <Check size={14} />
                 </div>
-                <span>{feature}</span>
+                <span className="text-foreground">{feature}</span>
               </li>
             ))}
           </ul>
         </section>
 
         <section aria-labelledby="faq-heading" className="space-y-4">
-          <h2 id="faq-heading" className="text-2xl font-bold text-white text-center md:text-left">
+          <h2 id="faq-heading" className="text-2xl font-bold text-foreground text-center md:text-left">
             Frequently Asked Questions
           </h2>
           <div className="space-y-4">
             {FAQS.map((item) => (
-              <div key={item.question} className="bg-surface p-5 rounded-xl">
-                <h3 className="text-lg font-semibold text-white mb-2">{item.question}</h3>
-                <p className="text-gray-300 text-sm md:text-base">{item.answer}</p>
+              <div key={item.question} className="bg-surface border border-border shadow-card p-5 rounded-xl">
+                <h3 className="text-lg font-semibold text-foreground mb-2">{item.question}</h3>
+                <p className="text-textSecondary text-sm md:text-base">{item.answer}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <div className="bg-primary/10 p-6 rounded-xl text-center">
-          <p className="text-primary font-medium text-lg">
+        <div className="bg-primary/10 border border-primary/20 p-6 rounded-xl text-center">
+          <p className="text-primaryText font-medium text-lg">
             EduCrate aims to be a reliable academic companion for KTU 2024 Scheme students by keeping quality study resources accessible in one centralized platform.
           </p>
         </div>

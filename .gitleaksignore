@@ -3,3 +3,9 @@
 4ee8dfad232d77affb6eabe166cdcc0ec022031f:tests/fixtures/testTokens.js:jwt:42
 fe99d2641d5e61092539a86007a6e61d272c0a2b:server/controllers/pyqController.js:generic-api-key:73
 fe99d2641d5e61092539a86007a6e61d272c0a2b:server/controllers/resourceController.js:generic-api-key:433
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/rules/kubernetes.md:generic-api-key:254
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/rules/kubernetes.md:generic-api-key:266
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/rules/secrets.md:stripe-access-token:143
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/AGENTS.md:stripe-access-token:1383
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/AGENTS.md:generic-api-key:3728
+b979b39283954120a05f70c0b7abb71302da972e:.agents/skills/code-security/AGENTS.md:generic-api-key:3740

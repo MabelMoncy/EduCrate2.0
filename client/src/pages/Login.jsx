@@ -49,27 +49,27 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-white flex items-center justify-center px-4 py-10">
-      <section className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-7 shadow-2xl">
+    <main className="min-h-screen bg-background text-foreground flex items-center justify-center px-4 py-10">
+      <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-7 shadow-2xl">
         <div className="mb-7 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primaryText">
             <Lock size={22} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Admin Login</h1>
+            <h1 className="text-2xl font-bold text-foreground">Admin Login</h1>
             <p className="text-sm text-textMuted">Restricted EduCrate control panel</p>
           </div>
         </div>
 
         {error && (
-          <div className="mb-5 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          <div className="mb-5 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-gray-300">
+            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-textSecondary">
               Email
             </label>
             <input
@@ -80,13 +80,13 @@ export default function Login() {
               required
               value={formData.email}
               onChange={handleChange}
-              className="w-full rounded-xl border border-white/8 bg-[#151a28] px-4 py-3 text-white outline-none transition-colors placeholder:text-gray-600 focus:border-primary/60 focus:ring-1 focus:ring-primary/30"
+              className="w-full rounded-xl border border-border bg-canvas px-4 py-3 text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30"
               placeholder="admin@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-gray-300">
+            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-textSecondary">
               Password
             </label>
             <input
@@ -97,7 +97,7 @@ export default function Login() {
               required
               value={formData.password}
               onChange={handleChange}
-              className="w-full rounded-xl border border-white/8 bg-[#151a28] px-4 py-3 text-white outline-none transition-colors placeholder:text-gray-600 focus:border-primary/60 focus:ring-1 focus:ring-primary/30"
+              className="w-full rounded-xl border border-border bg-canvas px-4 py-3 text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30"
               placeholder="Enter admin password"
             />
           </div>
