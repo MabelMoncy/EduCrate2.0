@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, Loader2, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 // Official Google "G" logo SVG
@@ -14,34 +14,6 @@ const GoogleLogo = () => (
   </svg>
 );
 
-const PROMPT_COPY = {
-  welcome: {
-    icon: 'shield',
-    title: 'Sign in to EduCrate',
-    body: 'Use your Google account to upload resources and open secure PDF links.',
-  },
-  upload: {
-    icon: 'shield',
-    title: 'Sign in to Upload',
-    body: 'You need to first sign in to upload any notes.',
-  },
-  download: {
-    icon: 'shield',
-    title: 'Sign in to View File',
-    body: 'You need to first sign in to view any notes.',
-  },
-  preview: {
-    icon: 'shield',
-    title: 'Sign in to View File',
-    body: 'You need to first sign in to view any notes.',
-  },
-  default: {
-    icon: 'shield',
-    title: 'Sign in required',
-    body: 'Please sign in to continue with this action.',
-  },
-};
-
 export default function SignInPrompt() {
   const {
     closeSignInPrompt,
@@ -54,7 +26,6 @@ export default function SignInPrompt() {
   const [error, setError] = useState('');
 
   const isOpen = signInPrompt?.isOpen;
-  const copy = PROMPT_COPY[signInPrompt?.reason] || PROMPT_COPY.default;
 
   useEffect(() => {
     if (isOpen) { setBusy(false); setError(''); }
@@ -105,29 +76,11 @@ export default function SignInPrompt() {
         </button>
 
         <div className="p-7">
-          {/* Icon + heading */}
-          <div className="mb-6 flex flex-col items-center text-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primaryText">
-              <ShieldCheck size={28} />
-            </div>
-            <div>
-              <h2 id="signin-title" className="text-xl font-bold text-foreground">
-                {copy.title}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-textMuted">
-                {copy.body}
-              </p>
-            </div>
-          </div>
-
-          {/* Trust badge */}
-          <div className="mb-5 rounded-xl border border-border bg-canvas px-4 py-3">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 size={16} className="flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <p className="text-xs leading-5 text-textSecondary">
-                Verified with Firebase. EduCrate never stores your Google password.
-              </p>
-            </div>
+          <div className="mb-6 flex flex-col items-center text-center gap-3">
+            <User size={36} className="text-primaryText" />
+            <h2 id="signin-title" className="text-xl font-bold text-foreground">
+              Sign in to <span className="text-primaryText">Edu</span>Crate
+            </h2>
           </div>
 
           {/* Firebase misconfigured warning — show a generic message to users; log detail in dev only */}
