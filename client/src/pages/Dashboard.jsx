@@ -98,7 +98,7 @@ export default function Dashboard() {
           </p>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-            Study Repository
+            Notes and PYQs in one place!
           </h1>
 
           <p className="text-textMuted text-sm sm:text-base leading-relaxed">

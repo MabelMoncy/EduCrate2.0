@@ -64,7 +64,7 @@ export default function About() {
 
   return (
     <Layout>
-      <article className="max-w-4xl mx-auto md:mx-0 space-y-10 text-textSecondary leading-relaxed">
+      <article className="max-w-4xl mx-auto space-y-10 text-textSecondary leading-relaxed">
         <header className="mb-8 text-center md:text-left mt-4 md:mt-0">
           <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">About EduCrate 2.0</h1>
           <p className="text-textMuted max-w-2xl mx-auto md:mx-0">
