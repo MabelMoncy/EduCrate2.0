@@ -91,13 +91,13 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <header className="mb-6 md:mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4 pb-5 border-b border-white/8">
+      <header className="mb-6 md:mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4 pb-5 border-b border-border">
         <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primaryText">
             KTU B.Tech 2024 Scheme
           </p>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
             Study Repository
           </h1>
 
@@ -107,12 +107,12 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto shrink-0">
-          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface flex-1 sm:flex-initial">
-            <div className="p-2 bg-primary/10 rounded-lg text-primary shrink-0">
+          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card flex-1 sm:flex-initial">
+            <div className="p-2 bg-primary/10 rounded-lg text-primaryText shrink-0">
               <BookOpen size={18} />
             </div>
             <div>
-              <div className="text-base sm:text-lg font-bold text-white tabular-nums leading-tight">
+              <div className="text-base sm:text-lg font-bold text-foreground tabular-nums leading-tight">
                 {totalResourceCount}
               </div>
               <div className="text-xs text-textMuted">
@@ -124,7 +124,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => navigate('/pyqs')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm shrink-0"
           >
             <FileQuestion size={16} />
             Browse PYQs
@@ -136,7 +136,7 @@ export default function Dashboard() {
 
         <section className="col-span-1 lg:col-span-2" aria-labelledby="semesters-heading">
           <div className="flex items-center justify-between mb-4 gap-2">
-            <h2 id="semesters-heading" className="text-lg sm:text-xl font-semibold text-white">Semesters</h2>
+            <h2 id="semesters-heading" className="text-lg sm:text-xl font-semibold text-foreground">Semesters</h2>
             <span className="text-xs font-medium text-textMuted">S1 – S8</span>
           </div>
 
@@ -148,19 +148,19 @@ export default function Dashboard() {
                   key={s.id}
                   type="button"
                   onClick={() => handleSemesterClick(s)}
-                  className="text-left p-3.5 sm:p-4 rounded-xl transition-colors h-28 sm:h-32 flex flex-col justify-between bg-surface hover:bg-surfaceElevated active:scale-[0.99] cursor-pointer"
+                  className="text-left p-3.5 sm:p-4 rounded-xl transition-all h-28 sm:h-32 flex flex-col justify-between bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 hover:shadow-card-hover active:scale-[0.99] cursor-pointer"
                 >
                   <div className="flex items-center justify-between w-full">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/5 text-textMuted tabular-nums">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-canvas border border-border text-textSecondary tabular-nums">
                       {s.id}
                     </span>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primaryText">
                       Notes
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="text-base font-semibold text-white">
+                    <h3 className="text-base font-semibold text-foreground">
                       {s.title}
                     </h3>
                     <p className="text-xs text-textMuted mt-0.5 tabular-nums">
@@ -175,22 +175,22 @@ export default function Dashboard() {
 
         <section className="col-span-1" aria-labelledby="recents-heading">
           <div className="flex items-center justify-between mb-4">
-            <h2 id="recents-heading" className="text-lg sm:text-xl font-semibold text-white">
+            <h2 id="recents-heading" className="text-lg sm:text-xl font-semibold text-foreground">
               {searchTerm ? 'Search Results' : showAll ? 'All Resources' : 'Recent Uploads'}
             </h2>
             {showAll ? (
-              <button type="button" onClick={handleShowLess} className="text-xs font-medium text-primary hover:text-white transition-colors">
+              <button type="button" onClick={handleShowLess} className="text-xs font-medium text-primaryText hover:underline transition-colors">
                 Show Less
               </button>
             ) : (
-              <button type="button" onClick={handleViewAll} className="text-xs font-medium text-primary hover:text-white transition-colors">
+              <button type="button" onClick={handleViewAll} className="text-xs font-medium text-primaryText hover:underline transition-colors">
                 View All
               </button>
             )}
           </div>
           {searchTerm && (
             <p className="text-xs text-textMuted mb-3">
-              Showing matches for <span className="text-white">&quot;{searchTerm}&quot;</span>
+              Showing matches for <span className="text-foreground font-medium">&quot;{searchTerm}&quot;</span>
             </p>
           )}
 
@@ -198,19 +198,19 @@ export default function Dashboard() {
             {loading ? (
               <div className="space-y-2.5" aria-label="Loading resources">
                 {[0, 1, 2, 3].map((idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-surface animate-pulse">
-                    <div className="w-9 h-9 rounded-lg bg-white/5 shrink-0" />
+                  <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border animate-pulse">
+                    <div className="w-9 h-9 rounded-lg bg-border/60 shrink-0" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-3.5 bg-white/10 rounded w-3/4" />
-                      <div className="h-3 bg-white/5 rounded w-1/2" />
+                      <div className="h-3.5 bg-border/70 rounded w-3/4" />
+                      <div className="h-3 bg-border/50 rounded w-1/2" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : recentResources.length > 0 ? (
               recentResources.map((item, i) => (
-                <div key={item._id || i} className="flex items-center gap-3 p-3 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors group">
-                  <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+                <div key={item._id || i} className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/30 transition-colors group">
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 text-primaryText flex items-center justify-center flex-shrink-0">
                     <FileText size={17} />
                   </div>
                   <button
@@ -218,8 +218,8 @@ export default function Dashboard() {
                     className="flex-1 min-w-0 text-left cursor-pointer"
                     onClick={() => handlePreviewResource(item)}
                   >
-                    <h3 className="text-sm font-medium text-white truncate flex items-center gap-1.5">
-                      {item.isPinned && <Pin size={13} className="text-amber-400 flex-shrink-0" />}
+                    <h3 className="text-sm font-medium text-foreground truncate flex items-center gap-1.5">
+                      {item.isPinned && <Pin size={13} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />}
                       <span className="truncate">{item.title}</span>
                     </h3>
                     <p className="text-xs text-textMuted truncate tabular-nums">
@@ -229,7 +229,7 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => handlePreviewResource(item)}
-                    className="p-2 rounded-lg bg-white/5 text-textMuted hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                    className="p-2 rounded-lg bg-canvas border border-border text-textMuted hover:text-primaryText hover:border-primary/40 transition-colors shrink-0"
                     title="Preview"
                     aria-label={`Preview ${item.title}`}
                   >
@@ -238,7 +238,7 @@ export default function Dashboard() {
                 </div>
               ))
             ) : (
-              <div className="p-6 rounded-xl bg-surface text-center">
+              <div className="p-6 rounded-xl bg-surface border border-border text-center">
                 <p className="text-textMuted text-sm">
                   {searchTerm ? 'No resources matched your search.' : 'No resources uploaded yet.'}
                 </p>
@@ -253,11 +253,11 @@ export default function Dashboard() {
       {pinnedNotes.length > 0 && !searchTerm && (
         <section className="mb-8 md:mb-10">
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-amber-500/10 text-amber-400 rounded-lg shrink-0">
+            <div className="p-2 bg-amber-500/12 text-amber-700 dark:text-amber-400 rounded-lg shrink-0">
               <Pin size={18} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-semibold text-white">Department Pinned Notes</h2>
+              <h2 className="text-lg sm:text-xl font-semibold text-foreground">Department Pinned Notes</h2>
               <p className="text-xs text-textMuted">Official reference materials curated by faculty & admins</p>
             </div>
           </div>
@@ -268,17 +268,17 @@ export default function Dashboard() {
                 key={note._id}
                 type="button"
                 onClick={() => handlePreviewResource(note)}
-                className="text-left group p-4 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors cursor-pointer flex flex-col justify-between"
+                className="text-left group p-4 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-amber-500/40 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="w-full">
                   <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-300 inline-flex items-center gap-1 shrink-0">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/20 inline-flex items-center gap-1 shrink-0">
                       <Pin size={10} /> {note.semester}
                     </span>
                     <span className="text-xs text-textMuted truncate max-w-[140px]">{note.subject}</span>
                   </div>
 
-                  <h3 className="text-sm font-semibold text-white group-hover:text-amber-300 transition-colors line-clamp-2">
+                  <h3 className="text-sm font-semibold text-foreground group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors line-clamp-2">
                     {note.title}
                   </h3>
                   {note.description && (
@@ -286,9 +286,9 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between w-full pt-3 mt-3 border-t border-white/5 text-xs text-textMuted tabular-nums">
+                <div className="flex items-center justify-between w-full pt-3 mt-3 border-t border-border text-xs text-textMuted tabular-nums">
                   <span>{note.fileSize || 'PDF'}</span>
-                  <span className="text-amber-400 flex items-center gap-1 font-medium">
+                  <span className="text-amber-700 dark:text-amber-400 flex items-center gap-1 font-medium">
                     <Eye size={13} /> View
                   </span>
                 </div>
@@ -310,14 +310,14 @@ export default function Dashboard() {
         <button
           type="button"
           onClick={() => navigate('/pyqs')}
-          className="w-full text-left group p-5 sm:p-6 rounded-2xl cursor-pointer bg-surface hover:bg-surfaceElevated transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          className="w-full text-left group p-5 sm:p-6 rounded-2xl cursor-pointer bg-gradient-to-r from-primary/10 via-surface to-surface border border-primary/20 shadow-card hover:border-primary/40 hover:shadow-card-hover transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
         >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-primary/12 text-primaryText flex items-center justify-center flex-shrink-0">
               <FileQuestion size={22} />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-semibold text-white">
+              <h2 className="text-base sm:text-lg font-semibold text-foreground">
                 2024 Scheme Previous Year Question Papers
               </h2>
               <p className="text-textMuted text-xs sm:text-sm mt-0.5">
@@ -326,7 +326,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-2 text-primary font-semibold text-sm shrink-0">
+          <span className="inline-flex items-center gap-2 text-primaryText font-semibold text-sm shrink-0">
             Open PYQ Hub <ArrowRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
           </span>
         </button>

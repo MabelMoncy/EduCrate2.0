@@ -3,8 +3,38 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg-background: 252 251 255;       /* #FCFBFF - Airy White */
+    --bg-canvas: 245 243 255;           /* #F5F3FF - Soft Violet-50 */
+    --bg-surface: 255 255 255;          /* #FFFFFF - Pure White */
+    --bg-surface-elevated: 243 239 255; /* #F3EFFF - Violet Wash */
+    --color-primary: 124 58 237;        /* #7C3AED - Violet 600 */
+    --color-primary-hover: 109 40 217;  /* #6D28D9 - Violet 700 */
+    --color-primary-text: 109 40 217;   /* #6D28D9 - Violet 700 (7.5:1 on white) */
+    --text-foreground: 17 12 34;        /* #110C22 - Deep Violet-Ink */
+    --text-secondary: 55 48 82;         /* #373052 - Muted Plum-Slate */
+    --text-muted: 100 94 128;           /* #645E80 - Cool Violet-Gray */
+    --border-default: 228 223 242;      /* #E4DFF2 - Crisp Lavender-Gray */
+    --border-strong: 203 194 230;       /* #CBC2E6 - Defined Violet-Gray */
+  }
+
+  .dark {
+    --bg-background: 11 14 23;          /* #0B0E17 - Deep Cosmic Ink */
+    --bg-canvas: 8 11 19;               /* #080B13 - Recessed Ink */
+    --bg-surface: 19 23 37;             /* #131725 - Dark Surface */
+    --bg-surface-elevated: 27 32 51;    /* #1B2033 - Lifted Slate */
+    --color-primary: 124 58 237;        /* #7C3AED - Violet 600 */
+    --color-primary-hover: 109 40 217;  /* #6D28D9 - Violet 700 */
+    --color-primary-text: 167 139 250;  /* #A78BFA - Violet 400 (7.2:1 on dark) */
+    --text-foreground: 248 250 252;     /* #F8FAFC - Slate 50 */
+    --text-secondary: 203 213 225;      /* #CBD5E1 - Slate 300 */
+    --text-muted: 148 163 184;          /* #94A3B8 - Slate 400 */
+    --border-default: 36 43 66;         /* #242B42 - Subtle Dark Line */
+    --border-strong: 54 64 97;          /* #364061 - Input Hover/Focus */
+  }
+
   body {
-    @apply bg-background text-white antialiased selection:bg-primary/30 selection:text-white;
+    @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primaryText;
   }
 
   button:focus-visible,
@@ -37,4 +67,3 @@
     transform: scale(1) translateY(0);
   }
 }
-

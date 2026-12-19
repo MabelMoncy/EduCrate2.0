@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'EduCrate 2.0',
         short_name: 'EduCrate',
         description: 'Semester-wise academic resources and PYQs',
-        theme_color: '#1a2035',
-        background_color: '#1a2035',
+        theme_color: '#FCFBFF',
+        background_color: '#FCFBFF',
         display: 'standalone',
         icons: [
           {

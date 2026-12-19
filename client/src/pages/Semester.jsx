@@ -223,21 +223,21 @@ export default function Semester() {
     const isBookmarked = savedResourceIds.has(item._id);
     const isOwner = isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid;
     return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors group">
+    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group">
       <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <FileText className="text-primary" size={16} />
+        <FileText className="text-primaryText" size={16} />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-white text-sm truncate flex items-center gap-1.5">
+        <p className="font-medium text-foreground text-sm truncate flex items-center gap-1.5">
           {item.isPinned && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
               <Pin size={10} /> Pinned
             </span>
           )}
           <span className="truncate">{item.title}</span>
         </p>
         <p className="text-xs text-textMuted truncate">{item.description}</p>
-        <p className="text-xs text-gray-500 mt-0.5">
+        <p className="text-xs text-textMuted/80 mt-0.5">
           {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown date'}
         </p>
       </div>
@@ -245,14 +245,14 @@ export default function Semester() {
       <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0">
         <button
           onClick={() => handleToggleBookmark(item)}
-          className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/20 text-primary hover:bg-primary/30' : 'bg-white/5 text-textMuted hover:bg-white/10 hover:text-white'}`}
+          className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
           title={isBookmarked ? "Remove Bookmark" : "Save to Library"}
         >
           <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
         </button>
         <button
           onClick={() => handlePreview(item)}
-          className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
           title="Preview PDF"
         >
           <Eye size={15} />
@@ -260,7 +260,7 @@ export default function Semester() {
         <button
           type="button"
           onClick={() => handleDownload(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
           title="Download"
         >
           <Download size={15} />
@@ -269,7 +269,7 @@ export default function Semester() {
           <button
             type="button"
             onClick={() => handleDelete(item)}
-            className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+            className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
             title="Delete my upload"
           >
             <Trash2 size={15} />
@@ -287,20 +287,20 @@ export default function Semester() {
     const count = items.length;
 
     return (
-      <div className="rounded-xl bg-surface overflow-hidden transition-colors">
+      <div className="rounded-xl bg-surface border border-border shadow-card overflow-hidden transition-colors">
         {/* Folder header — click to expand/collapse */}
         <button
           onClick={() => toggleFolder(subject)}
-          className="w-full flex items-center gap-3 px-4 py-3.5 bg-surface hover:bg-white/5 transition-colors text-left"
+          className="w-full flex items-center gap-3 px-4 py-3.5 bg-surface hover:bg-surfaceElevated transition-colors text-left"
         >
           {isOpen
-            ? <FolderOpen size={20} className="text-primary flex-shrink-0" />
+            ? <FolderOpen size={20} className="text-primaryText flex-shrink-0" />
             : <Folder size={20} className="text-textMuted flex-shrink-0" />
           }
-          <span className="flex-1 font-medium text-white text-sm truncate">{subject}</span>
+          <span className="flex-1 font-medium text-foreground text-sm truncate">{subject}</span>
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mr-2 flex-shrink-0 ${count > 0
-              ? 'bg-primary/15 text-primary'
-              : 'bg-white/5 text-textMuted'
+              ? 'bg-primary/10 text-primaryText'
+              : 'bg-canvas border border-border text-textMuted'
             }`}>
             {count} file{count !== 1 ? 's' : ''}
           </span>
@@ -312,16 +312,16 @@ export default function Semester() {
 
         {/* Expanded content */}
         {isOpen && (
-          <div className="border-t border-white/5 bg-canvas p-3 space-y-2">
+          <div className="border-t border-border bg-canvas p-3 space-y-2">
             {count > 0 ? (
               items.map((item, i) => <ResourceRow key={item._id || i} item={item} />)
             ) : (
               <div className="py-8 flex flex-col items-center gap-2 text-center">
-                <FileText className="text-textMuted opacity-25" size={36} />
+                <FileText className="text-textMuted opacity-35" size={36} />
                 <p className="text-sm text-textMuted">No notes uploaded yet for this subject.</p>
                 <button
                   onClick={() => handleUploadClick(TAB_NOTES, subject)}
-                  className="mt-1 text-xs text-primary hover:underline"
+                  className="mt-1 text-xs text-primaryText font-medium hover:underline"
                 >
                   Upload the first one →
                 </button>
@@ -339,7 +339,7 @@ export default function Semester() {
       {/* Back navigation */}
       <button
         onClick={() => navigate('/')}
-        className="flex items-center gap-2 text-textMuted hover:text-white transition-colors mb-6 text-sm"
+        className="flex items-center gap-2 text-textMuted hover:text-foreground transition-colors mb-6 text-sm"
       >
         <ArrowLeft size={18} />
         Back to Dashboard
@@ -348,7 +348,7 @@ export default function Semester() {
       {/* Page header */}
       <header className="mb-8 flex flex-col sm:flex-row justify-between items-start gap-3">
         <div>
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-1">
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-1">
             Semester {semesterNumber}
           </h2>
           <p className="text-textMuted text-sm">
@@ -357,7 +357,7 @@ export default function Semester() {
         </div>
         {/* Summary badges */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="bg-primary/10 text-primary text-xs font-semibold px-3 py-1.5 rounded-full border border-primary/20">
+          <span className="bg-primary/10 text-primaryText text-xs font-semibold px-3 py-1.5 rounded-full border border-primary/20">
             {totalNotes} note{totalNotes !== 1 ? 's' : ''}
           </span>
         </div>
@@ -369,7 +369,7 @@ export default function Semester() {
       <section>
         {/* Tab toolbar */}
         <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-semibold text-white">
+          <h3 className="text-lg font-semibold text-foreground">
             {hasSubjects ? 'Subject Folders' : 'All Notes'}
           </h3>
           <button
@@ -465,23 +465,23 @@ function FlatNotesList({
         return (
           <div
             key={item._id || i}
-            className="flex items-center gap-3 p-4 rounded-xl bg-surface hover:bg-surfaceElevated transition-colors group"
+            className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group"
           >
             <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <FileText className="text-primary" size={18} />
+              <FileText className="text-primaryText" size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-white text-sm truncate flex items-center gap-1.5">
+              <p className="font-semibold text-foreground text-sm truncate flex items-center gap-1.5">
                 {item.isPinned && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
                     <Pin size={10} /> Pinned
                   </span>
                 )}
                 <span className="truncate">{item.title}</span>
               </p>
               <p className="text-xs text-textMuted truncate">{item.description}</p>
-              <p className="text-xs text-gray-500 mt-0.5">
-                {item.subject && <span className="text-primary/70 mr-2">{item.subject}</span>}
+              <p className="text-xs text-textMuted/80 mt-0.5">
+                {item.subject && <span className="text-primaryText mr-2">{item.subject}</span>}
                 {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}
               </p>
             </div>
@@ -489,18 +489,18 @@ function FlatNotesList({
               <button
                 type="button"
                 onClick={() => onToggleBookmark(item)}
-                className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/20 text-primary hover:bg-primary/30' : 'bg-white/5 text-textMuted hover:bg-white/10 hover:text-white'}`}
+                className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
                 title={isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
               >
                 <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
               </button>
-              <button onClick={() => onPreview(item)} className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors" title="Preview"><Eye size={15} /></button>
-              <button type="button" onClick={() => onDownload(item)} className="p-2 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors" title="Download"><Download size={15} /></button>
+              <button onClick={() => onPreview(item)} className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors" title="Preview"><Eye size={15} /></button>
+              <button type="button" onClick={() => onDownload(item)} className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors" title="Download"><Download size={15} /></button>
               {isOwner && (
                 <button
                   type="button"
                   onClick={() => onDelete(item)}
-                  className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+                  className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
                   title="Delete my upload"
                 >
                   <Trash2 size={15} />
@@ -517,8 +517,8 @@ function FlatNotesList({
 function EmptyState({ icon: Icon, message, sub, onUpload, uploadLabel }) {
   return (
     <div className="flex flex-col items-center gap-3 py-20 text-center">
-      <Icon className="text-textMuted opacity-20" size={52} />
-      <p className="text-gray-300 font-medium">{message}</p>
+      <Icon className="text-textMuted opacity-30" size={52} />
+      <p className="text-foreground font-medium">{message}</p>
       <p className="text-textMuted text-sm">{sub}</p>
       <button
         onClick={onUpload}

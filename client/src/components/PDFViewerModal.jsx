@@ -196,20 +196,20 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-md text-white"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950/70 dark:bg-black/90 backdrop-blur-md text-foreground"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {/* ── Top Bar ── */}
-      <header className="flex items-center justify-between gap-3 px-4 py-3 bg-[#111625] border-b border-white/10 shrink-0 z-10 shadow-lg">
+      <header className="flex items-center justify-between gap-3 px-4 py-3 bg-surface border-b border-border shrink-0 z-10 shadow-sm">
         {/* Document info */}
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0">
+          <div className="p-2 rounded-xl bg-primary/10 text-primaryText shrink-0">
             {isPYQ ? <FileQuestion size={20} /> : <FileText size={20} />}
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm md:text-base font-semibold text-white truncate" title={title}>
+            <h2 className="text-sm md:text-base font-semibold text-foreground truncate" title={title}>
               {title}
             </h2>
             <p className="text-xs text-textMuted truncate">
@@ -229,7 +229,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
               type="button"
               onClick={handleOpenInDrive}
               disabled={loading || !externalUrl}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-200 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-canvas hover:bg-surfaceElevated border border-border text-xs sm:text-sm font-medium text-foreground transition-colors disabled:opacity-50"
               title="Open in Google Drive"
             >
               <ExternalLink size={15} />
@@ -253,7 +253,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-textMuted hover:text-white hover:bg-white/10 transition-colors ml-1"
+            className="p-2 rounded-xl text-textMuted hover:text-foreground hover:bg-surfaceElevated transition-colors ml-1"
             title="Close (Esc)"
           >
             <X size={20} />
@@ -262,15 +262,15 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
       </header>
 
       {/* ── Main Viewport ── */}
-      <main className="flex-1 overflow-hidden bg-[#0b0e17] relative">
+      <main className="flex-1 overflow-hidden bg-slate-100 dark:bg-[#0b0e17] relative">
         {/* Sign in required */}
         {!isSignedIn ? (
           <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-[#151a28] border border-white/10 rounded-2xl p-8 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4">
+            <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center mx-auto mb-4">
                 <Lock size={28} />
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">Sign in to view</h3>
+              <h3 className="text-xl font-bold text-foreground mb-2">Sign in to view</h3>
               <p className="text-sm text-textMuted mb-6">
                 Sign in to your EduCrate account to read this document.
               </p>
@@ -286,18 +286,18 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           /* Loading */
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <Loader2 className="animate-spin text-primary mb-4" size={42} />
-            <p className="text-white font-medium">Loading document...</p>
+            <p className="text-foreground font-medium">Loading document...</p>
           </div>
         ) : error ? (
           /* Error */
           <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-[#151a28] border border-white/10 rounded-2xl p-8 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-4">
+            <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle size={28} />
               </div>
-              <h3 className="text-lg font-bold text-white mb-2">Unable to open document</h3>
+              <h3 className="text-lg font-bold text-foreground mb-2">Unable to open document</h3>
               <p className="text-sm text-textMuted mb-6">{error}</p>
-              <button onClick={onClose} className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm transition-colors">
+              <button onClick={onClose} className="px-6 py-2.5 rounded-xl bg-canvas border border-border hover:bg-surfaceElevated text-foreground font-medium text-sm transition-colors">
                 Close
               </button>
             </div>
@@ -305,11 +305,11 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
         ) : showFallback ? (
           /* Fallback — native viewer failed, offer Google Drive */
           <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="max-w-lg w-full bg-[#151a28] border border-amber-500/20 rounded-2xl p-8 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto mb-4">
+            <div className="max-w-lg w-full bg-surface border border-amber-500/25 rounded-2xl p-8 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle size={28} />
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">Preview Unavailable</h3>
+              <h3 className="text-xl font-bold text-foreground mb-2">Preview Unavailable</h3>
               <p className="text-sm text-textMuted mb-6">
                 Your browser could not render this PDF. You can open it in Google Drive instead.
               </p>
@@ -328,14 +328,14 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
         ) : showViewer ? (
           /* Native browser PDF viewer via iframe + mobile helper banner */
           <div className="flex flex-col w-full h-full">
-            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-indigo-500/10 border-b border-indigo-500/20 text-xs text-indigo-200">
+            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-primary/10 border-b border-primary/20 text-xs text-primaryText">
               <span>Preview blank on mobile?</span>
               <div className="flex items-center gap-2 shrink-0">
                 {externalUrl && (
                   <button
                     type="button"
                     onClick={handleOpenInDrive}
-                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white font-medium"
+                    className="px-2.5 py-1 rounded-lg bg-surface border border-border hover:bg-surfaceElevated text-foreground font-medium"
                   >
                     Open in Drive
                   </button>

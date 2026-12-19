@@ -89,16 +89,16 @@ export default function SignInPrompt() {
       aria-modal="true"
       aria-labelledby="signin-title"
     >
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={closeSignInPrompt} />
+      <div className="absolute inset-0 bg-slate-950/50 dark:bg-black/70 backdrop-blur-md" onClick={closeSignInPrompt} />
 
-      <section className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-background shadow-2xl animate-[fadeInScale_0.2s_ease]">
+      <section className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-[fadeInScale_0.2s_ease]">
         {/* Accent bar */}
         <div className="h-0.5 w-full bg-gradient-to-r from-primary via-purple-400 to-pink-400" />
 
         <button
           type="button"
           onClick={closeSignInPrompt}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-textMuted transition-colors hover:bg-white/8 hover:text-white"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-textMuted transition-colors hover:bg-surfaceElevated hover:text-foreground"
           aria-label="Close"
         >
           <X size={17} />
@@ -107,11 +107,11 @@ export default function SignInPrompt() {
         <div className="p-7">
           {/* Icon + heading */}
           <div className="mb-6 flex flex-col items-center text-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primaryText">
               <ShieldCheck size={28} />
             </div>
             <div>
-              <h2 id="signin-title" className="text-xl font-bold text-white">
+              <h2 id="signin-title" className="text-xl font-bold text-foreground">
                 {copy.title}
               </h2>
               <p className="mt-2 text-sm leading-6 text-textMuted">
@@ -121,10 +121,10 @@ export default function SignInPrompt() {
           </div>
 
           {/* Trust badge */}
-          <div className="mb-5 rounded-xl border border-white/8 bg-white/[0.03] px-4 py-3">
+          <div className="mb-5 rounded-xl border border-border bg-canvas px-4 py-3">
             <div className="flex items-center gap-3">
-              <CheckCircle2 size={16} className="flex-shrink-0 text-emerald-400" />
-              <p className="text-xs leading-5 text-gray-400">
+              <CheckCircle2 size={16} className="flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <p className="text-xs leading-5 text-textSecondary">
                 Verified with Firebase. EduCrate never stores your Google password.
               </p>
             </div>
@@ -134,7 +134,7 @@ export default function SignInPrompt() {
           {!isFirebaseConfigured && (
             <>
               {import.meta.env.DEV && console.warn('[SignInPrompt] Firebase is not configured. Set the VITE_FIREBASE_* environment variables and restart the dev server.')}
-              <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-5 text-amber-200">
+              <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
                 <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
                 Google Sign-In is temporarily unavailable. Please try again later.
               </div>
@@ -143,7 +143,7 @@ export default function SignInPrompt() {
 
           {/* Error */}
           {error && (
-            <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-xs leading-5 text-red-200">
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-xs leading-5 text-red-700 dark:text-red-200">
               <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
               {error}
             </div>
@@ -155,7 +155,7 @@ export default function SignInPrompt() {
               type="button"
               onClick={handleSignIn}
               disabled={signInDisabled}
-              className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-gray-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-gray-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy || firebaseLoading
                 ? <Loader2 className="animate-spin text-gray-600" size={18} />
@@ -167,7 +167,7 @@ export default function SignInPrompt() {
             <button
               type="button"
               onClick={closeSignInPrompt}
-              className="w-full rounded-xl bg-white/5 px-4 py-2.5 text-sm font-medium text-textMuted transition-colors hover:bg-white/8 hover:text-white"
+              className="w-full rounded-xl bg-canvas border border-border px-4 py-2.5 text-sm font-medium text-textMuted transition-colors hover:bg-surfaceElevated hover:text-foreground"
             >
               Not now
             </button>

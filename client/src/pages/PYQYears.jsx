@@ -41,11 +41,11 @@ export default function PYQYears() {
     <Layout>
       <header className="mb-10">
         <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <button type="button" className="hover:text-white transition-colors" onClick={() => navigate('/pyqs')}>PYQ Hub</button>
+          <button type="button" className="hover:text-foreground transition-colors" onClick={() => navigate('/pyqs')}>PYQ Hub</button>
           <ArrowRight size={14} />
-          <span className="text-white font-medium">{semId} Years</span>
+          <span className="text-foreground font-medium">{semId} Years</span>
         </div>
-        <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">Select Year for {semId}</h2>
+        <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">Select Year for {semId}</h2>
         <p className="text-textMuted max-w-2xl text-sm md:text-base">
           Choose an academic year to view the available question papers.
         </p>
@@ -53,7 +53,7 @@ export default function PYQYears() {
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-textMuted">
-          <Loader2 className="animate-spin mb-4" size={32} />
+          <Loader2 className="animate-spin mb-4 text-primary" size={32} />
           <p>Loading available years...</p>
         </div>
       ) : years.length > 0 ? (
@@ -63,27 +63,27 @@ export default function PYQYears() {
               key={year}
               type="button"
               onClick={() => navigate(`/pyqs/${semId}/${year}`)}
-              className="w-full text-left p-6 rounded-2xl bg-surface hover:bg-surfaceElevated cursor-pointer transition-colors flex items-center justify-between group"
+              className="w-full text-left p-6 rounded-2xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 hover:shadow-card-hover cursor-pointer transition-all flex items-center justify-between group"
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 text-primaryText flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Calendar size={24} />
                 </div>
                 <div>
-                  <h4 className="text-2xl font-bold text-white tabular-nums">{year}</h4>
+                  <h4 className="text-2xl font-bold text-foreground tabular-nums">{year}</h4>
                   <p className="text-xs text-textMuted uppercase tracking-wider mt-1">Series</p>
                 </div>
               </div>
-              <ArrowRight className="text-primary opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" size={20} />
+              <ArrowRight className="text-primaryText opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" size={20} />
             </button>
           ))}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-canvas border border-border flex items-center justify-center mb-4">
             <Calendar size={32} className="text-textMuted opacity-50" />
           </div>
-          <p className="text-white font-medium text-lg">No PYQs Available</p>
+          <p className="text-foreground font-medium text-lg">No PYQs Available</p>
           <p className="text-textMuted text-sm mt-2">There are no question papers uploaded for {semId} yet.</p>
         </div>
       )}

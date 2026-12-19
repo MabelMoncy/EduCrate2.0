@@ -1,5 +1,19 @@
 {
   "skills": {
+    "code-security": {
+      "commit": "68177b8830f96cd9d10dacbb14dde2566360503d",
+      "computedHash": "dad7ce15629249464d389f7b846e467f9cdb87073c644def32f3c11d9d21b1ab",
+      "skillPath": "skills/code-security/SKILL.md",
+      "source": "semgrep/skills",
+      "sourceType": "github"
+    },
+    "semgrep": {
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "computedHash": "6ce4dd995d671502bec8f33fa13d66ddf3d0e23e2d91a7d9c0531ae9ac547985",
+      "skillPath": "plugins/static-analysis/skills/semgrep/SKILL.md",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
     "seo-aeo-geo": {
       "commit": "9d281db6e7a5c4a0084ba89c91633a07f5f7e42b",
       "computedHash": "2f204e1c0c316905ba2b572b93fdf414dc105cf066e2f75934dd1b6705cd60b3",

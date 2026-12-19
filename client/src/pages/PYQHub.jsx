@@ -36,11 +36,11 @@ export default function PYQHub() {
           <ArrowRight size={14} />
           <span>PYQ Hub</span>
           <ArrowRight size={14} />
-          <span className="text-white font-medium">2024 Scheme</span>
+          <span className="text-foreground font-medium">2024 Scheme</span>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-3">
           <div>
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">2024 Scheme PYQs</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">2024 Scheme PYQs</h2>
             <p className="text-textMuted max-w-2xl text-sm md:text-base">
               Access previous year question papers specifically curated for the 2024 academic scheme. Select your current semester to view available examination cycles.
             </p>
@@ -48,7 +48,7 @@ export default function PYQHub() {
           <button
             type="button"
             onClick={() => isSignedIn ? setShowUploadModal(true) : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })}
-            className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0 self-start"
+            className="flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0 self-start shadow-sm"
           >
             <Plus size={16} />
             Upload PYQ
@@ -66,14 +66,14 @@ export default function PYQHub() {
               type="button"
               disabled={!isActive}
               onClick={() => isActive && navigate(`/pyqs/${s.id}`)}
-              className={`text-left relative p-3.5 sm:p-4 rounded-xl transition-colors h-28 sm:h-32 flex flex-col justify-between group
+              className={`text-left relative p-3.5 sm:p-4 rounded-xl border transition-all h-28 sm:h-32 flex flex-col justify-between group
                 ${isActive
-                  ? 'bg-surface hover:bg-surfaceElevated active:scale-[0.99] cursor-pointer'
-                  : 'bg-canvas opacity-60 cursor-not-allowed'
+                  ? 'bg-surface border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 hover:shadow-card-hover active:scale-[0.99] cursor-pointer'
+                  : 'bg-canvas border-border opacity-60 cursor-not-allowed'
                 }`}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/5 text-textMuted tabular-nums">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-canvas border border-border text-textSecondary tabular-nums">
                   {s.id}
                 </span>
 
@@ -81,17 +81,17 @@ export default function PYQHub() {
                   {!isActive && (
                     <Lock size={13} className="text-textMuted" aria-label="Locked" />
                   )}
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300">
                     PYQs
                   </span>
                 </div>
               </div>
 
               <div>
-                <h3 className={`text-base font-semibold ${isActive ? 'text-white' : 'text-textMuted'}`}>
+                <h3 className={`text-base font-semibold ${isActive ? 'text-foreground' : 'text-textMuted'}`}>
                   {s.title}
                 </h3>
-                <p className={`text-xs mt-0.5 flex items-center gap-1 ${isActive ? 'text-textMuted group-hover:text-white transition-colors' : 'text-textMuted'}`}>
+                <p className={`text-xs mt-0.5 flex items-center gap-1 ${isActive ? 'text-textMuted group-hover:text-primaryText transition-colors' : 'text-textMuted'}`}>
                   {isActive ? 'View Years' : 'Not Available'}
                 </p>
               </div>
