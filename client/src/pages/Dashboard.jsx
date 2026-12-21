@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import { FileText, Eye, ArrowRight, Pin, BookOpen, FileQuestion } from 'lucide-react';
-import { getResources, getResourcesPaginated } from '../lib/api';
+import { getResources, getResourcesPaginated, getPYQs } from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
 import usePageMeta from '../hooks/usePageMeta';
@@ -23,6 +23,7 @@ export default function Dashboard() {
 
   const [recentResources, setRecentResources] = useState([]);
   const [totalResourceCount, setTotalResourceCount] = useState(0);
+  const [totalPyqCount, setTotalPyqCount] = useState(0);
   const [pinnedNotes, setPinnedNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewResource, setPreviewResource] = useState(null);
@@ -41,15 +42,21 @@ export default function Dashboard() {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      const [recentsData, pinned] = await Promise.all([
+      const [recentsData, pinned, pyqData] = await Promise.all([
         getResourcesPaginated({
           ...(showAll ? { limit: 100 } : { limit: 3 }),
           ...(searchTerm ? { search: searchTerm } : {}),
         }),
         getResources({ isPinned: 'true', limit: 4 }),
+        getPYQs({ limit: 1 }),
       ]);
       setRecentResources(recentsData.resources);
       setTotalResourceCount(recentsData.total);
+      setTotalPyqCount(
+        typeof pyqData?.total === 'number'
+          ? pyqData.total
+          : (Array.isArray(pyqData) ? pyqData.length : 0)
+      );
       setPinnedNotes(Array.isArray(pinned) ? pinned : (pinned?.resources || []));
     } catch {
       setRecentResources([]);
@@ -116,7 +123,21 @@ export default function Dashboard() {
                 {totalResourceCount}
               </div>
               <div className="text-xs text-textMuted">
-                Resource{totalResourceCount !== 1 ? 's' : ''}
+                Notes Available
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card flex-1 sm:flex-initial">
+            <div className="p-2 bg-amber-500/12 rounded-lg text-amber-700 dark:text-amber-300 shrink-0">
+              <FileQuestion size={18} />
+            </div>
+            <div>
+              <div className="text-base sm:text-lg font-bold text-foreground tabular-nums leading-tight">
+                {totalPyqCount}
+              </div>
+              <div className="text-xs text-textMuted">
+                PYQs Available
               </div>
             </div>
           </div>
