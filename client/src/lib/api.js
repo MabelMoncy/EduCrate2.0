@@ -2,21 +2,6 @@ import { watermarkPdfFile } from './pdfWatermark';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
-/**
- * Resolves a server-returned `/api/...` asset URL against `VITE_API_URL`
- * so thumbnails and other assets work both with Vite's dev proxy and when
- * `VITE_API_URL` points to a separate backend origin.
- */
-export const resolveApiAssetUrl = (assetPath) => {
-  if (!assetPath || typeof assetPath !== 'string') return '';
-  if (/^https?:\/\//i.test(assetPath)) return assetPath;
-  if (assetPath.startsWith('/api/') && /^https?:\/\//i.test(API_URL)) {
-    const base = API_URL.replace(/\/api\/?$/, '');
-    return `${base}${assetPath}`;
-  }
-  return assetPath;
-};
-
 let authTokenProvider = null;
 
 export const setAuthTokenProvider = (provider) => {
