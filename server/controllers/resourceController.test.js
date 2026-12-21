@@ -3,6 +3,7 @@ import test, { describe, it, beforeEach, afterEach } from 'node:test';
 import Resource from '../models/Resource.js';
 import Student from '../models/Student.js';
 import {
+  MAX_BULK_NOTES_COUNT,
   buildResourceQuery,
   getResourceFileUrl,
   streamResourceFile,
@@ -11,6 +12,8 @@ import {
   toggleBookmark,
   getMyBookmarks,
   getMyUploads,
+  createPresignedUploadBatch,
+  registerDirectResourcesBatch,
 } from './resourceController.js';
 
 test('buildResourceQuery applies exact filters', () => {
@@ -189,5 +192,194 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     );
     assert.equal(res2.statusCode, 400);
     assert.match(err2.message, /Title is required/);
+  });
+
+  it('MAX_BULK_NOTES_COUNT enforces 5 PDFs per batch', () => {
+    assert.equal(MAX_BULK_NOTES_COUNT, 5);
+  });
+
+  it('createPresignedUploadBatch rejects PYQ requests and enforces 1..5 PDF limit and single semester/subject validation', async () => {
+    const validFileMeta = { fileName: 'module1.pdf', fileSize: 1024, contentType: 'application/pdf' };
+
+    // Rejects PYQ type
+    const resPyq = makeRes();
+    let errPyq;
+    await createPresignedUploadBatch(
+      { body: { type: 'pyq', semester: 'S4', subject: 'PCCST403 - Operating Systems (PCC)', files: [validFileMeta] } },
+      resPyq,
+      (e) => { errPyq = e; }
+    );
+    assert.equal(resPyq.statusCode, 400);
+    assert.match(errPyq.message, /only supported for study notes/);
+
+    // Rejects > 5 files
+    const resTooMany = makeRes();
+    let errTooMany;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          type: 'notes',
+          semester: 'S4',
+          subject: 'PCCST403 - Operating Systems (PCC)',
+          files: Array.from({ length: 6 }, () => validFileMeta),
+        },
+      },
+      resTooMany,
+      (e) => { errTooMany = e; }
+    );
+    assert.equal(resTooMany.statusCode, 400);
+    assert.match(errTooMany.message, /between 1 and 5 PDF notes/);
+
+    // Rejects invalid subject for selected semester
+    const resBadSubj = makeRes();
+    let errBadSubj;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          type: 'notes',
+          semester: 'S4',
+          subject: 'Programming in C',
+          files: [validFileMeta],
+        },
+      },
+      resBadSubj,
+      (e) => { errBadSubj = e; }
+    );
+    assert.equal(resBadSubj.statusCode, 400);
+    assert.match(errBadSubj.message, /Invalid subject for S4/);
+
+    // Rejects non-PDF contentType inside batch
+    const resBadMime = makeRes();
+    let errBadMime;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          type: 'notes',
+          semester: 'S4',
+          subject: 'PCCST403 - Operating Systems (PCC)',
+          files: [validFileMeta, { fileName: 'image.png', fileSize: 512, contentType: 'image/png' }],
+        },
+      },
+      resBadMime,
+      (e) => { errBadMime = e; }
+    );
+    assert.equal(resBadMime.statusCode, 400);
+    assert.match(errBadMime.message, /Only PDF files are allowed/);
+
+    // Generates unique storage keys across concurrent requests with identical filenames
+    const resBatchA = makeRes();
+    const resBatchB = makeRes();
+    await Promise.all([
+      createPresignedUploadBatch(
+        {
+          body: {
+            type: 'notes',
+            semester: 'S4',
+            subject: 'PCCST403 - Operating Systems (PCC)',
+            files: [validFileMeta],
+          },
+        },
+        resBatchA,
+        (e) => { if (e) throw e; }
+      ),
+      createPresignedUploadBatch(
+        {
+          body: {
+            type: 'notes',
+            semester: 'S4',
+            subject: 'PCCST403 - Operating Systems (PCC)',
+            files: [validFileMeta],
+          },
+        },
+        resBatchB,
+        (e) => { if (e) throw e; }
+      ),
+    ]);
+    assert.equal(resBatchA.jsonData.uploads.length, 1);
+    assert.equal(resBatchB.jsonData.uploads.length, 1);
+    assert.notEqual(
+      resBatchA.jsonData.uploads[0].storageKey,
+      resBatchB.jsonData.uploads[0].storageKey
+    );
+  });
+
+  it('registerDirectResourcesBatch rejects PYQ type, > 5 items, cross-subject storageKeys, and duplicate keys', async () => {
+    const validSubject = 'PCCST403 - Operating Systems (PCC)';
+    const validPrefix = 'educrate/S4/notes/PCCST403_-_Operating_Systems__PCC_/';
+
+    // Rejects PYQ type
+    const resPyq = makeRes();
+    let errPyq;
+    await registerDirectResourcesBatch(
+      {
+        body: {
+          type: 'pyq',
+          semester: 'S4',
+          subject: validSubject,
+          items: [{ title: 'Mod 1', storageKey: `${validPrefix}1_mod1.pdf` }],
+        },
+      },
+      resPyq,
+      (e) => { errPyq = e; }
+    );
+    assert.equal(resPyq.statusCode, 400);
+    assert.match(errPyq.message, /only supported for study notes/);
+
+    // Rejects > 5 items
+    const resTooMany = makeRes();
+    let errTooMany;
+    await registerDirectResourcesBatch(
+      {
+        body: {
+          semester: 'S4',
+          subject: validSubject,
+          items: Array.from({ length: 6 }, (_, i) => ({
+            title: `Mod ${i + 1}`,
+            storageKey: `${validPrefix}${i}_mod.pdf`,
+          })),
+        },
+      },
+      resTooMany,
+      (e) => { errTooMany = e; }
+    );
+    assert.equal(resTooMany.statusCode, 400);
+    assert.match(errTooMany.message, /between 1 and 5 PDF notes/);
+
+    // Rejects storageKey belonging to a different semester/subject
+    const resCrossFolder = makeRes();
+    let errCrossFolder;
+    await registerDirectResourcesBatch(
+      {
+        body: {
+          semester: 'S4',
+          subject: validSubject,
+          items: [{ title: 'Mod 1', storageKey: 'educrate/S2/notes/Programming_in_C/1_mod1.pdf' }],
+        },
+      },
+      resCrossFolder,
+      (e) => { errCrossFolder = e; }
+    );
+    assert.equal(resCrossFolder.statusCode, 400);
+    assert.match(errCrossFolder.message, /Invalid storage key for selected semester and subject/);
+
+    // Rejects duplicate storageKeys in the same batch
+    const resDup = makeRes();
+    let errDup;
+    await registerDirectResourcesBatch(
+      {
+        body: {
+          semester: 'S4',
+          subject: validSubject,
+          items: [
+            { title: 'Mod 1', storageKey: `${validPrefix}1_mod1.pdf` },
+            { title: 'Mod 2', storageKey: `${validPrefix}1_mod1.pdf` },
+          ],
+        },
+      },
+      resDup,
+      (e) => { errDup = e; }
+    );
+    assert.equal(resDup.statusCode, 400);
+    assert.match(errDup.message, /Duplicate storage keys/);
   });
 });
