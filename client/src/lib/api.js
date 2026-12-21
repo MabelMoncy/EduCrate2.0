@@ -276,6 +276,24 @@ export const loginAdmin = async (email, password) => {
   return response.json();
 };
 
+export const loginAdminWithGoogle = async (idToken) => {
+  const response = await fetch(`${API_URL}/auth/google-admin`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const detail = await readErrorDetail(response, 'Access denied. This Google account is not authorized as an admin.');
+    throw new Error(detail);
+  }
+
+  return response.json();
+};
+
 export const logoutAdmin = async () => {
   await fetch(`${API_URL}/auth/logout`, {
     method: 'POST',
