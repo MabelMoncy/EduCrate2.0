@@ -61,7 +61,7 @@ export const submitFeedback = async (req, res, next) => {
       : 'Anonymous';
     const cleanEmail = email && typeof email === 'string' && email.trim()
       ? email.trim().substring(0, 200)
-      : 'no-reply@educrate.app';
+      : 'no-reply@educrate.live';
     const cleanCategory = typeof category === 'string' && CATEGORIES[category] ? category : 'other';
     const categoryLabel = CATEGORIES[cleanCategory];
 
@@ -82,7 +82,7 @@ export const submitFeedback = async (req, res, next) => {
       access_key: web3formsKey,
       subject: `[EduCrate Feedback] ${categoryLabel}`,
       name: cleanName || 'Anonymous',
-      email: cleanEmail || 'no-reply@educrate.app',
+      email: cleanEmail || 'no-reply@educrate.live',
       message: cleanMessage,
       botcheck: '',
     };

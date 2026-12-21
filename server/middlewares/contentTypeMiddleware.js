@@ -1,5 +1,5 @@
 /**
- * L32 — Enforce Content-Type: application/json on JSON API endpoints.
+ * Enforce Content-Type: application/json on JSON API endpoints.
  *
  * Express's json() parser silently ignores requests with the wrong Content-Type,
  * leaving req.body as undefined/{}. This middleware explicitly rejects such requests

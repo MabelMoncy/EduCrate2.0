@@ -40,7 +40,6 @@ export default function PYQManagement() {
       setPendingPyqs(Array.isArray(pendingData) ? pendingData : []);
       if (refreshPendingCount) refreshPendingCount();
     } catch (err) {
-      console.error('[PYQManagement] fetch error:', err);
       setError(err.message || 'Failed to load PYQs.');
     } finally {
       setLoading(false);
@@ -62,7 +61,6 @@ export default function PYQManagement() {
       setPendingPyqs(prev => prev.filter(p => p._id !== id));
       if (refreshPendingCount) refreshPendingCount();
     } catch (err) {
-      console.error(err);
       alert(err.message || 'Failed to delete PYQ');
     } finally {
       setBusyId(null);
@@ -75,7 +73,6 @@ export default function PYQManagement() {
       await approvePYQ(id);
       await fetchData();
     } catch (err) {
-      console.error(err);
       alert(err.message || 'Failed to approve PYQ');
     } finally {
       setBusyId(null);
@@ -89,7 +86,6 @@ export default function PYQManagement() {
       await rejectPYQ(id);
       await fetchData();
     } catch (err) {
-      console.error(err);
       alert(err.message || 'Failed to reject PYQ');
     } finally {
       setBusyId(null);

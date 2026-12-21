@@ -51,8 +51,8 @@ export default function Dashboard() {
       setRecentResources(recentsData.resources);
       setTotalResourceCount(recentsData.total);
       setPinnedNotes(Array.isArray(pinned) ? pinned : (pinned?.resources || []));
-    } catch (error) {
-      console.error('Failed to fetch dashboard data:', error);
+    } catch {
+      setRecentResources([]);
     } finally {
       setLoading(false);
     }

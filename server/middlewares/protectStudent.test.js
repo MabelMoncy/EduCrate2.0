@@ -182,7 +182,7 @@ describe('protectStudent middleware — Security & AuthN/AuthZ', () => {
     const req = { headers: { authorization: 'Bearer attacker-token' } };
     let nextCalled = false;
     const res = {
-      status(code) { return this; },
+      status() { return this; },
       get statusCode() { return 200; },
     };
 
@@ -229,7 +229,7 @@ describe('protectStudent middleware — Security & AuthN/AuthZ', () => {
     const req = { headers: { authorization: 'Bearer valid-verified-token' } };
     let nextCalled = false;
     const res = {
-      status(code) { return this; },
+      status() { return this; },
       get statusCode() { return 200; },
     };
 
@@ -270,7 +270,7 @@ describe('protectStudent middleware — Security & AuthN/AuthZ', () => {
     const req = { headers: { authorization: 'Bearer valid-token' } };
     let nextCalled = false;
     const res = {
-      status(code) { return this; },
+      status() { return this; },
       get statusCode() { return 200; },
     };
 

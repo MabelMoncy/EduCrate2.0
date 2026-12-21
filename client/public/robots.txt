@@ -52,6 +52,6 @@ Disallow: /admin
 Disallow: /account
 Disallow: /api/
 
-Sitemap: https://educrate20.vercel.app/sitemap.xml
-# AI Context File: https://educrate20.vercel.app/llms.txt
+Sitemap: https://educrate.live/sitemap.xml
+# AI Context File: https://educrate.live/llms.txt
 

@@ -28,7 +28,7 @@ module.exports = {
     // Buffer allocation without fill
     'security/detect-new-buffer': 'error',
     // No unused vars (allow underscore-prefixed)
-    'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' }],
   },
   ignorePatterns: [
     'node_modules/',

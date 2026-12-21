@@ -71,8 +71,8 @@ export default function Account() {
       setUploadedNotes(Array.isArray(notesRes.data) ? notesRes.data : []);
       const rawBookmarks = Array.isArray(bookmarksRes.data) ? bookmarksRes.data.filter(Boolean) : [];
       setBookmarks(rawBookmarks.filter((v, i, a) => a.findIndex(t => t._id === v._id) === i));
-    } catch (err) {
-      console.error('Failed to fetch account data:', err);
+    } catch {
+      // Non-fatal: leave current state empty
     } finally {
       setLoading(false);
     }
@@ -105,7 +105,7 @@ export default function Account() {
         setStudentData(prev => ({ ...prev, ...res.data }));
       }
       setShowEditProfile(false);
-    } catch (err) {
+    } catch {
       alert('Failed to update profile');
     } finally {
       setSavingProfile(false);
@@ -124,7 +124,6 @@ export default function Account() {
       await axios.delete(`/api/pyq/${id}`, { headers: { Authorization: `Bearer ${token}` } });
       setUploadedPYQs(prev => prev.filter(p => p._id !== id));
     } catch (err) {
-      console.error(err);
       alert(err.response?.data?.message || 'Failed to delete PYQ. Please try again.');
     }
   };
@@ -145,8 +144,8 @@ export default function Account() {
         const token = await firebaseUser.getIdToken();
         await axios.post(`/api/resources/${id}/bookmark`, {}, { headers: { Authorization: `Bearer ${token}` } });
         setBookmarks(prev => prev.filter(r => r._id !== id));
-    } catch(err) {
-        console.error("Failed to remove bookmark");
+    } catch {
+        // Non-fatal: keep existing bookmark list
     }
   };
 
@@ -155,7 +154,7 @@ export default function Account() {
       const token = await firebaseUser.getIdToken();
       const res = await axios.get(`/api/resources/${resource._id}/file-url?attachment=true`, { headers: { Authorization: `Bearer ${token}` } });
       window.location.href = res.data.url;
-    } catch (err) {
+    } catch {
       alert('Could not download file. Please try again.');
     }
   };
@@ -196,7 +195,7 @@ export default function Account() {
                   try {
                     await sendVerificationEmail();
                     alert('Verification email sent! Please check your inbox.');
-                  } catch (_e) {
+                  } catch {
                     alert('Could not send verification email. Please try again later.');
                   }
                 }}

@@ -43,7 +43,6 @@ export default function SignInPrompt() {
         err?.code === 'auth/popup-closed-by-user' ||
         err?.code === 'auth/cancelled-popup-request';
       if (!cancelled) {
-        if (import.meta.env.DEV) console.error('[SignInPrompt] Google sign-in error:', err);
         setError('Unable to sign in. Please try again.');
       }
     } finally {
@@ -83,15 +82,12 @@ export default function SignInPrompt() {
             </h2>
           </div>
 
-          {/* Firebase misconfigured warning — show a generic message to users; log detail in dev only */}
+          {/* Firebase misconfigured warning */}
           {!isFirebaseConfigured && (
-            <>
-              {import.meta.env.DEV && console.warn('[SignInPrompt] Firebase is not configured. Set the VITE_FIREBASE_* environment variables and restart the dev server.')}
-              <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
-                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
-                Google Sign-In is temporarily unavailable. Please try again later.
-              </div>
-            </>
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
+              <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+              Google Sign-In is temporarily unavailable. Please try again later.
+            </div>
           )}
 
           {/* Error */}

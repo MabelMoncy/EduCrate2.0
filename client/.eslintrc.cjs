@@ -16,6 +16,8 @@ module.exports = {
   },
   plugins: ['react-refresh'],
   rules: {
+    'no-console': 'error',
+    'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' }],
     'react/prop-types': 'off',
     'react/react-in-jsx-scope': 'off',
     'react-refresh/only-export-components': 'off',

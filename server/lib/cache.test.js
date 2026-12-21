@@ -32,7 +32,7 @@ describe('cacheMiddleware', () => {
     const responseData = { data: 'test-response' };
 
     const res = {
-      json(body) { jsonCalled = true; },
+      json() { jsonCalled = true; },
     };
 
     middleware(req, res, () => { nextCalled = true; });
@@ -50,9 +50,8 @@ describe('cacheMiddleware', () => {
 
     // First request — populate cache
     const req1 = { method: 'GET', originalUrl: url };
-    let originalJsonCalled = false;
     const res1 = {
-      json(body) { originalJsonCalled = true; },
+      json() {},
     };
     middleware(req1, res1, () => {});
     res1.json(responseData);
