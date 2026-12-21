@@ -9,7 +9,9 @@ import {
   updateResourcePin,
   getThumbnail,
   createPresignedUpload,
+  createPresignedUploadBatch,
   registerDirectResource,
+  registerDirectResourcesBatch,
   toggleBookmark,
   getMyBookmarks,
   getMyUploads,
@@ -55,8 +57,8 @@ const loginLimiter = rateLimit({
 
 const uploadRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 10,                   // 10 upload attempts per IP per window
-  message: 'Too many upload attempts from this IP. Please try again in 10 minutes.',
+  max: 25,                   // Supports multi-file bulk notes batches (up to 5 PDFs/batch) while preventing abuse
+  message: { message: 'Too many upload attempts from this IP. Please try again in 10 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -81,6 +83,7 @@ router.route('/resources')
   .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadResource);
 
 router.post('/resources/direct', uploadRateLimit, protectAdminOrUser, registerDirectResource);
+router.post('/resources/direct-batch', uploadRateLimit, protectAdminOrUser, registerDirectResourcesBatch);
 
 router.route('/resources/:id')
   .delete(protectAdminOrUser, deleteResource);
@@ -89,6 +92,7 @@ router.patch('/resources/:id/pin', protectAdmin, updateResourcePin);
 router.get('/resources/:id/file-url', protectAdminOrUser, getResourceFileUrl); // signed file URLs require authentication
 router.get('/resources/:id/stream', protectAdminOrUser, streamResourceFile);
 router.post('/storage/presign-upload', uploadRateLimit, protectAdminOrUser, createPresignedUpload);
+router.post('/storage/presign-upload-batch', uploadRateLimit, protectAdminOrUser, createPresignedUploadBatch);
 router.get('/storage/thumbnail', getThumbnail); // cached public thumbnails
 
 const pyqCache = cacheMiddleware(300);

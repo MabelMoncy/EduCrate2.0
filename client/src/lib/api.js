@@ -1,4 +1,7 @@
 import { watermarkPdfFile } from './pdfWatermark';
+import { MAX_BULK_NOTES_FILES, runWithConcurrency } from './bulkNotesUtils';
+
+export { MAX_BULK_NOTES_FILES };
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -38,6 +41,17 @@ const readErrorDetail = async (response, fallback) => {
     // Keep the default message when the server does not return JSON.
   }
   return `${message} (status: ${response.status})`;
+};
+
+const extractErrorMessage = async (response, fallback) => {
+  try {
+    const errorData = await response.clone().json();
+    if (errorData?.message) return errorData.message;
+    if (errorData?.error) return errorData.error;
+  } catch {
+    // Keep fallback when response body is not JSON
+  }
+  return fallback;
 };
 
 export const getResources = async (params = {}) => {
@@ -88,6 +102,8 @@ export const getResourcesPaginated = async (params = {}) => {
 };
 
 const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.5 * 1024 * 1024;
+const MAX_UPLOAD_SIZE_BYTES = (Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 30) * 1024 * 1024;
+const BULK_UPLOAD_CONCURRENCY = 2;
 
 const directUploadToB2 = async (file, meta) => {
   const presignRes = await fetch(`${API_URL}/storage/presign-upload`, {
@@ -171,10 +187,234 @@ export const uploadResource = async (formData) => {
   });
 
   if (!response.ok) {
-    throw new Error('Upload failed. Please try again.');
+    const message = await extractErrorMessage(response, 'Upload failed. Please try again.');
+    throw new Error(message);
   }
 
   return response.json();
+};
+
+/**
+ * Uploads a batch of 1–5 PDF study notes for a single semester and subject.
+ * Automatically watermarks each PDF, routes files <= 3.5 MB through multipart
+ * upload (preserving server thumbnail generation), and batches files > 3.5 MB
+ * through presigned direct-to-B2 upload + batch registration.
+ *
+ * @param {object} params
+ * @param {string} params.semester - Selected semester (e.g. 'S4')
+ * @param {string} params.subject - Selected subject name
+ * @param {Array<{ id: string, file: File, title: string, description?: string }>} params.items
+ * @param {(id: string, state: { status: string, error?: string|null, resource?: object }) => void} [params.onItemStatus]
+ */
+export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus }) => {
+  if (!semester || !subject) {
+    throw new Error('Semester and subject are required.');
+  }
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BULK_NOTES_FILES) {
+    throw new Error(`You can upload between 1 and ${MAX_BULK_NOTES_FILES} PDF notes at a time.`);
+  }
+
+  const summaryById = new Map();
+  const updateItem = (id, patch) => {
+    const next = { id, ...(summaryById.get(id) || {}), ...patch };
+    summaryById.set(id, next);
+    if (typeof onItemStatus === 'function') {
+      onItemStatus(id, patch);
+    }
+  };
+
+  // 1. Watermark PDFs with bounded concurrency to keep browser memory low
+  const watermarkedItems = [];
+  await runWithConcurrency(items, BULK_UPLOAD_CONCURRENCY, async (item) => {
+    updateItem(item.id, { status: 'watermarking', error: null });
+    try {
+      const watermarkedFile = await watermarkPdfFile(item.file);
+      if (watermarkedFile.size > MAX_UPLOAD_SIZE_BYTES) {
+        updateItem(item.id, {
+          status: 'error',
+          error: `File exceeds the ${Math.round(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024))} MB size limit.`,
+        });
+        return;
+      }
+      watermarkedItems.push({ ...item, watermarkedFile });
+    } catch {
+      updateItem(item.id, {
+        status: 'error',
+        error: 'Could not process PDF file. Please ensure it is a valid PDF.',
+      });
+    }
+  });
+
+  const smallItems = watermarkedItems.filter(
+    (it) => it.watermarkedFile.size <= DIRECT_UPLOAD_THRESHOLD_BYTES
+  );
+  const largeItems = watermarkedItems.filter(
+    (it) => it.watermarkedFile.size > DIRECT_UPLOAD_THRESHOLD_BYTES
+  );
+
+  // 2a. Upload small PDFs (<= 3.5 MB) with bounded concurrency
+  if (smallItems.length > 0) {
+    await runWithConcurrency(smallItems, BULK_UPLOAD_CONCURRENCY, async (item) => {
+      updateItem(item.id, { status: 'uploading', error: null });
+      try {
+        const formData = new FormData();
+        formData.append('title', item.title.trim());
+        formData.append('description', (item.description || '').trim());
+        formData.append('semester', semester);
+        formData.append('subject', subject);
+        formData.append('type', 'notes');
+        formData.append('file', item.watermarkedFile);
+
+        const response = await fetch(`${API_URL}/resources`, {
+          method: 'POST',
+          headers: {
+            'X-CSRF-Token': getCsrfToken(),
+            ...(await authHeaders()),
+          },
+          credentials: 'include',
+          body: formData,
+        });
+
+        if (!response.ok) {
+          const message = await extractErrorMessage(response, 'Upload failed. Please try again.');
+          throw new Error(message);
+        }
+
+        const resource = await response.json();
+        updateItem(item.id, { status: 'done', resource, error: null });
+      } catch (err) {
+        updateItem(item.id, {
+          status: 'error',
+          error: err.message || 'Upload failed. Please try again.',
+        });
+      }
+    });
+  }
+
+  // 2b. Batch-presign, direct-PUT to B2, and batch-register large PDFs (> 3.5 MB)
+  if (largeItems.length > 0) {
+    let presignedUploads = null;
+    try {
+      const presignRes = await fetch(`${API_URL}/storage/presign-upload-batch`, {
+        method: 'POST',
+        headers: await jsonHeaders({ csrf: true, auth: true }),
+        credentials: 'include',
+        body: JSON.stringify({
+          kind: 'resource',
+          type: 'notes',
+          semester,
+          subject,
+          files: largeItems.map((it) => ({
+            fileName: it.watermarkedFile.name,
+            fileSize: it.watermarkedFile.size,
+            contentType: 'application/pdf',
+          })),
+        }),
+      });
+
+      if (!presignRes.ok) {
+        const message = await extractErrorMessage(presignRes, 'Failed to prepare bulk upload.');
+        throw new Error(message);
+      }
+
+      const presignData = await presignRes.json();
+      if (!Array.isArray(presignData?.uploads) || presignData.uploads.length !== largeItems.length) {
+        throw new Error('Unexpected storage response while preparing upload.');
+      }
+      presignedUploads = presignData.uploads;
+    } catch (err) {
+      const message = err.message || 'Failed to prepare bulk upload.';
+      largeItems.forEach((it) => {
+        updateItem(it.id, { status: 'error', error: message });
+      });
+    }
+
+    if (presignedUploads) {
+      const uploadedLargeItems = [];
+
+      await runWithConcurrency(largeItems, BULK_UPLOAD_CONCURRENCY, async (item, idx) => {
+        const { uploadUrl, storageKey } = presignedUploads[idx];
+        updateItem(item.id, { status: 'uploading', error: null });
+        try {
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/pdf' },
+            body: item.watermarkedFile,
+          });
+          if (!putRes.ok) {
+            throw new Error('Direct file upload to storage failed. Please try again.');
+          }
+          uploadedLargeItems.push({ ...item, storageKey });
+        } catch (err) {
+          updateItem(item.id, {
+            status: 'error',
+            error: err.message || 'Direct file upload to storage failed.',
+          });
+        }
+      });
+
+      if (uploadedLargeItems.length > 0) {
+        try {
+          const regRes = await fetch(`${API_URL}/resources/direct-batch`, {
+            method: 'POST',
+            headers: await jsonHeaders({ csrf: true, auth: true }),
+            credentials: 'include',
+            body: JSON.stringify({
+              semester,
+              subject,
+              type: 'notes',
+              items: uploadedLargeItems.map((it) => ({
+                title: it.title.trim(),
+                description: (it.description || '').trim(),
+                storageKey: it.storageKey,
+              })),
+            }),
+          });
+
+          let regData = null;
+          try {
+            regData = await regRes.json();
+          } catch {
+            regData = null;
+          }
+
+          if (Array.isArray(regData?.results) && regData.results.length === uploadedLargeItems.length) {
+            regData.results.forEach((resEntry, idx) => {
+              const targetItem = uploadedLargeItems[idx];
+              if (resEntry.status === 'fulfilled') {
+                updateItem(targetItem.id, {
+                  status: 'done',
+                  resource: resEntry.resource,
+                  error: null,
+                });
+              } else {
+                updateItem(targetItem.id, {
+                  status: 'error',
+                  error: resEntry.message || 'Failed to save uploaded note.',
+                });
+              }
+            });
+          } else if (!regRes.ok) {
+            const fallbackMsg = regData?.message || regData?.error || 'Failed to save uploaded notes.';
+            uploadedLargeItems.forEach((it) => {
+              updateItem(it.id, { status: 'error', error: fallbackMsg });
+            });
+          }
+        } catch (err) {
+          const message = err.message || 'Failed to save uploaded notes.';
+          uploadedLargeItems.forEach((it) => {
+            updateItem(it.id, { status: 'error', error: message });
+          });
+        }
+      }
+    }
+  }
+
+  const results = items.map((it) => summaryById.get(it.id) || { id: it.id, status: 'error', error: 'Unknown error' });
+  const uploadedCount = results.filter((r) => r.status === 'done').length;
+  const failedCount = results.length - uploadedCount;
+
+  return { results, uploadedCount, failedCount };
 };
 
 export const deleteResource = async (id) => {

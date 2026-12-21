@@ -132,7 +132,7 @@ app.use('/api', limiter);
 // Stricter limiter for uploads only
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many uploads, please wait before trying again.' },

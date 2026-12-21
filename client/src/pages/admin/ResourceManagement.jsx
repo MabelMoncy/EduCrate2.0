@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, Loader2, Pin, PinOff, RefreshCw, Search, ServerCrash, Trash2 } from 'lucide-react';
+import { Eye, Loader2, Pin, PinOff, Plus, RefreshCw, Search, ServerCrash, Trash2 } from 'lucide-react';
 import { deleteResource, getResources, updateResourcePin } from '../../lib/api';
 import PDFPreviewModal from '../../components/PDFPreviewModal';
+import SemesterUploadModal from '../../components/SemesterUploadModal';
 
 export default function ResourceManagement() {
   const [resources, setResources] = useState([]);
@@ -10,6 +11,7 @@ export default function ResourceManagement() {
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
   const fetchResources = async () => {
     try {
@@ -68,7 +70,7 @@ export default function ResourceManagement() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="text-2xl font-bold text-foreground">Manage Resources</h2>
-          <p className="text-sm text-textMuted">Pin department papers or remove unsafe uploads.</p>
+          <p className="text-sm text-textMuted">Upload study notes in bulk, pin department papers, or remove unsafe uploads.</p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -79,7 +81,7 @@ export default function ResourceManagement() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Filter resources"
-              className="w-full rounded-xl bg-surface border border-border py-2.5 pl-10 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-72"
+              className="w-full rounded-xl bg-surface border border-border py-2.5 pl-10 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-64"
             />
           </div>
           <button
@@ -90,6 +92,14 @@ export default function ResourceManagement() {
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowUploadModal(true)}
+            className="flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primaryHover px-4 py-2.5 text-sm font-semibold text-white transition-colors shadow-lg shadow-primary/20 shrink-0"
+          >
+            <Plus size={16} />
+            Upload Notes
           </button>
         </div>
       </div>
@@ -268,6 +278,14 @@ export default function ResourceManagement() {
           onClose={() => setPreviewResource(null)}
         />
       )}
+      <SemesterUploadModal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        onSuccess={fetchResources}
+        semester="S1"
+        uploadType="notes"
+        allowSemesterSelect={true}
+      />
     </div>
   );
 }

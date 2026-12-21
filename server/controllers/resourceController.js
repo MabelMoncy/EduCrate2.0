@@ -26,6 +26,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const SEARCH_MAX_LENGTH = 200; // Prevent catastrophic-backtracking regex via long inputs
 const LIMIT_MAX = 100;         // Prevent full-table dumps via large limits
+const MAX_BULK_NOTES_COUNT = 5; // Maximum PDFs allowed in a single bulk notes upload
 
 const buildResourceQuery = ({ semester, isPinned, subject, type, search } = {}) => {
   const query = {};
@@ -691,7 +692,226 @@ const createPresignedUpload = async (req, res, next) => {
   }
 };
 
+// ── @desc    Generate presigned B2 upload URLs for a bulk notes batch (1–5 PDFs)
+// ── @route   POST /api/storage/presign-upload-batch                         ────
+// ── @access  Authenticated admin or Firebase user                           ────
+const createPresignedUploadBatch = async (req, res, next) => {
+  try {
+    const {
+      kind = 'resource',
+      type = 'notes',
+      semester,
+      subject,
+      files,
+    } = req.body || {};
+
+    const normalizedType = String(type || 'notes').toLowerCase().trim();
+    if (kind !== 'resource' || normalizedType !== 'notes') {
+      res.status(400);
+      throw new Error('Bulk upload is only supported for study notes');
+    }
+
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+      res.status(400);
+      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    }
+
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
+      res.status(400);
+      throw new Error('Subject is required');
+    }
+
+    if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
+      res.status(400);
+      throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
+    }
+
+    if (!Array.isArray(files) || files.length < 1 || files.length > MAX_BULK_NOTES_COUNT) {
+      res.status(400);
+      throw new Error(`You can bulk upload between 1 and ${MAX_BULK_NOTES_COUNT} PDF notes at a time`);
+    }
+
+    const safeSubject = sanitise(subject);
+    const folder = `educrate/${semester}/notes/${safeSubject}`;
+    const timestamp = Date.now();
+
+    const storageKeys = files.map((entry, idx) => {
+      if (!entry || typeof entry !== 'object') {
+        res.status(400);
+        throw new Error(`Invalid file metadata at position ${idx + 1}`);
+      }
+      const { fileName, fileSize, contentType } = entry;
+
+      if (contentType !== 'application/pdf') {
+        res.status(400);
+        throw new Error('Only PDF files are allowed');
+      }
+
+      const sizeNum = Number(fileSize);
+      if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_DIRECT_UPLOAD_BYTES) {
+        res.status(400);
+        throw new Error('File size must be between 1 byte and 30 MB');
+      }
+
+      if (!fileName || typeof fileName !== 'string' || !fileName.trim()) {
+        res.status(400);
+        throw new Error('File name is required');
+      }
+
+      const safeName = sanitise(fileName.trim().replace(/\.pdf$/i, '')).substring(0, 100) || 'document';
+      return `${folder}/${timestamp}_${idx}_${safeName}.pdf`;
+    });
+
+    const uploads = await Promise.all(
+      storageKeys.map(key => getPresignedUploadUrl(key, 'application/pdf', 300))
+    );
+
+    res.json({ uploads });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── @desc    Register a bulk batch of direct-to-B2 uploaded notes (1–5 PDFs)
+// ── @route   POST /api/resources/direct-batch                               ────
+// ── @access  Authenticated admin or Firebase user                           ────
+const registerDirectResourcesBatch = async (req, res, next) => {
+  try {
+    const { semester, subject, type: rawType, items } = req.body || {};
+
+    if (rawType !== undefined && String(rawType).toLowerCase().trim() !== 'notes') {
+      res.status(400);
+      throw new Error('Bulk upload is only supported for study notes');
+    }
+
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+      res.status(400);
+      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    }
+
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
+      res.status(400);
+      throw new Error('Subject is required');
+    }
+
+    if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
+      res.status(400);
+      throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
+    }
+
+    if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BULK_NOTES_COUNT) {
+      res.status(400);
+      throw new Error(`You can bulk upload between 1 and ${MAX_BULK_NOTES_COUNT} PDF notes at a time`);
+    }
+
+    const safeSubject = sanitise(subject);
+    const expectedPrefix = `educrate/${semester}/notes/${safeSubject}/`;
+    const seenKeys = new Set();
+
+    for (let idx = 0; idx < items.length; idx += 1) {
+      const entry = items[idx];
+      if (!entry || typeof entry !== 'object') {
+        res.status(400);
+        throw new Error(`Invalid note item at position ${idx + 1}`);
+      }
+      const key = entry.storageKey;
+      if (
+        !key ||
+        typeof key !== 'string' ||
+        key.includes('..') ||
+        !key.startsWith(expectedPrefix) ||
+        !key.endsWith('.pdf')
+      ) {
+        res.status(400);
+        throw new Error('Invalid storage key for selected semester and subject');
+      }
+      if (seenKeys.has(key)) {
+        res.status(400);
+        throw new Error('Duplicate storage keys are not allowed in a batch');
+      }
+      seenKeys.add(key);
+    }
+
+    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
+    const uploadedBy = req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated';
+
+    const resources = [];
+    const results = [];
+
+    for (let idx = 0; idx < items.length; idx += 1) {
+      const { title, description, storageKey } = items[idx];
+      try {
+        const meta = validateResourceMetadata({
+          title,
+          description,
+          semester,
+          subject,
+          rawType: 'notes',
+        });
+
+        const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+        if (needsBufferCheck) {
+          const buffer = await getFileBuffer(storageKey);
+          await scanBuffer(buffer);
+          await assertNotStudentPYQ(buffer, !!req.user);
+        }
+
+        const resource = await Resource.create({
+          title: meta.cleanTitle,
+          description: meta.cleanDescription,
+          semester: meta.semester,
+          subject: meta.subject,
+          type: 'notes',
+          fileUrl: verified.fileUrl,
+          storageKey,
+          thumbnailKey: null,
+          thumbnailUrl: null,
+          fileType: 'pdf',
+          fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
+          uploadedBy,
+        });
+
+        resources.push(resource);
+        results.push({ index: idx, status: 'fulfilled', resource });
+      } catch (itemErr) {
+        await deleteStorageAsset(storageKey, null);
+        results.push({
+          index: idx,
+          status: 'rejected',
+          message: itemErr.message || 'Failed to register uploaded note',
+        });
+      }
+    }
+
+    if (resources.length > 0) {
+      clearCache('/resources');
+    }
+
+    const failedCount = results.length - resources.length;
+    if (resources.length === 0) {
+      return res.status(400).json({
+        message: results[0]?.message || 'Bulk upload failed',
+        resources: [],
+        results,
+        uploadedCount: 0,
+        failedCount,
+      });
+    }
+
+    return res.status(failedCount > 0 ? 207 : 201).json({
+      resources,
+      results,
+      uploadedCount: resources.length,
+      failedCount,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
+  MAX_BULK_NOTES_COUNT,
   buildResourceQuery,
   getResources,
   getResourceFileUrl,
@@ -704,5 +924,7 @@ export {
   getThumbnail,
   streamResourceFile,
   createPresignedUpload,
+  createPresignedUploadBatch,
   registerDirectResource,
+  registerDirectResourcesBatch,
 };
