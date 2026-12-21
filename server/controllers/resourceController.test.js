@@ -265,6 +265,42 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     );
     assert.equal(resBadMime.statusCode, 400);
     assert.match(errBadMime.message, /Only PDF files are allowed/);
+
+    // Generates unique storage keys across concurrent requests with identical filenames
+    const resBatchA = makeRes();
+    const resBatchB = makeRes();
+    await Promise.all([
+      createPresignedUploadBatch(
+        {
+          body: {
+            type: 'notes',
+            semester: 'S4',
+            subject: 'PCCST403 - Operating Systems (PCC)',
+            files: [validFileMeta],
+          },
+        },
+        resBatchA,
+        (e) => { if (e) throw e; }
+      ),
+      createPresignedUploadBatch(
+        {
+          body: {
+            type: 'notes',
+            semester: 'S4',
+            subject: 'PCCST403 - Operating Systems (PCC)',
+            files: [validFileMeta],
+          },
+        },
+        resBatchB,
+        (e) => { if (e) throw e; }
+      ),
+    ]);
+    assert.equal(resBatchA.jsonData.uploads.length, 1);
+    assert.equal(resBatchB.jsonData.uploads.length, 1);
+    assert.notEqual(
+      resBatchA.jsonData.uploads[0].storageKey,
+      resBatchB.jsonData.uploads[0].storageKey
+    );
   });
 
   it('registerDirectResourcesBatch rejects PYQ type, > 5 items, cross-subject storageKeys, and duplicate keys', async () => {
