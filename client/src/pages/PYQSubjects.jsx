@@ -5,8 +5,32 @@ import { ArrowRight, Loader2, FileQuestion, Plus, Eye, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
+import { getPYQs, resolveApiAssetUrl } from '../lib/api';
 import usePageMeta from '../hooks/usePageMeta';
 import Fuse from 'fuse.js';
+
+function PYQThumbnail({ thumbnailUrl, title }) {
+  const [failed, setFailed] = useState(false);
+  const src = resolveApiAssetUrl(thumbnailUrl);
+
+  if (!src || failed) {
+    return (
+      <FileQuestion
+        size={40}
+        className="text-primaryText/30 group-hover:scale-110 transition-transform duration-500"
+      />
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${title} thumbnail`}
+      onError={() => setFailed(true)}
+      className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+    />
+  );
+}
 
 export default function PYQSubjects() {
   const { semId, year } = useParams();
@@ -43,9 +67,7 @@ export default function PYQSubjects() {
   const fetchPYQs = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/pyq?semester=${semId}&year=${year}`);
-      if (!res.ok) throw new Error('Failed to fetch PYQs');
-      const data = await res.json();
+      const data = await getPYQs({ semester: semId, year });
       // Fallback for pagination vs array
       setPyqs(data.pyqs || data);
     } catch {
@@ -157,15 +179,7 @@ export default function PYQSubjects() {
             return (
               <div key={pyq._id} className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover transition-all overflow-hidden flex flex-col group">
                 <div className="h-40 bg-canvas border-b border-border flex items-center justify-center relative overflow-hidden group">
-                  {pyq.thumbnailUrl ? (
-                    <img 
-                      src={pyq.thumbnailUrl} 
-                      alt={`${pyq.title} thumbnail`}
-                      className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                    />
-                  ) : (
-                    <FileQuestion size={40} className="text-primaryText/30 group-hover:scale-110 transition-transform duration-500" />
-                  )}
+                  <PYQThumbnail thumbnailUrl={pyq.thumbnailUrl} title={pyq.title} />
                 </div>
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex justify-between items-start mb-2">

@@ -18,6 +18,9 @@ import { createCanvas } from '@napi-rs/canvas';
  */
 export async function generatePdfThumbnail(pdfBuffer, maxWidth = 400) {
   try {
+    // Pre-load the worker in-process so pdfjs-dist does not rely on a dynamic
+    // relative ./pdf.worker.mjs import that serverless bundlers (Vercel nft) miss.
+    await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
     const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const loadingTask = pdfjsLib.getDocument({
       data: new Uint8Array(pdfBuffer),
