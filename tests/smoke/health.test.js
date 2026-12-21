@@ -30,6 +30,21 @@ describe('Phase 2 Infrastructure Verification', () => {
     assert.match(res.body.message, /EduCrate API is running/i);
   });
 
+  it('CORS allows same-origin requests and blocks untrusted cross-origin requests', async () => {
+    const allowedRes = await request
+      .get('/api/health')
+      .set('Host', 'educrate.vercel.app')
+      .set('Origin', 'https://educrate.vercel.app');
+    assert.equal(allowedRes.status, 200);
+    assert.equal(allowedRes.headers['access-control-allow-origin'], 'https://educrate.vercel.app');
+
+    const blockedRes = await request
+      .get('/api/health')
+      .set('Host', 'educrate.vercel.app')
+      .set('Origin', 'https://evil-attacker.example');
+    assert.equal(blockedRes.status, 403);
+  });
+
   it('Vercel serverless compatibility: app is exported without starting TCP listener', async () => {
     const { app, server } = await import('../helpers/testServer.js');
     assert.equal(typeof app, 'function', 'app must be an Express request handler');

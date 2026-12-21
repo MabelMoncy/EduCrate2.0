@@ -1,0 +1,37 @@
+# EduCrate (EduCrate 2.0)
+
+> A centralized, free digital repository of lecture notes, previous year question papers (PYQs), and study materials for APJ Abdul Kalam Technological University (KTU) B.Tech 2024 Scheme students.
+
+EduCrate 2.0 organizes KTU B.Tech 2024 Scheme academic materials by semester (S1 through S8) and subject, eliminating scattered links across messaging groups. Students can browse curated study notes, view and download PDFs, bookmark resources into their personal library, and contribute verified PYQs and study materials.
+
+All uploaded PYQs and community contributions pass through moderation before becoming publicly available, ensuring syllabus alignment with the KTU 2024 Scheme.
+
+## Core Pages
+
+- [EduCrate Home](https://educrate20.vercel.app/): Main dashboard with semester-wise navigation (S1–S8), quick search, and recently pinned study resources.
+- [PYQ Hub](https://educrate20.vercel.app/pyqs): Browse KTU B.Tech 2024 Scheme Previous Year Question Papers organized by semester, exam year, and subject.
+- [Resource Library](https://educrate20.vercel.app/library): Searchable catalog of notes, PYQs, and study guides across semesters.
+- [About EduCrate & FAQ](https://educrate20.vercel.app/about): Overview of EduCrate's mission, supported KTU 2024 Scheme coverage, and answers to common student questions.
+
+## Semesters (KTU B.Tech 2024 Scheme)
+
+- [Semester 1 (S1)](https://educrate20.vercel.app/semester/S1): First-semester engineering mathematics, physics, chemistry, and foundational B.Tech notes.
+- [Semester 2 (S2)](https://educrate20.vercel.app/semester/S2): Second-semester foundational engineering subjects and 2024 Scheme study materials.
+- [Semester 3 (S3)](https://educrate20.vercel.app/semester/S3): Third-semester core branch subjects, notes, and assignments.
+- [Semester 4 (S4)](https://educrate20.vercel.app/semester/S4): Fourth-semester core subjects and exam preparation materials.
+- [Semester 5 (S5)](https://educrate20.vercel.app/semester/S5): Fifth-semester engineering courses and study resources.
+- [Semester 6 (S6)](https://educrate20.vercel.app/semester/S6): Sixth-semester engineering courses and study resources.
+- [Semester 7 (S7)](https://educrate20.vercel.app/semester/S7): Seventh-semester electives and core materials.
+- [Semester 8 (S8)](https://educrate20.vercel.app/semester/S8): Eighth-semester electives and final-year study materials.
+
+## Previous Year Question Papers (PYQs)
+
+- [S1 PYQs](https://educrate20.vercel.app/pyqs/S1): KTU 2024 Scheme Semester 1 question papers by year and subject.
+- [S2 PYQs](https://educrate20.vercel.app/pyqs/S2): KTU 2024 Scheme Semester 2 question papers by year and subject.
+- [S3 PYQs](https://educrate20.vercel.app/pyqs/S3): KTU 2024 Scheme Semester 3 question papers by year and subject.
+- [S4 PYQs](https://educrate20.vercel.app/pyqs/S4): KTU 2024 Scheme Semester 4 question papers by year and subject.
+- [S5 PYQs](https://educrate20.vercel.app/pyqs/S5): KTU 2024 Scheme Semester 5 question papers by year and subject.
+- [S6 PYQs](https://educrate20.vercel.app/pyqs/S6): KTU 2024 Scheme Semester 6 question papers by year and subject.
+- [S7 PYQs](https://educrate20.vercel.app/pyqs/S7): KTU 2024 Scheme Semester 7 question papers by year and subject.
+- [S8 PYQs](https://educrate20.vercel.app/pyqs/S8): KTU 2024 Scheme Semester 8 question papers by year and subject.
+

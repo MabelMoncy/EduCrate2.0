@@ -149,13 +149,6 @@ export const SEMESTER_SUBJECTS = {
 };
 
 /**
- * Returns the subject list for a given semester ID (e.g. 'S4').
- * Returns an empty array if no config exists for that semester.
- */
-export const getSubjectsForSemester = (semesterId) =>
-  SEMESTER_SUBJECTS[semesterId] ?? [];
-
-/**
  * All valid semester IDs used for backend validation.
  */
 export const VALID_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];

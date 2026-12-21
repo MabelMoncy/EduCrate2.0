@@ -156,4 +156,29 @@ describe('cacheMiddleware', () => {
     middleware({ method: 'GET', originalUrl: url2 }, res4, () => {});
     assert.deepEqual(cached2, { id: 2 });
   });
+
+  it('should NOT cache 4xx or 5xx error responses', () => {
+    const middleware = cacheMiddleware(60);
+    const url500 = `${uniquePrefix}/error-500`;
+    const url404 = `${uniquePrefix}/error-404`;
+
+    // First 500 response
+    const res1 = { statusCode: 500, json(body) { return body; } };
+    middleware({ method: 'GET', originalUrl: url500 }, res1, () => {});
+    res1.json({ error: 'DB unavailable' });
+
+    // Second request to same URL must NOT hit cache
+    let nextCalled500 = false;
+    middleware({ method: 'GET', originalUrl: url500 }, { json() {} }, () => { nextCalled500 = true; });
+    assert.equal(nextCalled500, true, '500 error must not be cached');
+
+    // First 404 response
+    const res2 = { statusCode: 404, json(body) { return body; } };
+    middleware({ method: 'GET', originalUrl: url404 }, res2, () => {});
+    res2.json({ message: 'Not found' });
+
+    let nextCalled404 = false;
+    middleware({ method: 'GET', originalUrl: url404 }, { json() {} }, () => { nextCalled404 = true; });
+    assert.equal(nextCalled404, true, '404 error must not be cached');
+  });
 });

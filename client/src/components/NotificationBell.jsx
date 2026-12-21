@@ -3,6 +3,8 @@ import { Bell, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
 export default function NotificationBell() {
   const { firebaseUser, isSignedIn } = useAuth();
   const [notifications, setNotifications] = useState([]);
@@ -16,7 +18,7 @@ export default function NotificationBell() {
 
     const fetchNotifications = async () => {
       try {
-        const res = await fetch('/api/students/me/notifications', {
+        const res = await fetch(`${API_URL}/students/me/notifications`, {
           headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
         });
         if (res.ok) {
@@ -52,11 +54,17 @@ export default function NotificationBell() {
 
   const handleMarkAsRead = async (id) => {
     try {
-      await fetch(`/api/students/me/notifications/${id}/read`, {
+      const res = await fetch(`${API_URL}/students/me/notifications/${id}/read`, {
         method: 'PATCH',
-        headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await firebaseUser.getIdToken()}`,
+        },
+        body: JSON.stringify({}),
       });
-      setNotifications(prev => prev.filter(n => n._id !== id));
+      if (res.ok) {
+        setNotifications(prev => prev.filter(n => n._id !== id));
+      }
     } catch (err) {
       console.error('Failed to mark read', err);
     }
@@ -75,13 +83,16 @@ export default function NotificationBell() {
     setSelectedNotification(null);
   };
 
-  if (!isSignedIn) return null;
+  if (!isSignedIn || !firebaseUser) return null;
 
   return (
     <div className="relative" ref={dropdownRef}>
       <button 
+        type="button"
         onClick={() => setShowDropdown(!showDropdown)}
-        className="p-2 rounded-xl text-textMuted hover:text-white hover:bg-white/5 transition-colors relative"
+        aria-label={`Notifications (${notifications.length} unread)`}
+        aria-expanded={showDropdown}
+        className="p-2 rounded-xl text-textMuted hover:text-foreground hover:bg-surfaceElevated transition-colors relative"
       >
         <Bell size={20} />
         {notifications.length > 0 && (
@@ -90,39 +101,40 @@ export default function NotificationBell() {
       </button>
 
       {showDropdown && (
-        <div className="absolute right-0 mt-2 w-80 bg-[#1c2235] border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden">
-          <div className="p-4 border-b border-white/10 flex justify-between items-center">
-            <h3 className="font-bold text-white">Notifications</h3>
-            <span className="text-xs bg-white/10 px-2 py-1 rounded text-textMuted">{notifications.length} Unread</span>
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-surface border border-border rounded-2xl shadow-xl z-50 overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-border flex justify-between items-center">
+            <h3 className="font-semibold text-foreground text-sm sm:text-base">Notifications</h3>
+            <span className="text-xs bg-canvas border border-border px-2 py-0.5 rounded-full text-textMuted tabular-nums">{notifications.length} Unread</span>
           </div>
           
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[65vh] sm:max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-textMuted text-sm">
                 No new notifications
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-border">
                 {notifications.map(notif => (
-                  <div 
+                  <button
                     key={notif._id}
+                    type="button"
                     onClick={() => handleNotificationClick(notif)}
-                    className="p-4 hover:bg-white/5 cursor-pointer flex gap-3 transition-colors"
+                    className="w-full text-left p-3.5 sm:p-4 hover:bg-surfaceElevated cursor-pointer flex gap-3 transition-colors"
                   >
                     {notif.type === 'approved' ? (
-                      <CheckCircle2 className="text-green-400 mt-0.5 shrink-0" size={18} />
+                      <CheckCircle2 className="text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" size={18} />
                     ) : (
-                      <AlertTriangle className="text-red-400 mt-0.5 shrink-0" size={18} />
+                      <AlertTriangle className="text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" size={18} />
                     )}
-                    <div>
-                      <p className="text-sm text-white font-medium">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-foreground font-medium">
                         {notif.type === 'approved' ? 'Upload Approved' : 'Action Required'}
                       </p>
-                      <p className="text-xs text-textMuted mt-1 line-clamp-2">
+                      <p className="text-xs text-textMuted mt-1 line-clamp-2 break-words">
                         Your {notif.contentType} &quot;{notif.contentTitle}&quot; was {notif.type}.
                       </p>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -131,40 +143,40 @@ export default function NotificationBell() {
       )}
 
       {selectedNotification && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-surface border border-white/10 rounded-2xl w-full max-w-md p-6 text-center relative shadow-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-md p-5 sm:p-6 text-center relative shadow-2xl">
             {selectedNotification.type === 'approved' ? (
               <>
-                <div className="w-16 h-16 bg-green-500/20 text-green-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl">🎉</span>
+                <div className="w-14 h-14 sm:w-16 sm:h-16 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 size={28} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Content Approved!</h3>
-                <p className="text-textMuted text-sm mb-6">
-                  Great news! Your uploaded {selectedNotification.contentType} <strong>&quot;{selectedNotification.contentTitle}&quot;</strong> has passed our quality check and is now live for other students to see. Thank you for your contribution!
+                <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">Content Approved</h3>
+                <p className="text-textMuted text-sm mb-6 break-words">
+                  Your uploaded {selectedNotification.contentType} <strong className="text-foreground">&quot;{selectedNotification.contentTitle}&quot;</strong> has passed review and is now live for students.
                 </p>
-                <div className="flex gap-3">
-                  <button onClick={() => handlePopupAction('dismiss')} className="flex-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold transition-colors">
+                <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
+                  <button type="button" onClick={() => handlePopupAction('dismiss')} className="flex-1 py-2.5 rounded-xl bg-canvas border border-border hover:bg-surfaceElevated text-foreground text-sm font-semibold transition-colors">
                     Dismiss
                   </button>
-                  <button onClick={() => handlePopupAction('view')} className="flex-1 py-2 rounded-xl bg-green-500 hover:bg-green-400 text-white font-semibold transition-colors">
+                  <button type="button" onClick={() => handlePopupAction('view')} className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors">
                     View Live Post
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <div className="w-16 h-16 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <AlertTriangle size={32} />
+                <div className="w-14 h-14 sm:w-16 sm:h-16 bg-red-500/15 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <AlertTriangle size={28} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2">Action Required on Submission</h3>
-                <p className="text-textMuted text-sm mb-6">
-                  ⚠️ Your recent upload <strong>&quot;{selectedNotification.contentTitle}&quot;</strong> could not be approved because it didn&apos;t meet our quality or clarity guidelines. Please update the file and try again.
+                <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">Action Required on Submission</h3>
+                <p className="text-textMuted text-sm mb-6 break-words">
+                  Your recent upload <strong className="text-foreground">&quot;{selectedNotification.contentTitle}&quot;</strong> could not be approved because it did not meet quality or clarity guidelines. Please review and resubmit.
                 </p>
-                <div className="flex gap-3">
-                  <button onClick={() => handlePopupAction('dismiss')} className="flex-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-semibold transition-colors">
+                <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
+                  <button type="button" onClick={() => handlePopupAction('dismiss')} className="flex-1 py-2.5 rounded-xl bg-canvas border border-border hover:bg-surfaceElevated text-foreground text-sm font-semibold transition-colors">
                     Close
                   </button>
-                  <button onClick={() => handlePopupAction('view')} className="flex-1 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold transition-colors">
+                  <button type="button" onClick={() => handlePopupAction('view')} className="flex-1 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors">
                     View Details & Resubmit
                   </button>
                 </div>

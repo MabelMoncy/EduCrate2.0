@@ -24,8 +24,21 @@ const isLocalAddress = (address = '') => {
 
 const errorHandler = (err, req, res, _next) => {
   const isCorsError = err?.message === 'Not allowed by CORS';
-  const statusCode =
-    res.statusCode === 200 ? (isCorsError ? 403 : 500) : res.statusCode;
+  const isMulterError = err?.name === 'MulterError';
+  const isPdfFilterError = err?.message === 'Only PDF files are allowed!';
+
+  let statusCode = res.statusCode;
+  if (statusCode === 200) {
+    if (isCorsError) {
+      statusCode = 403;
+    } else if (isMulterError) {
+      statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    } else if (isPdfFilterError) {
+      statusCode = 400;
+    } else {
+      statusCode = 500;
+    }
+  }
   res.status(statusCode);
 
   const isProd = process.env.NODE_ENV === 'production';

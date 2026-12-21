@@ -17,8 +17,8 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-background text-white flex items-center justify-center p-6">
-          <div className="max-w-md rounded-2xl border border-white/10 bg-surface p-6 text-center shadow-2xl">
+        <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
+          <div className="max-w-md rounded-2xl border border-border bg-surface p-6 text-center shadow-2xl">
             <h1 className="text-2xl font-bold mb-2">Something went wrong</h1>
             <p className="text-sm text-textMuted mb-5">
               The page hit an unexpected error. Refreshing usually gets things back in place.

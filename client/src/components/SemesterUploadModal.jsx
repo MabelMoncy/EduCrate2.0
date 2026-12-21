@@ -3,7 +3,7 @@ import { X, Upload, Loader2, BookOpen, FileQuestion, ChevronDown } from 'lucide-
 import { uploadResource } from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 
-const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 30;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 /**
@@ -64,8 +64,8 @@ export default function SemesterUploadModal({
   const typeLabel     = uploadType === 'notes' ? 'Notes' : 'PYQ';
   const TypeIcon      = uploadType === 'notes' ? BookOpen : FileQuestion;
   const typeBadgeCls  = uploadType === 'notes'
-    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-    : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+    ? 'bg-primary/10 text-primaryText border-primary/25'
+    : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25';
 
   // ── Event handlers ─────────────────────────────────────────────────────────
 
@@ -141,25 +141,25 @@ export default function SemesterUploadModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sem-upload-modal-title"
     >
-      <div className="bg-surface border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="bg-surface border border-border rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
 
         {/* ── Header ── */}
-        <div className="flex items-start justify-between p-6 border-b border-white/5 flex-shrink-0">
+        <div className="flex items-start justify-between p-6 border-b border-border flex-shrink-0">
           <div>
             <h2
               id="sem-upload-modal-title"
-              className="text-xl font-bold text-white mb-1"
+              className="text-xl font-bold text-foreground mb-1"
             >
               Upload {typeLabel}
             </h2>
             <div className="flex items-center gap-2 flex-wrap">
               {/* Semester badge */}
-              <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-primary/15 text-primary border border-primary/30">
+              <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-primary/10 text-primaryText border border-primary/25">
                 {semesterLabel}
               </span>
               {/* Type badge */}
@@ -172,7 +172,7 @@ export default function SemesterUploadModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="text-textMuted hover:text-white transition-colors p-1 -mt-1 -mr-1 rounded-lg hover:bg-white/5 disabled:opacity-40"
+            className="text-textMuted hover:text-foreground transition-colors p-1 -mt-1 -mr-1 rounded-lg hover:bg-surfaceElevated disabled:opacity-40"
             aria-label="Close modal"
           >
             <X size={20} />
@@ -186,7 +186,7 @@ export default function SemesterUploadModal({
           {error && (
             <div
               role="alert"
-              className="mb-5 p-3.5 bg-red-500/10 border border-red-500/25 text-red-400 text-sm rounded-xl flex items-start gap-2"
+              className="mb-5 p-3.5 bg-red-500/10 border border-red-500/25 text-red-700 dark:text-red-400 text-sm rounded-xl flex items-start gap-2"
             >
               <span className="text-red-500 mt-0.5 flex-shrink-0">⚠</span>
               {error}
@@ -199,9 +199,9 @@ export default function SemesterUploadModal({
             <div>
               <label
                 htmlFor="sem-subject"
-                className="block text-sm font-medium text-gray-300 mb-1.5"
+                className="block text-sm font-medium text-textSecondary mb-1.5"
               >
-                Subject <span className="text-red-400">*</span>
+                Subject <span className="text-red-500">*</span>
               </label>
               {subjects.length > 0 ? (
                 <div className="relative">
@@ -211,7 +211,7 @@ export default function SemesterUploadModal({
                     value={formData.subject}
                     onChange={handleChange}
                     required
-                    className="w-full bg-[#151a28] border border-white/8 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/30 transition-colors appearance-none pr-10 cursor-pointer"
+                    className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground focus:outline-none focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30 transition-colors appearance-none pr-10 cursor-pointer"
                   >
                     {subjects.map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -232,7 +232,7 @@ export default function SemesterUploadModal({
                   value={formData.subject}
                   onChange={handleChange}
                   placeholder="Enter subject name"
-                  className="w-full bg-[#151a28] border border-white/8 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/30 transition-colors"
+                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30 transition-colors"
                 />
               )}
             </div>
@@ -241,9 +241,9 @@ export default function SemesterUploadModal({
             <div>
               <label
                 htmlFor="sem-title"
-                className="block text-sm font-medium text-gray-300 mb-1.5"
+                className="block text-sm font-medium text-textSecondary mb-1.5"
               >
-                Title <span className="text-red-400">*</span>
+                Title <span className="text-red-500">*</span>
               </label>
               <input
                 id="sem-title"
@@ -256,7 +256,7 @@ export default function SemesterUploadModal({
                 placeholder={uploadType === 'notes'
                   ? 'e.g. Unit 3 — CPU Scheduling Notes'
                   : 'e.g. 2023 End Semester Question Paper'}
-                className="w-full bg-[#151a28] border border-white/8 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/30 transition-colors"
+                className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30 transition-colors"
               />
             </div>
 
@@ -264,7 +264,7 @@ export default function SemesterUploadModal({
             <div>
               <label
                 htmlFor="sem-description"
-                className="block text-sm font-medium text-gray-300 mb-1.5"
+                className="block text-sm font-medium text-textSecondary mb-1.5"
               >
                 Description
                 <span className="ml-1.5 text-xs text-textMuted font-normal">(optional)</span>
@@ -277,14 +277,14 @@ export default function SemesterUploadModal({
                 value={formData.description}
                 onChange={handleChange}
                 placeholder="Brief description of this resource…"
-                className="w-full bg-[#151a28] border border-white/8 rounded-xl px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/30 transition-colors resize-none"
+                className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/30 transition-colors resize-none"
               />
             </div>
 
             {/* File drop zone */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1.5">
-                File <span className="text-red-400">*</span>
+              <label className="block text-sm font-medium text-textSecondary mb-1.5">
+                File <span className="text-red-500">*</span>
                 <span className="ml-2 text-xs text-textMuted font-normal">(PDF only, max {MAX_FILE_SIZE_MB} MB)</span>
               </label>
               <div
@@ -293,10 +293,10 @@ export default function SemesterUploadModal({
                 onDrop={handleDrop}
                 className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-all ${
                   dragOver
-                    ? 'border-primary/70 bg-primary/5'
+                    ? 'border-primary bg-primary/5'
                     : formData.file
-                      ? 'border-green-500/50 bg-green-500/5'
-                      : 'border-white/10 bg-[#151a28] hover:border-white/20 hover:bg-[#1a2035]'
+                      ? 'border-emerald-500/50 bg-emerald-500/5'
+                      : 'border-borderStrong bg-canvas hover:border-primary/50 hover:bg-surfaceElevated'
                 }`}
               >
                 <input
@@ -309,12 +309,12 @@ export default function SemesterUploadModal({
                   required
                 />
                 <Upload
-                  className={`mx-auto mb-2 ${formData.file ? 'text-green-400' : 'text-textMuted'}`}
+                  className={`mx-auto mb-2 ${formData.file ? 'text-emerald-600 dark:text-emerald-400' : 'text-textMuted'}`}
                   size={28}
                 />
                 {formData.file ? (
                   <>
-                    <p className="text-sm font-medium text-green-400 truncate max-w-full px-2">
+                    <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 truncate max-w-full px-2">
                       {formData.file.name}
                     </p>
                     <p className="text-xs text-textMuted mt-0.5">
@@ -323,8 +323,8 @@ export default function SemesterUploadModal({
                   </>
                 ) : (
                   <>
-                    <p className="text-sm text-gray-400">
-                      <span className="text-primary font-medium">Click to browse</span> or drag & drop
+                    <p className="text-sm text-textSecondary">
+                      <span className="text-primaryText font-medium">Click to browse</span> or drag & drop
                     </p>
                     <p className="text-xs text-textMuted mt-1">PDF files only</p>
                   </>
@@ -336,12 +336,12 @@ export default function SemesterUploadModal({
         </div>
 
         {/* ── Footer ── */}
-        <div className="p-6 border-t border-white/5 flex-shrink-0">
+        <div className="p-6 border-t border-border flex-shrink-0">
           <button
             type="submit"
             form="sem-upload-form"
             disabled={loading}
-            className="w-full bg-primary text-white font-semibold py-3 rounded-xl hover:bg-primaryHover transition-all shadow-[0_0_20px_rgba(37,99,235,0.35)] disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+            className="w-full bg-primary text-white font-semibold py-3 rounded-xl hover:bg-primaryHover transition-all shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
           >
             {loading ? (
               <>

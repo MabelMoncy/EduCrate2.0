@@ -31,7 +31,9 @@ const initFirebaseAdmin = () => {
         }),
     });
 
-    console.log('[Firebase] Admin SDK initialized ✓');
+    if (process.env.NODE_ENV === 'development') {
+        console.log('[Firebase] Admin SDK initialized ✓');
+    }
     return true;
 };
 

@@ -143,3 +143,7 @@ prompts/
 # OS
 .DS_Store
 Thumbs.db
+
+# Agent skills / config
+.agents/
+skills-lock.json

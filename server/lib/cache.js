@@ -15,18 +15,21 @@ export const cacheMiddleware = (duration = 300) => {
     }
 
     // Use URL + query params as the cache key
-    const key = '__express__' + req.originalUrl || req.url;
+    const key = '__express__' + (req.originalUrl || req.url);
     const cachedBody = cache.get(key);
 
     if (cachedBody) {
       return res.json(cachedBody);
     }
 
-    // Override res.json to store the response body in cache before sending
+    // Override res.json to store only successful 2xx responses in cache before sending
     const originalJson = res.json;
     res.json = (body) => {
-      cache.set(key, body, duration);
-      originalJson.call(res, body);
+      const status = res.statusCode ?? 200;
+      if (status >= 200 && status < 300) {
+        cache.set(key, body, duration);
+      }
+      return originalJson.call(res, body);
     };
 
     next();

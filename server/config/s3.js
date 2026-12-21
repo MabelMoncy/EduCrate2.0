@@ -12,6 +12,8 @@ export const s3 = new S3Client({
   endpoint,
   region,
   forcePathStyle: true,
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED',
   credentials: accessKeyId && secretAccessKey ? {
     accessKeyId,
     secretAccessKey,
@@ -19,5 +21,3 @@ export const s3 = new S3Client({
 });
 
 export const B2_BUCKET = process.env.B2_BUCKET_NAME || 'educrate-storage-dev';
-
-export default s3;

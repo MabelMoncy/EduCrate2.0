@@ -10,6 +10,11 @@ import {
   getSignedDownloadUrl,
   getThumbnailObject,
   getFileObject,
+  getFileBuffer,
+  deleteStorageAsset,
+  getPresignedUploadUrl,
+  verifyUploadedPdfObject,
+  MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse');
@@ -253,7 +258,7 @@ const getResourceFileUrl = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -283,7 +288,7 @@ const streamResourceFile = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -321,7 +326,76 @@ const streamResourceFile = async (req, res, next) => {
   }
 };
 
-// ── @desc    Upload a new resource                                          ────
+const validateResourceMetadata = ({ title, description, semester, subject, rawType }) => {
+  const type = (rawType || 'notes').toLowerCase().trim();
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    const err = new Error('Title is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanTitle = stripHtml(title.trim()).substring(0, 200);
+  if (!cleanTitle.trim()) {
+    const err = new Error('Title is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanDescription = typeof description === 'string' && description.trim()
+    ? stripHtml(description.trim()).substring(0, 1000)
+    : '';
+
+  if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+    const err = new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!VALID_TYPES.includes(type)) {
+    const err = new Error(`Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!subject || typeof subject !== 'string' || !subject.trim()) {
+    const err = new Error('Subject is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
+    const err = new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return { cleanTitle, cleanDescription, semester, subject, type };
+};
+
+const assertNotStudentPYQ = async (buffer, isAdmin) => {
+  if (isAdmin) return;
+  try {
+    const pdfData = await pdfParse(buffer, { max: 2 });
+    const text = pdfData.text.toLowerCase();
+    const pyqPatterns = [
+      /question paper/,
+      /pyq/,
+      /previous year/,
+      /maximum marks:/,
+      /max marks:/,
+      /time:\s*3\s*hours/,
+      /end semester examination/,
+      /b\.tech degree examination/,
+    ];
+    if (pyqPatterns.some(pattern => pattern.test(text))) {
+      const err = new Error('Question papers cannot be uploaded as notes. Please upload only study notes.');
+      err.statusCode = 400;
+      throw err;
+    }
+  } catch (parseErr) {
+    if (parseErr.message.includes('Question papers cannot be uploaded')) {
+      throw parseErr;
+    }
+    console.warn('PDF parse warning:', parseErr.message);
+  }
+};
+
+// ── @desc    Upload a new resource (multipart <= 4 MB on Vercel / 10 MB local) ──
 // ── @route   POST /api/resources                                           ────
 // ── @access  Authenticated admin or Firebase user                           ────
 const uploadResource = async (req, res, next) => {
@@ -335,14 +409,21 @@ const uploadResource = async (req, res, next) => {
       res.status(400);
       throw new Error('Please upload a PDF file');
     }
-    if (!title || !title.trim()) {
+    if (!title || typeof title !== 'string' || !title.trim()) {
       res.status(400);
       throw new Error('Title is required');
     }
-    // description is optional — no validation needed
+    const cleanTitle = stripHtml(title.trim()).substring(0, 200);
+    if (!cleanTitle.trim()) {
+      res.status(400);
+      throw new Error('Title is required');
+    }
+    const cleanDescription = typeof description === 'string' && description.trim()
+      ? stripHtml(description.trim()).substring(0, 1000)
+      : '';
 
     // ── 2. Semester allowlist validation ─────────────────────────────────────
-    if (!semester || !VALID_SEMESTERS.includes(semester)) {
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
       res.status(400);
       throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
     }
@@ -354,7 +435,7 @@ const uploadResource = async (req, res, next) => {
     }
 
     // ── 4. Subject allowlist validation (only for configured semesters) ───────
-    if (!subject || !subject.trim()) {
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
       res.status(400);
       throw new Error('Subject is required');
     }
@@ -384,50 +465,18 @@ const uploadResource = async (req, res, next) => {
     }
 
     // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
-    // If the user is NOT an admin (req.user is not set from protectAdmin), we strictly check text
-    if (!req.user) {
-      try {
-        const pdfData = await pdfParse(file.buffer, { max: 2 }); // only read first 2 pages
-        const text = pdfData.text.toLowerCase();
-
-        const pyqPatterns = [
-          /question paper/,
-          /pyq/,
-          /previous year/,
-          /maximum marks:/,
-          /max marks:/,
-          /time:\s*3\s*hours/,
-          /end semester examination/,
-          /b\.tech degree examination/
-        ];
-
-        const isLikelyPYQ = pyqPatterns.some(pattern => pattern.test(text));
-
-        if (isLikelyPYQ) {
-          res.status(400);
-          throw new Error('Question papers cannot be uploaded as notes. Please upload only study notes.');
-        }
-      } catch (parseErr) {
-        if (parseErr.message.includes('Question papers cannot be uploaded')) {
-          throw parseErr;
-        }
-        console.warn('PDF parse warning:', parseErr.message);
-      }
-    }
+    await assertNotStudentPYQ(file.buffer, !!req.user);
 
     // ── 6. File size guard ────────────────────────────────────────────────────
-    const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024; // 4 MB on Vercel serverless, 10 MB elsewhere
     if (file.size > MAX_BYTES) {
       res.status(400);
-      throw new Error('File size must not exceed 10 MB');
+      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
     }
 
     // ── 7. Build a structured storage folder & key ───────────────────────────
-    // Folder:    <semester>/<type>/<subject>
-    // Public ID: <timestamp>_<filename_without_extension>
-    // Example:   S4/notes/Operating_Systems/1716000000000_unit3_notes
     const safeSubject = sanitise(subject);
-    // L34 — cap safeName to 100 chars to stay within storage key limits
     const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
     const folder = `educrate/${semester}/${type}/${safeSubject}`;
     const publicId = `${Date.now()}_${safeName}`;
@@ -444,9 +493,8 @@ const uploadResource = async (req, res, next) => {
 
     // ── 9. Persist metadata in MongoDB ───────────────────────────────────────
     const resource = await Resource.create({
-      // M16 — strip HTML tags before persisting (defence-in-depth against stored XSS)
-      title: stripHtml(title.trim()).substring(0, 200),
-      description: description ? stripHtml(description.trim()).substring(0, 1000) : '',
+      title: cleanTitle,
+      description: cleanDescription,
       semester,
       subject,
       type,
@@ -462,6 +510,51 @@ const uploadResource = async (req, res, next) => {
     // Clear cache to reflect new upload
     clearCache('/resources');
 
+    res.status(201).json(resource);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── @desc    Register a direct-to-B2 uploaded resource (up to 30 MB) ───────
+// ── @route   POST /api/resources/direct                                    ────
+// ── @access  Authenticated admin or Firebase user                           ────
+const registerDirectResource = async (req, res, next) => {
+  try {
+    const { title, description, semester, subject, type: rawType, storageKey } = req.body;
+    const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
+
+    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
+    if (needsBufferCheck) {
+      try {
+        const buffer = await getFileBuffer(storageKey);
+        await scanBuffer(buffer);
+        await assertNotStudentPYQ(buffer, !!req.user);
+      } catch (checkErr) {
+        await deleteStorageAsset(storageKey, null);
+        res.status(checkErr.statusCode || 400);
+        throw new Error(checkErr.message);
+      }
+    }
+
+    const resource = await Resource.create({
+      title: meta.cleanTitle,
+      description: meta.cleanDescription,
+      semester: meta.semester,
+      subject: meta.subject,
+      type: meta.type,
+      fileUrl: verified.fileUrl,
+      storageKey,
+      thumbnailKey: null,
+      thumbnailUrl: null,
+      fileType: 'pdf',
+      fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
+      uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
+    });
+
+    clearCache('/resources');
     res.status(201).json(resource);
   } catch (error) {
     next(error);
@@ -523,13 +616,19 @@ const updateResourcePin = async (req, res, next) => {
       throw new Error('isPinned must be a boolean');
     }
 
+    const existing = await Resource.findById(req.params.id);
+    if (!existing || existing.isDeleted) {
+      res.status(404);
+      throw new Error('Resource not found');
+    }
+
     const resource = await Resource.findByIdAndUpdate(
       req.params.id,
       { isPinned },
       { new: true, runValidators: true }
     );
 
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -549,7 +648,7 @@ const updateResourcePin = async (req, res, next) => {
 const toggleBookmark = async (req, res, next) => {
   try {
     const resource = await Resource.findById(req.params.id);
-    if (!resource) {
+    if (!resource || resource.isDeleted) {
       res.status(404);
       throw new Error('Resource not found');
     }
@@ -585,19 +684,32 @@ const toggleBookmark = async (req, res, next) => {
 const getMyBookmarks = async (req, res, next) => {
   try {
     const student = await Student.findOne({ firebaseUid: req.student.firebaseUid })
-      .populate('savedResources');
-    res.json(student.savedResources || []);
+      .populate({
+        path: 'savedResources',
+        match: { isDeleted: false },
+        select: '-fileUrl',
+      });
+    if (!student) {
+      res.status(404);
+      throw new Error('Student not found');
+    }
+    res.json((student.savedResources || []).filter(Boolean));
   } catch (error) {
     next(error);
   }
 };
 
 // ── @desc    Get My Uploads                                                ────
-// ── @route   GET /api/resources/my-uploads                                 ────
+// ── @route   GET /api/resources/me/uploads                                 ────
 // ── @access  Firebase User                                                 ────
 const getMyUploads = async (req, res, next) => {
   try {
-    const resources = await Resource.find({ uploadedBy: req.firebaseUser.uid }).sort({ createdAt: -1 });
+    const resources = await Resource.find({
+      uploadedBy: req.firebaseUser.uid,
+      isDeleted: false,
+    })
+      .select('-fileUrl')
+      .sort({ createdAt: -1 });
     res.json(resources);
   } catch (error) {
     next(error);
@@ -651,6 +763,81 @@ const getThumbnail = async (req, res, next) => {
   }
 };
 
+// ── @desc    Generate a presigned Backblaze B2 upload URL (up to 30 MB) ──────
+// ── @route   POST /api/storage/presign-upload                              ────
+// ── @access  Authenticated admin or Firebase user                           ────
+const createPresignedUpload = async (req, res, next) => {
+  try {
+    const {
+      kind = 'resource',
+      fileName,
+      fileSize,
+      contentType,
+      semester,
+      subject,
+      type = 'notes',
+      year,
+    } = req.body;
+
+    if (contentType !== 'application/pdf') {
+      res.status(400);
+      throw new Error('Only PDF files are allowed');
+    }
+
+    const sizeNum = Number(fileSize);
+    if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_DIRECT_UPLOAD_BYTES) {
+      res.status(400);
+      throw new Error('File size must be between 1 byte and 30 MB');
+    }
+
+    if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+      res.status(400);
+      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+    }
+
+    if (!subject || typeof subject !== 'string' || !subject.trim()) {
+      res.status(400);
+      throw new Error('Subject is required');
+    }
+
+    if (!fileName || typeof fileName !== 'string') {
+      res.status(400);
+      throw new Error('File name is required');
+    }
+
+    const safeSubject = sanitise(subject);
+    const safeName = sanitise(fileName.replace(/\.pdf$/i, '')).substring(0, 100) || 'document';
+    let folder;
+
+    if (kind === 'pyq') {
+      const parsedYear = parseInt(year, 10);
+      if (isNaN(parsedYear)) {
+        res.status(400);
+        throw new Error('Valid year is required');
+      }
+      folder = `educrate/pyq/${semester}/${parsedYear}/${safeSubject}`;
+    } else {
+      const normalizedType = String(type || 'notes').toLowerCase().trim();
+      if (!VALID_TYPES.includes(normalizedType)) {
+        res.status(400);
+        throw new Error(`Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`);
+      }
+      if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
+        res.status(400);
+        throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
+      }
+      folder = `educrate/${semester}/${normalizedType}/${safeSubject}`;
+    }
+
+    const storageKey = `${folder}/${Date.now()}_${safeName}.pdf`;
+    const presigned = await getPresignedUploadUrl(storageKey, 'application/pdf', 300);
+
+    res.json(presigned);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   buildResourceQuery,
   getResources,
@@ -663,4 +850,6 @@ export {
   getMyUploads,
   getThumbnail,
   streamResourceFile,
+  createPresignedUpload,
+  registerDirectResource,
 };

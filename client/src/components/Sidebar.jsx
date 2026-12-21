@@ -18,11 +18,12 @@ export default function Sidebar({ isOpen, setIsOpen }) {
 
   return (
     <>
-      <aside className={`w-64 bg-[#0a0f18] h-screen border-r border-white/5 flex flex-col fixed top-0 left-0 bottom-0 z-40 transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
-        <div className="p-6 border-b border-white/5 flex items-center justify-between">
-          <div
+      <aside className={`w-64 bg-canvas h-screen border-r border-border flex flex-col fixed top-0 left-0 bottom-0 z-40 transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
+        <div className="p-6 border-b border-border flex items-center justify-between">
+          <button
+            type="button"
             onClick={() => handleNav('/')}
-            className="flex items-center gap-3 cursor-pointer group"
+            className="flex items-center gap-3 cursor-pointer group text-left"
             title="Go to Home"
           >
             <img
@@ -31,73 +32,83 @@ export default function Sidebar({ isOpen, setIsOpen }) {
               className="w-10 h-10 rounded-lg object-contain flex-shrink-0 transition-transform group-hover:scale-105"
             />
             <div>
-              <h3 className="text-sm font-bold text-white group-hover:text-primary transition-colors">EduCrate</h3>
-              <p className="text-xs text-textMuted">CS Department</p>
+              <h3 className="text-sm font-bold text-foreground group-hover:text-primaryText transition-colors">EduCrate</h3>
+              <p className="text-xs text-textMuted">KTU 2024 Scheme</p>
             </div>
-          </div>
-          <button className="md:hidden text-textMuted hover:text-white" onClick={() => setIsOpen(false)}>
+          </button>
+          <button
+            type="button"
+            className="md:hidden p-1.5 rounded-lg text-textMuted hover:text-foreground hover:bg-surfaceElevated"
+            onClick={() => setIsOpen(false)}
+            aria-label="Close navigation menu"
+          >
             <X size={20} />
           </button>
         </div>
 
-        <div className="flex-1 py-6 px-4 space-y-2 overflow-y-auto">
+        <nav className="flex-1 py-5 px-3 space-y-1.5 overflow-y-auto" aria-label="Main navigation">
           <button
+            type="button"
             onClick={() => handleNav('/')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors ${isHome
-              ? 'bg-[#171c2c] text-primary border-l-2 border-primary rounded-r-lg'
-              : 'text-textMuted hover:bg-white/5'
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isHome
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
               }`}
           >
-            <LayoutDashboard size={20} />
+            <LayoutDashboard size={18} className={isHome ? 'text-primaryText' : ''} />
             Dashboard
           </button>
 
           <button
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors ${location.pathname.startsWith('/library')
-              ? 'bg-[#171c2c] text-primary border-l-2 border-primary rounded-r-lg'
-              : 'text-textMuted hover:bg-white/5'
+            type="button"
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${location.pathname.startsWith('/library')
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
               }`}
             onClick={() => handleNav('/library')}
           >
-            <BookOpen size={20} />
+            <BookOpen size={18} className={location.pathname.startsWith('/library') ? 'text-primaryText' : ''} />
             Library
           </button>
 
           <button
+            type="button"
             onClick={() => handleNav('/pyqs')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors ${isPYQs
-              ? 'bg-[#171c2c] text-indigo-400 border-l-2 border-indigo-400 rounded-r-lg'
-              : 'text-textMuted hover:bg-white/5'
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isPYQs
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
               }`}
           >
-            <FileText size={20} />
+            <FileText size={18} className={isPYQs ? 'text-primaryText' : ''} />
             PYQ Hub
           </button>
 
           <button
+            type="button"
             onClick={() => handleNav('/about')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors ${isAbout
-              ? 'bg-[#171c2c] text-primary border-l-2 border-primary rounded-r-lg'
-              : 'text-textMuted hover:bg-white/5'
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isAbout
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
               }`}
           >
-            <Info size={20} />
+            <Info size={18} className={isAbout ? 'text-primaryText' : ''} />
             About
           </button>
-        </div>
+        </nav>
 
         {/* Support & Feedback */}
-        <div className="px-4 pb-4">
+        <div className="px-3 pb-4">
           <button
+            type="button"
             onClick={() => { setIsOpen(false); setFeedbackOpen(true); }}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-indigo-500/8 border border-indigo-500/15 text-indigo-400 hover:bg-indigo-500/15 hover:border-indigo-500/30 transition-all text-sm font-medium"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-surface border border-border text-foreground hover:bg-surfaceElevated hover:border-borderStrong transition-colors text-sm font-medium shadow-card"
           >
-            <MessageSquarePlus size={18} />
+            <MessageSquarePlus size={18} className="text-primaryText" />
             Support & Feedback
           </button>
         </div>
 
-        <div className="p-6 border-t border-white/5">
+        <div className="p-6 border-t border-border">
           <p className="text-xs text-textMuted text-center leading-relaxed">
             Open-access CS resource hub.<br />Upload freely. Learn together.
           </p>

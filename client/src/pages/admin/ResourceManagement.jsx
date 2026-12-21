@@ -69,7 +69,7 @@ export default function ResourceManagement() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Manage Resources</h2>
+          <h2 className="text-2xl font-bold text-foreground">Manage Resources</h2>
           <p className="text-sm text-textMuted">Pin department papers or remove unsafe uploads.</p>
         </div>
 
@@ -81,14 +81,14 @@ export default function ResourceManagement() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Filter resources"
-              className="w-full rounded-xl border border-white/8 bg-[#151a28] py-2.5 pl-10 pr-4 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-primary/60 sm:w-72"
+              className="w-full rounded-xl bg-surface border border-border py-2.5 pl-10 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-72"
             />
           </div>
           <button
             type="button"
             onClick={fetchResources}
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-white/8 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/12 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-surface border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surfaceElevated disabled:opacity-60"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Refresh
@@ -97,99 +97,171 @@ export default function ResourceManagement() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
           <ServerCrash size={18} />
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-white/8 bg-surface">
+      <div className="overflow-hidden rounded-2xl bg-surface border border-border shadow-card">
         {loading ? (
           <div className="flex items-center gap-3 p-6 text-textMuted">
-            <Loader2 className="animate-spin" size={20} />
+            <Loader2 className="animate-spin text-primary" size={20} />
             Loading resources...
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/8 text-left text-sm">
-              <thead className="bg-white/5 text-xs uppercase tracking-wider text-textMuted">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Title</th>
-                  <th className="px-4 py-3 font-semibold">Semester</th>
-                  <th className="px-4 py-3 font-semibold">Subject</th>
-                  <th className="px-4 py-3 font-semibold">Type</th>
-                  <th className="px-4 py-3 font-semibold">Size</th>
-                  <th className="px-4 py-3 font-semibold">Date</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/6">
-                {filteredResources.length > 0 ? (
-                  filteredResources.map(resource => (
-                    <tr key={resource._id} className="hover:bg-white/[0.03]">
-                      <td className="max-w-xs px-4 py-3">
-                        <p className="truncate font-medium text-white">{resource.title}</p>
-                        <p className="truncate text-xs text-textMuted">{resource.description}</p>
-                      </td>
-                      <td className="px-4 py-3 text-gray-300">{resource.semester}</td>
-                      <td className="max-w-xs px-4 py-3 text-gray-300">
-                        <span className="line-clamp-1">{resource.subject}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          resource.type === 'pyq'
-                            ? 'bg-amber-500/10 text-amber-300'
-                            : 'bg-primary/10 text-primary'
-                        }`}>
-                          {resource.type === 'pyq' ? 'PYQ' : 'Notes'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-300">{resource.fileSize || '-'}</td>
-                      <td className="px-4 py-3 text-gray-300">
+          <>
+            {/* Mobile Card View */}
+            <div className="divide-y divide-border md:hidden">
+              {filteredResources.length > 0 ? (
+                filteredResources.map(resource => (
+                  <div key={resource._id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-foreground text-sm truncate">{resource.title}</p>
+                        {resource.description && (
+                          <p className="text-xs text-textMuted truncate mt-0.5">{resource.description}</p>
+                        )}
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        resource.type === 'pyq'
+                          ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                          : 'bg-primary/10 text-primaryText'
+                      }`}>
+                        {resource.type === 'pyq' ? 'PYQ' : 'Notes'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-textMuted">
+                      <span className="rounded bg-canvas border border-border px-2 py-0.5 text-textSecondary font-medium">{resource.semester}</span>
+                      <span className="truncate max-w-[180px] text-textSecondary">{resource.subject}</span>
+                      <span>• {resource.fileSize || '-'}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-textMuted">
                         {resource.createdAt ? new Date(resource.createdAt).toLocaleDateString('en-IN') : '-'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewResource(resource)}
-                            className="rounded-lg bg-indigo-500/10 p-2 text-indigo-300 transition-colors hover:bg-indigo-500/20"
-                            title="Preview"
-                          >
-                            <Eye size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handlePinToggle(resource)}
-                            disabled={busyId === resource._id}
-                            className="rounded-lg bg-amber-500/10 p-2 text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-50"
-                            title={resource.isPinned ? 'Unpin' : 'Pin'}
-                          >
-                            {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : resource.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(resource)}
-                            disabled={busyId === resource._id}
-                            className="rounded-lg bg-red-500/10 p-2 text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
-                            title="Delete"
-                          >
-                            {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />}
-                          </button>
-                        </div>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewResource(resource)}
+                          className="rounded-lg bg-primary/10 px-2.5 py-2 text-primaryText transition-colors hover:bg-primary/20"
+                          title="Preview"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePinToggle(resource)}
+                          disabled={busyId === resource._id}
+                          className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-amber-700 dark:text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-50"
+                          title={resource.isPinned ? 'Unpin' : 'Pin'}
+                        >
+                          {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : resource.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(resource)}
+                          disabled={busyId === resource._id}
+                          className="rounded-lg bg-red-500/10 px-2.5 py-2 text-red-600 dark:text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                          title="Delete"
+                        >
+                          {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="px-4 py-8 text-center text-sm text-textMuted">
+                  No resources found.
+                </div>
+              )}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="min-w-full divide-y divide-border text-left text-sm">
+                <thead className="bg-canvas text-xs uppercase tracking-wider text-textMuted">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Title</th>
+                    <th className="px-4 py-3 font-semibold">Semester</th>
+                    <th className="px-4 py-3 font-semibold">Subject</th>
+                    <th className="px-4 py-3 font-semibold">Type</th>
+                    <th className="px-4 py-3 font-semibold">Size</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredResources.length > 0 ? (
+                    filteredResources.map(resource => (
+                      <tr key={resource._id} className="hover:bg-surfaceElevated/60 transition-colors">
+                        <td className="max-w-xs px-4 py-3">
+                          <p className="truncate font-medium text-foreground">{resource.title}</p>
+                          <p className="truncate text-xs text-textMuted">{resource.description}</p>
+                        </td>
+                        <td className="px-4 py-3 text-textSecondary">{resource.semester}</td>
+                        <td className="max-w-xs px-4 py-3 text-textSecondary">
+                          <span className="line-clamp-1">{resource.subject}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            resource.type === 'pyq'
+                              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                              : 'bg-primary/10 text-primaryText'
+                          }`}>
+                            {resource.type === 'pyq' ? 'PYQ' : 'Notes'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-textSecondary">{resource.fileSize || '-'}</td>
+                        <td className="px-4 py-3 text-textSecondary">
+                          {resource.createdAt ? new Date(resource.createdAt).toLocaleDateString('en-IN') : '-'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewResource(resource)}
+                              className="rounded-lg bg-primary/10 p-2 text-primaryText transition-colors hover:bg-primary/20"
+                              title="Preview"
+                            >
+                              <Eye size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePinToggle(resource)}
+                              disabled={busyId === resource._id}
+                              className="rounded-lg bg-amber-500/10 p-2 text-amber-700 dark:text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-50"
+                              title={resource.isPinned ? 'Unpin' : 'Pin'}
+                            >
+                              {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : resource.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(resource)}
+                              disabled={busyId === resource._id}
+                              className="rounded-lg bg-red-500/10 p-2 text-red-600 dark:text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                              title="Delete"
+                            >
+                              {busyId === resource._id ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="7" className="px-4 py-8 text-center text-textMuted">
+                        No resources found.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="7" className="px-4 py-8 text-center text-textMuted">
-                      No resources found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
       {previewResource && (
