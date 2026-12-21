@@ -21,5 +21,3 @@ export const s3 = new S3Client({
 });
 
 export const B2_BUCKET = process.env.B2_BUCKET_NAME || 'educrate-storage-dev';
-
-export default s3;

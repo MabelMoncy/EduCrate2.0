@@ -41,7 +41,7 @@ if (process.env.TRUST_PROXY === 'true' || isVercel) {
 }
 
 // Security Middlewares
-// M17 — explicit Helmet config with Content-Security-Policy for defence-in-depth
+// Explicit Helmet config with Content-Security-Policy for defence-in-depth
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -105,17 +105,17 @@ app.use(
     return callback(new Error('Not allowed by CORS'));
   })
 );
-// M19 — 100kb is plenty for any JSON API payload (login body is <1kb; no endpoint needs 10mb JSON)
+// 100kb is plenty for any JSON API payload
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Prevent NoSQL injection
 app.use(mongoSanitize());
 
-// L32 — reject non-JSON Content-Type on state-changing endpoints (multipart uploads are exempt)
+// Reject non-JSON Content-Type on state-changing endpoints (multipart uploads are exempt)
 app.use('/api', requireJsonContentType);
 
-// CSRF double-submit cookie protection (H6)
+// CSRF double-submit cookie protection
 app.use(csrfMiddleware);
 
 // Rate limiting
@@ -171,9 +171,6 @@ app.use('/api', apiRoutes);
 // Only active in persistent non-Vercel production builds where client/dist is co-located.
 // On Vercel, static assets and SPA routing are handled directly by vercel.json.
 if (process.env.NODE_ENV === 'production' && !isVercel) {
-  const { default: path } = await import('path');
-  const { fileURLToPath } = await import('url');
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const clientBuild = path.resolve(__dirname, '../client/dist');
 
   // Rate limiter for serving static files / SPA fallback

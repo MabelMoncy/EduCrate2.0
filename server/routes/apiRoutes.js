@@ -10,6 +10,9 @@ import {
   getThumbnail,
   createPresignedUpload,
   registerDirectResource,
+  toggleBookmark,
+  getMyBookmarks,
+  getMyUploads,
 } from '../controllers/resourceController.js';
 import { loginAdmin, logoutAdmin } from '../controllers/authController.js';
 import { protectAdmin } from '../middlewares/authMiddleware.js';
@@ -22,10 +25,9 @@ import { uploadPYQ, registerStudentDirectPYQ, registerAdminDirectPYQ, listPYQs, 
 import { getMyNotifications, markNotificationRead } from '../controllers/notificationController.js';
 import { triggerCleanup } from '../controllers/cronController.js';
 import { submitFeedback } from '../controllers/feedbackController.js';
+import { updateMyProfile } from '../controllers/studentController.js';
 
 const router = express.Router();
-
-import { updateMyProfile } from '../controllers/studentController.js';
 
 // ── Student Auth Route ─────────────────────────────────────────────────────
 router.get('/students/me', protectStudent, (req, res) => {
@@ -75,7 +77,7 @@ const resourcesCache = cacheMiddleware(300);
 
 router.route('/resources')
   .get(resourcesCache, getResources)                                                          // public catalogue metadata; files still require auth
-  .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadResource); // H1/H8 — authenticated upload with rate limit
+  .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadResource);
 
 router.post('/resources/direct', uploadRateLimit, protectAdminOrUser, registerDirectResource);
 
@@ -106,8 +108,6 @@ router.get('/pyq/:id/view-url', protectAdminOrUser, getPYQViewUrl);
 router.get('/pyq/:id/stream', protectAdminOrUser, streamPYQFile);
 
 // ── Library Routes (Bookmarks / Uploads / PYQs) ────────────────────────────
-import { toggleBookmark, getMyBookmarks, getMyUploads } from '../controllers/resourceController.js';
-
 router.post('/resources/:id/bookmark', protectStudent, toggleBookmark);
 router.get('/students/me/bookmarks', protectStudent, getMyBookmarks);
 router.get('/resources/me/uploads', protectUser, getMyUploads); // Firebase user only

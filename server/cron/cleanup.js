@@ -15,7 +15,6 @@ import PYQ from '../models/PYQ.js';
 import { deleteStorageAsset } from '../lib/storageService.js';
 
 export const cleanupSoftDeletedRecords = async () => {
-  console.log('[CRON] Starting daily cleanup of soft-deleted records...');
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000); // 24 hours ago
 
   try {
@@ -33,7 +32,6 @@ export const cleanupSoftDeletedRecords = async () => {
       await Resource.deleteOne({ _id: resource._id });
       resourceCount++;
     }
-    console.log(`[CRON] Permanently removed ${resourceCount} resources.`);
 
     // ── PYQs ─────────────────────────────────────────────────────────────────
     const deletedPYQs = await PYQ.find({
@@ -49,7 +47,6 @@ export const cleanupSoftDeletedRecords = async () => {
       await PYQ.deleteOne({ _id: pyq._id });
       pyqCount++;
     }
-    console.log(`[CRON] Permanently removed ${pyqCount} PYQs.`);
     return { success: true, resourceCount, pyqCount };
 
   } catch (error) {
@@ -61,11 +58,9 @@ export const cleanupSoftDeletedRecords = async () => {
 /**
  * Initialises the scheduled cleanup job.
  * Schedule: every day at 3:00 AM ('0 3 * * *')
- * To test manually, temporarily change to '* * * * *' (every minute).
  */
 export const initCronJobs = () => {
   cron.schedule('0 3 * * *', cleanupSoftDeletedRecords, {
     timezone: 'Asia/Kolkata', // IST
   });
-  console.log('[CRON] Daily cleanup job scheduled for 03:00 IST');
 };
