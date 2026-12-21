@@ -30,6 +30,10 @@
       "dest": "server/server.js"
     },
     {
+      "src": "/__/auth/(.*)",
+      "dest": "https://educrate-production.firebaseapp.com/__/auth/$1"
+    },
+    {
       "src": "/assets/(.*)",
       "dest": "client/assets/$1"
     },
