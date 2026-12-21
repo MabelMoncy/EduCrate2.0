@@ -27,6 +27,7 @@ export default function Dashboard() {
   const [pinnedNotes, setPinnedNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewResource, setPreviewResource] = useState(null);
+  const [semesterMode, setSemesterMode] = useState('notes');
 
   const semesters = [
     { id: 'S1', title: 'Semester 1' },
@@ -70,7 +71,7 @@ export default function Dashboard() {
   }, [fetchDashboardData]);
 
   const handleSemesterClick = (s) => {
-    navigate(`/semester/${s.id}`);
+    navigate(semesterMode === 'pyqs' ? `/pyqs/${s.id}` : `/semester/${s.id}`);
   };
 
   const handleViewAll = () => {
@@ -98,23 +99,53 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <header className="mb-6 md:mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4 pb-5 border-b border-border">
-        <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primaryText">
-            KTU B.Tech 2024 Scheme
-          </p>
+      <header className="mb-6 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-5 pb-5 border-b border-border">
+        <div className="space-y-3 max-w-2xl">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primaryText">
+              KTU B.Tech 2024 Scheme
+            </p>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-            Notes and PYQs in one place!
-          </h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+              Notes and PYQs in one place!
+            </h1>
 
-          <p className="text-textMuted text-sm sm:text-base leading-relaxed">
-            Lecture notes, syllabus-aligned materials, and previous year question papers organized by semester.
-          </p>
+            <p className="text-textMuted text-sm sm:text-base leading-relaxed">
+              Lecture notes, syllabus-aligned materials, and previous year question papers organized by semester.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => navigate('/pyqs')}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm"
+            >
+              <FileQuestion size={16} />
+              Browse PYQ Hub
+              <ArrowRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => document.getElementById('semesters')?.scrollIntoView({ behavior: 'smooth' })}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surfaceElevated border border-border text-foreground text-sm font-semibold transition-colors shadow-card"
+            >
+              <BookOpen size={16} className="text-primaryText" />
+              Browse Semesters
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto shrink-0">
-          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card flex-1 sm:flex-initial">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 w-full lg:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setSemesterMode('notes');
+              document.getElementById('semesters')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 transition-colors cursor-pointer"
+          >
             <div className="p-2 bg-primary/10 rounded-lg text-primaryText shrink-0">
               <BookOpen size={18} />
             </div>
@@ -126,9 +157,13 @@ export default function Dashboard() {
                 Notes Available
               </div>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card flex-1 sm:flex-initial">
+          <button
+            type="button"
+            onClick={() => navigate('/pyqs')}
+            className="text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-amber-500/40 transition-colors cursor-pointer"
+          >
             <div className="p-2 bg-amber-500/12 rounded-lg text-amber-700 dark:text-amber-300 shrink-0">
               <FileQuestion size={18} />
             </div>
@@ -140,43 +175,95 @@ export default function Dashboard() {
                 PYQs Available
               </div>
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/pyqs')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm shrink-0"
-          >
-            <FileQuestion size={16} />
-            Browse PYQs
           </button>
         </div>
       </header>
 
+      {/* 2024 Scheme PYQ Archive Quick-Access Banner */}
+      <section className="mb-6 md:mb-8" aria-label="PYQ Hub Quick Access">
+        <button
+          type="button"
+          onClick={() => navigate('/pyqs')}
+          className="w-full text-left group p-4 sm:p-5 rounded-2xl cursor-pointer bg-gradient-to-r from-amber-500/10 via-surface to-surface border border-amber-500/25 shadow-card hover:border-amber-500/45 hover:shadow-card-hover transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
+              <FileQuestion size={20} />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-semibold text-foreground">
+                2024 Scheme Previous Year Question Papers
+              </h2>
+              <p className="text-textMuted text-xs sm:text-sm mt-0.5">
+                Browse moderated question papers by semester, exam year, and subject.
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-sm shrink-0">
+            Open PYQ Hub <ArrowRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+          </span>
+        </button>
+      </section>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-10">
 
-        <section className="col-span-1 lg:col-span-2" aria-labelledby="semesters-heading">
-          <div className="flex items-center justify-between mb-4 gap-2">
-            <h2 id="semesters-heading" className="text-lg sm:text-xl font-semibold text-foreground">Semesters</h2>
-            <span className="text-xs font-medium text-textMuted">S1 – S8</span>
+        <section id="semesters" className="col-span-1 lg:col-span-2 scroll-mt-6" aria-labelledby="semesters-heading">
+          <div className="flex flex-wrap items-center justify-between mb-4 gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2 id="semesters-heading" className="text-lg sm:text-xl font-semibold text-foreground">Semesters</h2>
+              <span className="text-xs font-medium text-textMuted">S1 – S8</span>
+            </div>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-surface border border-border shadow-card" role="group" aria-label="Semester navigation mode">
+              <button
+                type="button"
+                onClick={() => setSemesterMode('notes')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  semesterMode === 'notes'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-textMuted hover:text-foreground'
+                }`}
+              >
+                Notes
+              </button>
+              <button
+                type="button"
+                onClick={() => setSemesterMode('pyqs')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  semesterMode === 'pyqs'
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'text-textMuted hover:text-foreground'
+                }`}
+              >
+                PYQs
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {semesters.map((s) => {
               const subjectCount = getSubjectsForSemester(s.id).length;
+              const isPyqMode = semesterMode === 'pyqs';
               return (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => handleSemesterClick(s)}
-                  className="text-left p-3.5 sm:p-4 rounded-xl transition-all h-28 sm:h-32 flex flex-col justify-between bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 hover:shadow-card-hover active:scale-[0.99] cursor-pointer"
+                  className={`text-left p-3.5 sm:p-4 rounded-xl transition-all h-28 sm:h-32 flex flex-col justify-between bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:shadow-card-hover active:scale-[0.99] cursor-pointer ${
+                    isPyqMode ? 'hover:border-amber-500/40' : 'hover:border-primary/40'
+                  }`}
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="text-xs font-semibold px-2 py-0.5 rounded bg-canvas border border-border text-textSecondary tabular-nums">
                       {s.id}
                     </span>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primaryText">
-                      Notes
+                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                      isPyqMode
+                        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                        : 'bg-primary/10 text-primaryText'
+                    }`}>
+                      {isPyqMode ? 'PYQs' : 'Notes'}
                     </span>
                   </div>
 
@@ -185,7 +272,9 @@ export default function Dashboard() {
                       {s.title}
                     </h3>
                     <p className="text-xs text-textMuted mt-0.5 tabular-nums">
-                      {subjectCount > 0 ? `${subjectCount} Subjects` : 'Open & Electives'}
+                      {isPyqMode
+                        ? 'View PYQ Years'
+                        : (subjectCount > 0 ? `${subjectCount} Subjects` : 'Open & Electives')}
                     </p>
                   </div>
                 </button>
@@ -325,33 +414,6 @@ export default function Dashboard() {
           onClose={() => setPreviewResource(null)}
         />
       )}
-
-      {/* 2024 Scheme PYQ Archive Banner */}
-      <section className="mt-8 mb-6">
-        <button
-          type="button"
-          onClick={() => navigate('/pyqs')}
-          className="w-full text-left group p-5 sm:p-6 rounded-2xl cursor-pointer bg-gradient-to-r from-primary/10 via-surface to-surface border border-primary/20 shadow-card hover:border-primary/40 hover:shadow-card-hover transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary/12 text-primaryText flex items-center justify-center flex-shrink-0">
-              <FileQuestion size={22} />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-semibold text-foreground">
-                2024 Scheme Previous Year Question Papers
-              </h2>
-              <p className="text-textMuted text-xs sm:text-sm mt-0.5">
-                Browse moderated question papers by semester, exam year, and subject.
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-2 text-primaryText font-semibold text-sm shrink-0">
-            Open PYQ Hub <ArrowRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
-          </span>
-        </button>
-      </section>
 
       {/* Footer / Copyright */}
       <footer className="mt-16 mb-8 text-center text-xs text-textMuted">
