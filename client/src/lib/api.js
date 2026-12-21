@@ -288,7 +288,9 @@ export const loginAdminWithGoogle = async (idToken) => {
 
   if (!response.ok) {
     const detail = await readErrorDetail(response, 'Access denied. This Google account is not authorized as an admin.');
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = response.status;
+    throw error;
   }
 
   return response.json();

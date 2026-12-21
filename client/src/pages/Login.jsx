@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { signInWithPopup, signOut } from 'firebase/auth';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Loader2 } from 'lucide-react';
 import { loginAdminWithGoogle } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { firebaseAuth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
@@ -13,6 +13,7 @@ export default function Login() {
   const { isAdmin, login } = useAuth();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [accessDeniedPopup, setAccessDeniedPopup] = useState(false);
 
   const redirectTo = location.state?.from?.pathname || '/admin';
 
@@ -22,6 +23,14 @@ export default function Login() {
     path: '/login',
     robots: 'noindex, nofollow',
   });
+
+  useEffect(() => {
+    if (!accessDeniedPopup) return undefined;
+    const timer = window.setTimeout(() => {
+      navigate('/', { replace: true });
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [accessDeniedPopup, navigate]);
 
   if (isAdmin) {
     return <Navigate to={redirectTo} replace />;
@@ -48,6 +57,8 @@ export default function Login() {
       }
       if (err?.code === 'auth/popup-closed-by-user') {
         setError('Sign-in popup was closed before completing.');
+      } else if (err?.status === 403) {
+        setAccessDeniedPopup(true);
       } else {
         setError(err.message || 'Access denied. Only authorized admin accounts can sign in.');
       }
@@ -82,7 +93,7 @@ export default function Login() {
         <button
           type="button"
           onClick={handleGoogleLogin}
-          disabled={loading}
+          disabled={loading || accessDeniedPopup}
           className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-canvas px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
@@ -115,6 +126,27 @@ export default function Login() {
           )}
         </button>
       </section>
+
+      {accessDeniedPopup && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="access-denied-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-red-500/30 bg-surface p-6 text-center shadow-2xl">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/15 text-red-600 dark:text-red-400">
+              <ShieldAlert size={24} />
+            </div>
+            <h2 id="access-denied-title" className="text-lg font-bold text-foreground mb-1">
+              Admin Access Denied
+            </h2>
+            <p className="text-sm text-textMuted">
+              Admin access denied. Redirecting to homepage...
+            </p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
