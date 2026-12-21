@@ -45,14 +45,18 @@ export default function Login() {
     setLoading(true);
     setError('');
 
+    const hadExistingSession = Boolean(firebaseAuth.currentUser);
+    let popupCompleted = false;
+
     try {
       const result = await signInWithPopup(firebaseAuth, googleProvider);
+      popupCompleted = true;
       const idToken = await result.user.getIdToken(true);
       const auth = await loginAdminWithGoogle(idToken);
       login(auth);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      if (firebaseAuth.currentUser) {
+      if (popupCompleted && !hadExistingSession && firebaseAuth.currentUser) {
         await signOut(firebaseAuth).catch(() => {});
       }
       if (err?.code === 'auth/popup-closed-by-user') {

@@ -63,12 +63,18 @@ describe('authController — Google-only admin authentication & security', () =>
   };
 
   it('rejects missing Bearer token with 401', async () => {
+    admin.auth = () => ({
+      verifyIdToken: async (token) => {
+        assert.equal(token, '');
+        throw new Error('Missing token');
+      },
+    });
     const req = { headers: {}, ip: '127.0.0.10' };
     const res = makeRes();
     let err;
     await loginAdminWithGoogle(req, res, (e) => { err = e; });
     assert.equal(res.statusCode, 401);
-    assert.match(err.message, /token is required/i);
+    assert.match(err.message, /Invalid or expired Google sign-in token/i);
   });
 
   it('rejects non-Google sign-in provider with 403', async () => {

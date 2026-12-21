@@ -110,14 +110,11 @@ const loginAdminWithGoogle = async (req, res, next) => {
 
     const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
     const idToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.substring(7).trim() : '';
-    if (!idToken) {
-      res.status(401);
-      throw new Error('Google authentication token is required');
-    }
 
     let decoded;
     try {
-      // checkRevoked=true rejects disabled or revoked Firebase accounts
+      // checkRevoked=true rejects disabled or revoked Firebase accounts.
+      // Passing idToken directly ensures empty/missing tokens are also rejected and rate-tracked.
       decoded = await admin.auth().verifyIdToken(idToken, true);
     } catch (_error) {
       await recordFailedAttempt(clientIp);
