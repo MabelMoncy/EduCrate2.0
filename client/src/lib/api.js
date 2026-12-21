@@ -1,3 +1,5 @@
+import { watermarkPdfFile } from './pdfWatermark';
+
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 let authTokenProvider = null;
@@ -121,7 +123,11 @@ const directUploadToB2 = async (file, meta) => {
 };
 
 export const uploadResource = async (formData) => {
-  const file = formData.get('file');
+  const rawFile = formData.get('file');
+  const file = rawFile ? await watermarkPdfFile(rawFile) : null;
+  if (file) {
+    formData.set('file', file);
+  }
 
   if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
     const storageKey = await directUploadToB2(file, {
@@ -352,7 +358,11 @@ export const deletePYQ = async (id) => {
 };
 
 export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
-  const file = formData.get('file');
+  const rawFile = formData.get('file');
+  const file = rawFile ? await watermarkPdfFile(rawFile) : null;
+  if (file) {
+    formData.set('file', file);
+  }
 
   if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
     const storageKey = await directUploadToB2(file, {
