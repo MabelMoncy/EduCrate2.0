@@ -1,36 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { ArrowRight, Loader2, FileQuestion, Plus, Eye, X } from 'lucide-react';
+import { ArrowRight, Loader2, FileText, Plus, Eye, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
-import { getPYQs, resolveApiAssetUrl } from '../lib/api';
+import { getPYQs } from '../lib/api';
 import usePageMeta from '../hooks/usePageMeta';
 import Fuse from 'fuse.js';
-
-function PYQThumbnail({ thumbnailUrl, title }) {
-  const [failed, setFailed] = useState(false);
-  const src = resolveApiAssetUrl(thumbnailUrl);
-
-  if (!src || failed) {
-    return (
-      <FileQuestion
-        size={40}
-        className="text-primaryText/30 group-hover:scale-110 transition-transform duration-500"
-      />
-    );
-  }
-
-  return (
-    <img
-      src={src}
-      alt={`${title} thumbnail`}
-      onError={() => setFailed(true)}
-      className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-    />
-  );
-}
 
 export default function PYQSubjects() {
   const { semId, year } = useParams();
@@ -177,30 +154,33 @@ export default function PYQSubjects() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {filteredPYQs.map(pyq => {
             return (
-              <div key={pyq._id} className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover transition-all overflow-hidden flex flex-col group">
-                <div className="h-40 bg-canvas border-b border-border flex items-center justify-center relative overflow-hidden group">
-                  <PYQThumbnail thumbnailUrl={pyq.thumbnailUrl} title={pyq.title} />
-                </div>
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-2">
-                    <h4 className="font-semibold text-foreground text-sm line-clamp-2 pr-2 leading-tight">
+              <div key={pyq._id} className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover hover:border-primary/40 transition-all p-5 flex flex-col group">
+                <div className="flex items-start gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primaryText flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <FileText size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
                       {pyq.title}
                     </h4>
+                    <span className="inline-block text-[11px] font-medium text-primaryText mt-1 truncate max-w-full">
+                      {pyq.subject}
+                    </span>
                   </div>
-                  <p className="text-xs text-textMuted line-clamp-2 flex-1">
-                    {pyq.description || `Complete set of question papers for ${pyq.subject}.`}
-                  </p>
-                  
-                  <div className="mt-4 flex gap-2">
-                    <button 
-                      type="button"
-                      onClick={() => handleView(pyq)}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
-                    >
-                      <Eye size={16} />
-                      View Paper
-                    </button>
-                  </div>
+                </div>
+                <p className="text-xs text-textMuted line-clamp-2 flex-1">
+                  {pyq.description || `Complete set of question papers for ${pyq.subject}.`}
+                </p>
+
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleView(pyq)}
+                    className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
+                  >
+                    <Eye size={16} />
+                    View Paper
+                  </button>
                 </div>
               </div>
             );
