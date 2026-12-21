@@ -1,5 +1,5 @@
 /**
- * CSRF double-submit cookie protection (H6).
+ * CSRF double-submit cookie protection.
  *
  * On login, the server sets two cookies:
  *   - educrate_token: httpOnly, Secure, SameSite=Strict — inaccessible to JavaScript

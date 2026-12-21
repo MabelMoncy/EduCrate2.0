@@ -115,7 +115,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
 
     const payload  = {
       name:     name.trim()  || 'Anonymous',
-      email:    email.trim() || 'no-reply@educrate.app',
+      email:    email.trim() || 'no-reply@educrate.live',
       category: category     || 'other',
       message:  message.trim(),
     };
@@ -131,7 +131,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
         setStatus('success');
         setTimeout(handleClose, 3000);
       } else {
-        if (import.meta.env.DEV) console.error('[FeedbackModal] Feedback error:', data.message);
         setStatus('error');
         setErrorMsg(data.message || 'Something went wrong. Please try again later.');
       }

@@ -42,8 +42,7 @@ export default function ResourceManagement() {
       setBusyId(resource._id);
       const updated = await updateResourcePin(resource._id, !resource.isPinned);
       setResources(prev => prev.map(item => item._id === updated._id ? updated : item));
-    } catch (err) {
-      if (import.meta.env.DEV) console.error('[ResourceManagement] pin toggle:', err.message);
+    } catch {
       alert('Could not update resource. Please try again.');
     } finally {
       setBusyId(null);
@@ -57,8 +56,7 @@ export default function ResourceManagement() {
       setBusyId(resource._id);
       await deleteResource(resource._id);
       setResources(prev => prev.filter(item => item._id !== resource._id));
-    } catch (err) {
-      if (import.meta.env.DEV) console.error('[ResourceManagement] delete:', err.message);
+    } catch {
       alert('Could not delete resource. Please try again.');
     } finally {
       setBusyId(null);

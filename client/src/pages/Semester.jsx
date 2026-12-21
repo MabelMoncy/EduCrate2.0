@@ -40,8 +40,8 @@ export default function Semester() {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate20.vercel.app/' },
-        { '@type': 'ListItem', position: 2, name: `Semester ${semesterNumber}`, item: `https://educrate20.vercel.app/semester/${id}` },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate.live/' },
+        { '@type': 'ListItem', position: 2, name: `Semester ${semesterNumber}`, item: `https://educrate.live/semester/${id}` },
       ],
     }),
     [id, semesterNumber]
@@ -91,8 +91,8 @@ export default function Semester() {
         grouped[subj].sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
       });
       setNotes(grouped);
-    } catch (err) {
-      console.error('Failed to fetch notes:', err);
+    } catch {
+      setNotes({});
     } finally {
       setLoadingNotes(false);
     }
@@ -132,9 +132,8 @@ export default function Semester() {
       } else {
         window.location.href = url;
       }
-    } catch (err) {
+    } catch {
       if (nextTab) nextTab.close();
-      if (import.meta.env.DEV) console.error('Failed to prepare download:', err);
       alert('Could not open file. Please try again.');
     }
   };
@@ -172,7 +171,7 @@ export default function Semester() {
           headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
           setSavedResourceIds(new Set(res.data.map(r => r._id)));
-        }).catch(err => console.error("Failed to fetch bookmarks:", err));
+        }).catch(() => {});
       });
     }
   }, [isSignedIn, firebaseUser]);
@@ -193,8 +192,8 @@ export default function Semester() {
         else next.delete(resource._id);
         return next;
       });
-    } catch (err) {
-      console.error("Failed to toggle bookmark");
+    } catch {
+      // Non-fatal: keep existing bookmark state
     }
   };
 
@@ -363,9 +362,7 @@ export default function Semester() {
         </div>
       </header>
 
-      {/* ══════════════════════════════════════════════════════════════════
-          NOTES TAB (Now just the main view)
-      ══════════════════════════════════════════════════════════════════ */}
+      {/* Notes View */}
       <section>
         {/* Tab toolbar */}
         <div className="flex items-center justify-between mb-5">

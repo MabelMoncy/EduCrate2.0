@@ -18,9 +18,9 @@ export default function PYQSubjects() {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'PYQ Hub', item: 'https://educrate20.vercel.app/pyqs' },
-        { '@type': 'ListItem', position: 2, name: semId, item: `https://educrate20.vercel.app/pyqs/${semId}` },
-        { '@type': 'ListItem', position: 3, name: String(year), item: `https://educrate20.vercel.app/pyqs/${semId}/${year}` },
+        { '@type': 'ListItem', position: 1, name: 'PYQ Hub', item: 'https://educrate.live/pyqs' },
+        { '@type': 'ListItem', position: 2, name: semId, item: `https://educrate.live/pyqs/${semId}` },
+        { '@type': 'ListItem', position: 3, name: String(year), item: `https://educrate.live/pyqs/${semId}/${year}` },
       ],
     }),
     [semId, year]
@@ -48,8 +48,8 @@ export default function PYQSubjects() {
       const data = await res.json();
       // Fallback for pagination vs array
       setPyqs(data.pyqs || data);
-    } catch (err) {
-      console.error('Error fetching PYQs:', err);
+    } catch {
+      setPyqs([]);
     } finally {
       setLoading(false);
     }

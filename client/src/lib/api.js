@@ -13,20 +13,13 @@ const authHeaders = async () => {
 };
 
 /**
- * Reads the csrf_token from document.cookie.
- * The csrf_token cookie is set by the server on login (httpOnly: false)
- * so JavaScript can read it here and echo it as the X-CSRF-Token header.
+ * Reads the csrf_token from document.cookie so JavaScript can echo it as X-CSRF-Token.
  */
 const getCsrfToken = () => {
   const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : '';
 };
 
-/**
- * Builds JSON request headers.
- * When csrf:true, attaches the X-CSRF-Token header required for state-changing requests.
- * No longer reads localStorage or attaches Authorization: Bearer — auth is via httpOnly cookie.
- */
 const jsonHeaders = async ({ csrf = false, auth = true } = {}) => {
   const headers = { 'Content-Type': 'application/json' };
   if (csrf) headers['X-CSRF-Token'] = getCsrfToken();
@@ -34,16 +27,12 @@ const jsonHeaders = async ({ csrf = false, auth = true } = {}) => {
   return headers;
 };
 
-/**
- * Reads the error detail from a failed response for internal logging only.
- * Never returns values that are shown directly in the UI.
- */
 const readErrorDetail = async (response, fallback) => {
   let message = fallback;
   try {
     const errorData = await response.json();
     message = errorData.message || errorData.error || message;
-  } catch (_error) {
+  } catch {
     // Keep the default message when the server does not return JSON.
   }
   return `${message} (status: ${response.status})`;
@@ -60,8 +49,6 @@ export const getResources = async (params = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to fetch resources');
-    if (import.meta.env.DEV) console.error('[api] getResources:', detail);
     throw new Error('Unable to load resources. Please try again.');
   }
 
@@ -83,8 +70,6 @@ export const getResourcesPaginated = async (params = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to fetch resources');
-    if (import.meta.env.DEV) console.error('[api] getResourcesPaginated:', detail);
     throw new Error('Unable to load resources. Please try again.');
   }
 
@@ -162,7 +147,6 @@ export const uploadResource = async (formData) => {
 
     if (!response.ok) {
       const detail = await readErrorDetail(response, 'Failed to upload resource');
-      if (import.meta.env.DEV) console.error('[api] uploadResource:', detail);
       throw new Error(detail || 'Upload failed. Please try again.');
     }
 
@@ -181,8 +165,6 @@ export const uploadResource = async (formData) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to upload resource');
-    if (import.meta.env.DEV) console.error('[api] uploadResource:', detail);
     throw new Error('Upload failed. Please try again.');
   }
 
@@ -197,8 +179,6 @@ export const deleteResource = async (id) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to delete resource');
-    if (import.meta.env.DEV) console.error('[api] deleteResource:', detail);
     throw new Error('Could not delete resource. Please try again.');
   }
 
@@ -214,8 +194,6 @@ export const updateResourcePin = async (id, isPinned) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to update pinned status');
-    if (import.meta.env.DEV) console.error('[api] updateResourcePin:', detail);
     throw new Error('Could not update resource. Please try again.');
   }
 
@@ -233,8 +211,6 @@ export const getResourceFileUrl = async (id, { attachment = false } = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to prepare file link');
-    if (import.meta.env.DEV) console.error('[api] getResourceFileUrl:', detail);
     throw new Error('Could not open file. Please try again.');
   }
 
@@ -252,8 +228,6 @@ export const getPYQFileUrl = async (id, { attachment = false } = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to prepare PYQ link');
-    if (import.meta.env.DEV) console.error('[api] getPYQFileUrl:', detail);
     throw new Error('Could not open file. Please try again.');
   }
 
@@ -269,8 +243,6 @@ export const fetchPDFBlob = async (id, isPYQ = false) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to stream PDF');
-    if (import.meta.env.DEV) console.error('[api] fetchPDFBlob:', detail);
     throw new Error('Could not load PDF document.');
   }
 
@@ -281,24 +253,20 @@ export const fetchPDFBlob = async (id, isPYQ = false) => {
 export const loginAdmin = async (email, password) => {
   const response = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
-    headers: await jsonHeaders({ auth: false }),   // no CSRF needed — login route is exempt
+    headers: await jsonHeaders({ auth: false }),
     credentials: 'include',
     body: JSON.stringify({ email, password }),
   });
 
   if (!response.ok) {
-    // Login errors are intentionally shown to the user (e.g. "Invalid credentials").
-    // We read the server message but never expose the HTTP status code.
     let message = 'Unable to sign in. Please check your credentials.';
     try {
       const errorData = await response.json();
       if (errorData.message) message = errorData.message;
-    } catch (_error) { /* keep default */ }
-    if (import.meta.env.DEV) console.error('[api] loginAdmin: status', response.status);
+    } catch { /* keep default */ }
     throw new Error(message);
   }
 
-  // Server response is now { user } only — NO token in body (H2)
   return response.json();
 };
 
@@ -321,8 +289,6 @@ export const getPYQs = async (params = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to fetch PYQs');
-    if (import.meta.env.DEV) console.error('[api] getPYQs:', detail);
     throw new Error('Unable to load question papers. Please try again.');
   }
 
@@ -337,8 +303,6 @@ export const getPendingPYQs = async () => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to fetch pending PYQs');
-    if (import.meta.env.DEV) console.error('[api] getPendingPYQs:', detail);
     throw new Error('Unable to load pending PYQs. Please try again.');
   }
 
@@ -353,8 +317,6 @@ export const approvePYQ = async (id) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to approve PYQ');
-    if (import.meta.env.DEV) console.error('[api] approvePYQ:', detail);
     throw new Error('Could not approve PYQ. Please try again.');
   }
 
@@ -369,8 +331,6 @@ export const rejectPYQ = async (id) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to reject PYQ');
-    if (import.meta.env.DEV) console.error('[api] rejectPYQ:', detail);
     throw new Error('Could not reject PYQ. Please try again.');
   }
 
@@ -385,8 +345,6 @@ export const deletePYQ = async (id) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to delete PYQ');
-    if (import.meta.env.DEV) console.error('[api] deletePYQ:', detail);
     throw new Error('Could not delete PYQ. Please try again.');
   }
 
@@ -423,7 +381,6 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
 
     if (!response.ok) {
       const detail = await readErrorDetail(response, 'Failed to upload PYQ');
-      if (import.meta.env.DEV) console.error('[api] uploadPYQ:', detail);
       throw new Error(detail || 'Upload failed. Please try again.');
     }
 
@@ -447,16 +404,13 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
   });
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response, 'Failed to upload PYQ');
-    if (import.meta.env.DEV) console.error('[api] uploadPYQ:', detail);
     let message = 'Upload failed. Please try again.';
     try {
       const errorData = await response.json();
       if (errorData.message) message = errorData.message;
-    } catch (_error) { /* keep default */ }
+    } catch { /* keep default */ }
     throw new Error(message);
   }
 
   return response.json();
 };
-

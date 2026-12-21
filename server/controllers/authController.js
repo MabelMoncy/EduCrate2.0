@@ -67,10 +67,10 @@ const loginAdmin = async (req, res, next) => {
     const { token } = signToken(user._id, user.role);
     const csrfToken = crypto.randomUUID();
 
-    // Set JWT as httpOnly cookie — inaccessible to JavaScript (H2)
+    // Set JWT as httpOnly cookie — inaccessible to JavaScript
     res.cookie('educrate_token', token, COOKIE_OPTIONS);
 
-    // Set CSRF token as readable cookie — client reads and echoes as X-CSRF-Token header (H6)
+    // Set CSRF token as readable cookie — client reads and echoes as X-CSRF-Token header
     res.cookie('csrf_token', csrfToken, {
       ...COOKIE_OPTIONS,
       httpOnly: false, // must be JS-readable for the client to send as a header

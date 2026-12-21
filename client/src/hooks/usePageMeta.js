@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const SITE_ORIGIN = 'https://educrate20.vercel.app';
+const SITE_ORIGIN = 'https://educrate.live';
 const DEFAULT_TITLE = 'EduCrate — KTU B.Tech 2024 Scheme Notes, PYQs & Study Repository';
 const DEFAULT_DESC =
   'EduCrate is a centralized academic repository for KTU B.Tech 2024 Scheme students. Access semester-wise notes, previous year question papers (PYQs), and study materials.';

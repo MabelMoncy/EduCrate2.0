@@ -18,7 +18,7 @@ const readStoredAuth = () => {
   try {
     const stored = sessionStorage.getItem(AUTH_STORAGE_KEY);
     return stored ? JSON.parse(stored) : null;
-  } catch (_error) {
+  } catch {
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
     return null;
   }
@@ -68,8 +68,8 @@ export const AuthProvider = ({ children }) => {
               setEmailVerificationRequired(true);
             }
           }
-        } catch (err) {
-          console.error('Failed to fetch student profile:', err);
+        } catch {
+          setStudentData(null);
         }
       } else {
         setStudentData(null);
@@ -97,7 +97,7 @@ export const AuthProvider = ({ children }) => {
       try {
         // Best-effort: tell server to blacklist the admin JTI and clear cookies
         await logoutApi();
-      } catch (_e) {
+      } catch {
         // If the server call fails, still clear client state
       }
     }
@@ -105,7 +105,7 @@ export const AuthProvider = ({ children }) => {
       if (firebaseAuth?.currentUser) {
         await signOut(firebaseAuth);
       }
-    } catch (_e) {
+    } catch {
       // Client state is still cleared below; Firebase will refresh on next load.
     }
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -211,5 +211,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
-export { AUTH_STORAGE_KEY };

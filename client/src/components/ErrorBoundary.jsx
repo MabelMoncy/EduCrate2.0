@@ -10,8 +10,8 @@ export default class ErrorBoundary extends React.Component {
     return { hasError: true };
   }
 
-  componentDidCatch(error, info) {
-    console.error('EduCrate UI error:', error, info);
+  componentDidCatch() {
+    // Error UI is rendered via getDerivedStateFromError
   }
 
   render() {

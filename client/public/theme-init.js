@@ -14,7 +14,7 @@
     if (meta) {
       meta.setAttribute('content', theme === 'dark' ? '#0B0E17' : '#FCFBFF');
     }
-  } catch (e) {
+  } catch (_e) {
     // Fallback to light mode silently if storage is unavailable
   }
 })();

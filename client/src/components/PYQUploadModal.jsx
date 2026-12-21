@@ -72,7 +72,6 @@ export default function PYQUploadModal({
       await uploadPYQ(data, { adminUpload: isAdmin });
       setShowSuccess(true);
     } catch (err) {
-      console.error(err);
       alert(err.message || 'Failed to upload PYQ');
       setUploading(false);
     }

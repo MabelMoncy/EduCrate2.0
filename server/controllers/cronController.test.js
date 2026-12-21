@@ -105,11 +105,10 @@ describe('cronController — triggerCleanup', () => {
   it('should pass authorization with valid Bearer token', async () => {
     const req = { headers: { authorization: 'Bearer test-secret-12345' } };
     let statusCode;
-    let jsonResponse;
 
     const res = {
       status(code) { statusCode = code; return this; },
-      json(data) { jsonResponse = data; return this; },
+      json() { return this; },
     };
 
     await triggerCleanup(req, res);
@@ -123,11 +122,10 @@ describe('cronController — triggerCleanup', () => {
   it('should pass authorization with valid x-cron-secret header', async () => {
     const req = { headers: { 'x-cron-secret': 'test-secret-12345' } };
     let statusCode;
-    let jsonResponse;
 
     const res = {
       status(code) { statusCode = code; return this; },
-      json(data) { jsonResponse = data; return this; },
+      json() { return this; },
     };
 
     await triggerCleanup(req, res);

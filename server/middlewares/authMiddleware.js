@@ -20,7 +20,7 @@ const protectAdmin = async (req, res, next) => {
       throw new Error('Invalid or expired admin token');
     }
 
-    // JTI revocation check — rejects tokens that have been explicitly logged out (H3)
+    // JTI revocation check — rejects tokens that have been explicitly logged out
     if (decoded.jti && (await tokenBlacklist.has(decoded.jti))) {
       res.status(401);
       throw new Error('Token has been revoked');

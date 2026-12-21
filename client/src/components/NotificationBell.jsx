@@ -25,8 +25,8 @@ export default function NotificationBell() {
           const data = await res.json();
           setNotifications(data);
         }
-      } catch (err) {
-        console.error('Failed to fetch notifications', err);
+      } catch {
+        // Non-fatal: notification polling retries automatically
       }
     };
 
@@ -65,8 +65,8 @@ export default function NotificationBell() {
       if (res.ok) {
         setNotifications(prev => prev.filter(n => n._id !== id));
       }
-    } catch (err) {
-      console.error('Failed to mark read', err);
+    } catch {
+      // Non-fatal: unread state remains unchanged on failure
     }
   };
 

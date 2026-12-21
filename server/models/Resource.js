@@ -46,7 +46,6 @@ const resourceSchema = mongoose.Schema(
     fileSize: {
       type: String,
     },
-    // 'anonymous' for public uploads; extend later if auth is added
     uploadedBy: {
       type:     String,
       required: true,

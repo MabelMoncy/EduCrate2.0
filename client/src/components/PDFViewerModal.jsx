@@ -179,8 +179,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           throw downloadErr;
         }
       }
-    } catch (err) {
-      if (import.meta.env.DEV) console.error('[PDFViewerModal] Download error:', err);
+    } catch {
       alert('Could not download file. Please try again.');
     } finally {
       setDownloading(false);

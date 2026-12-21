@@ -395,8 +395,10 @@ test('3.9 — upload validation: non-PDF MIME type and oversized files are rejec
         'uploadResource must double-check MIME type is application/pdf'
     );
     assert.ok(
-        controllerSource.includes('10 * 1024 * 1024') || controllerSource.includes('10485760'),
-        'uploadResource must check that file.size does not exceed 10 MB'
+        controllerSource.includes('MAX_UPLOAD_BYTES') ||
+        controllerSource.includes('10 * 1024 * 1024') ||
+        controllerSource.includes('10485760'),
+        'uploadResource must enforce file.size upload limit'
     );
     assert.ok(
         controllerSource.includes('res.status(400)'),
@@ -412,11 +414,15 @@ test('3.10 — uploadResource: invalid semester value is rejected with HTTP 400'
         path.join(SERVER_ROOT, 'controllers', 'resourceController.js'),
         'utf8'
     );
+    const semesterDataSource = readFileSync(
+        path.join(SERVER_ROOT, 'lib', 'semesterData.js'),
+        'utf8'
+    );
 
     // VALID_SEMESTERS allowlist must still cover S1 to S8
     assert.ok(
-        source.includes("'S1'") && source.includes("'S8'"),
-        'uploadResource must maintain a VALID_SEMESTERS allowlist from S1 to S8'
+        semesterDataSource.includes("'S1'") && semesterDataSource.includes("'S8'"),
+        'semesterData must maintain a VALID_SEMESTERS allowlist from S1 to S8'
     );
     assert.ok(
         source.includes('VALID_SEMESTERS'),
@@ -522,19 +528,19 @@ test('3.12 — AdminRoute: client-side guard redirects unauthenticated users to 
 // 3.13 — window.open sets opener=null on external URLs (static code check)
 // ─────────────────────────────────────────────────────────────────────────────
 test('3.13 — window.open: nextTab.opener = null is set to prevent reverse tabnapping', () => {
-    // Check in PDFPreviewModal (primary usage)
+    // Check in PDFViewerModal (unified PDF viewer used by PDFPreviewModal & PYQViewerModal)
     const modalSource = readFileSync(
-        path.join(CLIENT_ROOT, 'src', 'components', 'PDFPreviewModal.jsx'),
+        path.join(CLIENT_ROOT, 'src', 'components', 'PDFViewerModal.jsx'),
         'utf8'
     );
 
     assert.ok(
         modalSource.includes("window.open('', '_blank')"),
-        "PDFPreviewModal must open a blank tab using window.open('', '_blank')"
+        "PDFViewerModal must open a blank tab using window.open('', '_blank')"
     );
     assert.ok(
         modalSource.includes('nextTab.opener = null') || modalSource.includes('nextTab.opener=null'),
-        'PDFPreviewModal must set nextTab.opener = null immediately after window.open to prevent reverse tabnapping'
+        'PDFViewerModal must set nextTab.opener = null immediately after window.open to prevent reverse tabnapping'
     );
 
     // Check in Semester.jsx (download handler)

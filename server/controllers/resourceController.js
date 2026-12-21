@@ -2,7 +2,8 @@ import { pipeline } from 'node:stream';
 import Resource from '../models/Resource.js';
 import AuditLog from '../models/AuditLog.js';
 import Student from '../models/Student.js';
-import { validatePdfMagicBytes } from '../middlewares/uploadMiddleware.js';
+import { validatePdfMagicBytes, MAX_UPLOAD_BYTES } from '../middlewares/uploadMiddleware.js';
+import { SEMESTER_SUBJECTS, VALID_SEMESTERS, VALID_TYPES } from '../lib/semesterData.js';
 import { scanBuffer } from '../lib/virusScanner.js';
 import { createRequire } from 'node:module';
 import {
@@ -21,165 +22,19 @@ const pdfParse = require('pdf-parse');
 import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
-// ── Allowlist constants (mirrors client/src/lib/semesterData.js) ──────────────
-const VALID_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
-const VALID_TYPES = ['notes', 'pyq'];
-
-const SEMESTER_SUBJECTS = {
-  S1: [
-    'Mathematics for Information Science-1',
-    'Physics for Information Science',
-    'Chemistry for Information Science',
-    'Engineering Graphics and Computer Aided Drawing',
-    'Introduction to Electrical & Electronics Engineering',
-    'Algorithmic Thinking with Python',
-    'Health and Wellness',
-    'Life Skills and Professional Communication',
-    'Skill Enhancement Course: Digital 101 (NASSCOM)',
-    'Basic Electrical and Electronics Engineering Workshop',
-  ],
-  S2: [
-    'Mathematics for Information Science-2',
-    'Physics for Information Science',
-    'Chemistry for Information Science',
-    'Foundations of Computing',
-    'Programming in C',
-    'Discrete Mathematics',
-    'Engineering Entrepreneurship & IPR',
-    'Health and Wellness',
-    'Life Skills and Professional Communication',
-    'Skill Enhancement Course: Digital 101 (NASSCOM)',
-    'IT Workshop',
-  ],
-  S3: [
-    'GAMAT301 - Mathematics for Computer and Information Science 3 (BSC)',
-    'PCCST302 - Theory of Computation (PCC)',
-    'PCCST303 - Data Structures and Algorithms (PCC)',
-    'PBCST304 - Object Oriented Programming (ESC)',
-    'GAEST305 - Digital Electronics and Logic Design (ESC)',
-    'UCHUT346 - Economics for Engineers (HSC)',
-    'UCHUT347 - Engineering Ethics and Sustainable Development (HSC)',
-    'PCCSL307 - Data Structures Lab (PCC)',
-    'PCCSL308 - Digital Lab (PCC)',
-  ],
-  S4: [
-    'GAMAT401 - Mathematics for Computer and Information Science 4 (BSC)',
-    'PCCST402 - Database Management Systems (PCC)',
-    'PCCST403 - Operating Systems (PCC)',
-    'PBCST404 - Computer Organization and Architecture (ESC)',
-    'PECST411 - Software Engineering (PEC)',
-    'PECST412 - Pattern Recognition (PEC)',
-    'PECST413 - Functional Programming (PEC)',
-    'PECST414 - Coding Theory (PEC)',
-    'PECST415 - VLSI Design (PEC)',
-    'PECST416 - Signals and Systems (PEC)',
-    'PECST417 - Soft Computing (PEC)',
-    'PECST418 - Computational Geometry (PEC)',
-    'PECST419 - Cyber Ethics, Privacy and Legal Issues (PEC)',
-    'PECST495 - Advanced Data Structures (PEC)',
-    'UCHUT347 - Engineering Ethics and Sustainable Development (HSC)',
-    'PCCSL407 - Operating Systems Lab (PCC)',
-    'PCCSL408 - DBMS Lab (PCC)',
-  ],
-  S5: [
-    'PCCST501 - Computer Networks (PCC)',
-    'PCCST502 - Design and Analysis of Algorithms (PCC)',
-    'PCCST503 - Machine Learning (PCC)',
-    'PBCST504 - Microcontrollers (ESC)',
-    'PECST521 - Software Project Management (PEC)',
-    'PECST522 - Artificial Intelligence (PEC)',
-    'PECST523 - Data Analytics (PEC)',
-    'PECST524 - Data Compression (PEC)',
-    'PECST525 - Data Mining (PEC)',
-    'PECST526 - Digital Signal Processing (PEC)',
-    'PECST527 - Computer Graphics and Multimedia (PEC)',
-    'PECST528 - Advanced Computer Architecture (PEC)',
-    'PECST595 - Advanced Graph Algorithms (PEC)',
-    'PCCSL507 - Networks Lab (PCC)',
-    'PCCSL508 - Machine Learning Lab (PCC)',
-  ],
-  S6: [
-    'PCCST601 - Compiler Design (PCC)',
-    'PCCST602 - Advanced Computing Systems (PCC)',
-    'PBCST604 - Fundamentals of Cyber Security (ESC)',
-    'PECST631 - Software Testing (PEC)',
-    'PECST632 - Deep Learning (PEC)',
-    'PECST633 - Wireless and Mobile Computing (PEC)',
-    'PECST634 - Advanced Database Systems (PEC)',
-    'PECST635 - Cloud Computing (PEC)',
-    'PECST636 - Digital Image Processing (PEC)',
-    'PECST637 - Fundamentals of Cryptography (PEC)',
-    'PECST638 - Quantum Computing (PEC)',
-    'PECST639 - Randomized Algorithms (PEC)',
-    'PECST695 - Mobile Application Development (PEC)',
-    'OECST611 - Data Structures (OEC)',
-    'OECST612 - Data Communication (OEC)',
-    'OECST613 - Foundations of Cryptography (OEC)',
-    'OECST614 - Machine Learning for Engineers (OEC)',
-    'OECST615 - Object Oriented Programming (OEC)',
-    'PCCSL607 - Systems Lab (PCC)',
-  ],
-  S7: [
-    'PECST741 - Formal Methods in Software Engineering (PEC)',
-    'PECST742 - Web Programming (PEC)',
-    'PECST743 - Bioinformatics (PEC)',
-    'PECST744 - Information Security (PEC)',
-    'PECST745 - Computer Vision (PEC)',
-    'PECST746 - Embedded Systems (PEC)',
-    'PECST747 - Blockchain and Cryptocurrencies (PEC)',
-    'PECST748 - Real Time Systems (PEC)',
-    'PECST749 - Approximation Algorithms (PEC)',
-    'PECST751 - Advanced Computer Networks (PEC)',
-    'PECST752 - Responsible Artificial Intelligence (PEC)',
-    'PECST753 - Fuzzy Systems (PEC)',
-    'PECST753 - Game Theory and Mechanism Design (PEC)',
-    'PECST754 - Digital Forensics (PEC)',
-    'PECST755 - Internet of Things (PEC)',
-    'PECST757 - High Performance Computing (PEC)',
-    'PECST758 - Programming Languages (PEC)',
-    'PECST759 - Parallel Algorithms (PEC)',
-    'PECST785 - Algorithms for Data Science (PEC)',
-    'PECST795 - Topics in Theoretical Computer Science (PEC)',
-    'OECST721 - Cyber Security (OEC)',
-    'OECST722 - Cloud Computing (OEC)',
-    'OECST723 - Software Engineering (OEC)',
-    'OECST724 - Computer Networks (OEC)',
-    'OECST725 - Mobile Application Development (OEC)',
-  ],
-  S8: [
-    'PECST861 - Software Architectures (PEC)',
-    'PECST862 - Natural Language Processing (PEC)',
-    'PECST863 - Topics in Security (PEC)',
-    'PECST864 - Computational Complexity (PEC)',
-    'PECST865 - Next Generation Interaction Design (PEC)',
-    'PECST866 - Speech and Audio Processing (PEC)',
-    'PECST867 - Storage Systems (PEC)',
-    'PECST868 - Prompt Engineering (PEC)',
-    'PECST869 - Computational Number Theory (PEC)',
-    'OECST831 - Introduction to Algorithms (OEC)',
-    'OECST832 - Web Programming (OEC)',
-    'OECST833 - Software Testing (OEC)',
-    'OECST834 - Internet of Things (OEC)',
-    'OECST835 - Computer Graphics (OEC)',
-  ],
-};
-
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const SEARCH_MAX_LENGTH = 200; // M13 — prevent catastrophic-backtracking regex via long inputs
-const LIMIT_MAX = 100;         // M14 — prevent full-table dumps via ?limit=1000000
-
+const SEARCH_MAX_LENGTH = 200; // Prevent catastrophic-backtracking regex via long inputs
+const LIMIT_MAX = 100;         // Prevent full-table dumps via large limits
 
 const buildResourceQuery = ({ semester, isPinned, subject, type, search } = {}) => {
   const query = {};
   if (typeof semester === 'string' && semester.trim()) query.semester = semester.trim();
   if (typeof subject === 'string' && subject.trim()) query.subject = { $eq: subject.trim() };
   if (typeof type === 'string' && type.trim()) query.type = type.trim();
-  // M15 — only accept the exact string 'true' or boolean true; ignore operator-injection attempts
   if (isPinned === 'true' || isPinned === true) query.isPinned = true;
 
   if (typeof search === 'string' && search.trim()) {
-    // M13 — enforce length cap before constructing any RegExp object
     const raw = search.trim().substring(0, SEARCH_MAX_LENGTH);
     const term = escapeRegex(raw);
     // eslint-disable-next-line security/detect-non-literal-regexp
@@ -450,13 +305,13 @@ const uploadResource = async (req, res, next) => {
       throw new Error('Only PDF files are allowed');
     }
 
-    // ── 5b. Magic byte check — prevents MIME type spoofing (H7) ──────────────
+    // ── 5b. Magic byte check — prevents MIME type spoofing ───────────────────
     if (!validatePdfMagicBytes(file.buffer)) {
       res.status(400);
       throw new Error('File content does not match PDF format');
     }
 
-    // ── 5c. Malware scan (H9) ─────────────────────────────────────────────────
+    // ── 5c. Malware scan ────────────────────────────────────────────────────
     try {
       await scanBuffer(file.buffer);
     } catch (scanErr) {
@@ -468,11 +323,9 @@ const uploadResource = async (req, res, next) => {
     await assertNotStudentPYQ(file.buffer, !!req.user);
 
     // ── 6. File size guard ────────────────────────────────────────────────────
-    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024; // 4 MB on Vercel serverless, 10 MB elsewhere
-    if (file.size > MAX_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       res.status(400);
-      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
+      throw new Error(`File size must not exceed ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB`);
     }
 
     // ── 7. Build a structured storage folder & key ───────────────────────────
@@ -486,7 +339,7 @@ const uploadResource = async (req, res, next) => {
     try {
       b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
     } catch (b2Err) {
-      console.error('[Backblaze B2] Upload error:', b2Err);
+      console.error('[Backblaze B2] Upload error:', b2Err.message);
       res.status(500);
       throw new Error('File upload to storage failed. Please try again.');
     }
@@ -581,7 +434,7 @@ const deleteResource = async (req, res, next) => {
       throw new Error('Not authorized to delete this resource');
     }
 
-    // ── Audit log — record deletion before it executes (H5) ─────────────────────
+    // ── Audit log — record deletion before it executes ─────────────────────────
     await AuditLog.create({
       action: 'DELETE',
       resourceId: resource._id,

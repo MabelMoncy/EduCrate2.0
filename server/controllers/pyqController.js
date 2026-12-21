@@ -2,7 +2,8 @@ import { pipeline } from 'node:stream';
 import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
-import { validatePdfMagicBytes } from '../middlewares/uploadMiddleware.js';
+import { validatePdfMagicBytes, MAX_UPLOAD_BYTES } from '../middlewares/uploadMiddleware.js';
+import { VALID_SEMESTERS } from '../lib/semesterData.js';
 import { scanBuffer } from '../lib/virusScanner.js';
 import {
   uploadPdfWithThumbnail,
@@ -15,8 +16,6 @@ import {
 } from '../lib/storageService.js';
 import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
-
-const VALID_SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
 
 const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
 
@@ -71,11 +70,9 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error('Only valid PDF files are allowed');
     }
 
-    const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-    const MAX_BYTES = isVercel ? 4 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > MAX_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       res.status(400);
-      throw new Error(`File size must not exceed ${isVercel ? 4 : 10} MB`);
+      throw new Error(`File size must not exceed ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB`);
     }
 
     // Malware scan — same ClamAV check that uploadResource performs
@@ -95,7 +92,7 @@ export const uploadPYQ = async (req, res, next) => {
     try {
       b2 = await uploadPdfWithThumbnail(file.buffer, folder, publicId);
     } catch (b2Err) {
-      console.error('[Backblaze B2] PYQ upload error:', b2Err);
+      console.error('[Backblaze B2] PYQ upload error:', b2Err.message);
       res.status(500);
       throw new Error('File upload to storage failed. Please try again.');
     }
@@ -259,7 +256,6 @@ export const registerAdminDirectPYQ = async (req, res, next) => {
 // @access  Public (Metadata only)
 export const listPYQs = async (req, res, next) => {
   try {
-    // Fix: destructure ALL needed params including limit and page
     const { semester, year, subject, limit, page } = req.query;
     const query = { isDeleted: false, status: 'published' }; // Only published PYQs
     if (semester && VALID_SEMESTERS.includes(semester)) query.semester = { $eq: semester };
@@ -474,7 +470,7 @@ export const approvePYQ = async (req, res, next) => {
           contentTitle,
         });
       } catch (notifErr) {
-        console.error('[pyqController] Failed to dispatch approval notification:', notifErr);
+        console.error('[pyqController] Failed to dispatch approval notification:', notifErr.message);
       }
     }
 
@@ -518,7 +514,7 @@ export const rejectPYQ = async (req, res, next) => {
           contentTitle,
         });
       } catch (notifErr) {
-        console.error('[pyqController] Failed to dispatch rejection notification:', notifErr);
+        console.error('[pyqController] Failed to dispatch rejection notification:', notifErr.message);
       }
     }
 

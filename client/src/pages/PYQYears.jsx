@@ -20,7 +20,6 @@ export default function PYQYears() {
     const fetchYears = async () => {
       try {
         setLoading(true);
-        // Since we don't have a specific api call yet, let's just fetch from /api/pyq
         const res = await fetch(`/api/pyq?semester=${semId}`);
         if (!res.ok) throw new Error('Failed to fetch PYQs');
         const data = await res.json();
@@ -28,8 +27,8 @@ export default function PYQYears() {
         // Extract unique years
         const uniqueYears = [...new Set(data.map(p => p.year))].sort((a, b) => b - a);
         setYears(uniqueYears);
-      } catch (err) {
-        console.error('Error fetching years:', err);
+      } catch {
+        setYears([]);
       } finally {
         setLoading(false);
       }
