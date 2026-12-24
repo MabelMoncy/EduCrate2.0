@@ -729,30 +729,50 @@ const resolveValidatedNotesTarget = (semester, subject) => {
   return { matchedSemester, matchedSubject: subject.trim() };
 };
 
+const MIN_PYQ_YEAR = 2000;
+const MAX_PYQ_YEAR = 2100;
+
+const parseValidatedPyqYear = (rawYear) => {
+  const parsed = Number.parseInt(String(rawYear ?? ''), 10);
+  if (!Number.isInteger(parsed) || parsed < MIN_PYQ_YEAR || parsed > MAX_PYQ_YEAR) {
+    throw makeBadRequestError(`Valid year (${MIN_PYQ_YEAR}–${MAX_PYQ_YEAR}) is required`);
+  }
+  return parsed;
+};
+
 const validatePresignBatchPayload = (body) => {
   const {
     kind = 'resource',
     type = 'notes',
     semester,
     subject,
+    year: batchYear,
     files,
   } = body || {};
 
-  const normalizedType = String(type || 'notes').toLowerCase().trim();
-  if (kind !== 'resource' || normalizedType !== 'notes') {
-    throw makeBadRequestError('Bulk upload is only supported for study notes');
+  if (kind !== 'resource' && kind !== 'pyq') {
+    throw makeBadRequestError('Invalid upload kind');
+  }
+
+  const isPyq = kind === 'pyq';
+  if (!isPyq) {
+    const normalizedType = String(type || 'notes').toLowerCase().trim();
+    if (normalizedType !== 'notes') {
+      throw makeBadRequestError('Bulk upload is only supported for study notes');
+    }
   }
 
   const { matchedSemester, matchedSubject } = resolveValidatedNotesTarget(semester, subject);
 
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_BULK_NOTES_COUNT) {
     throw makeBadRequestError(
-      `You can bulk upload between 1 and ${MAX_BULK_NOTES_COUNT} PDF notes at a time`
+      isPyq
+        ? `You can bulk upload between 1 and ${MAX_BULK_NOTES_COUNT} PYQ PDFs at a time`
+        : `You can bulk upload between 1 and ${MAX_BULK_NOTES_COUNT} PDF notes at a time`
     );
   }
 
   const safeSubject = sanitise(matchedSubject);
-  const folder = `educrate/${matchedSemester}/notes/${safeSubject}`;
   const timestamp = Date.now();
   const batchNonce = crypto.randomBytes(6).toString('hex');
   const fileCount = Math.min(files.length, MAX_BULK_NOTES_COUNT);
@@ -763,7 +783,7 @@ const validatePresignBatchPayload = (body) => {
     if (!entry || typeof entry !== 'object') {
       throw makeBadRequestError(`Invalid file metadata at position ${idx + 1}`);
     }
-    const { fileName, fileSize, contentType } = entry;
+    const { fileName, fileSize, contentType, year: itemYear } = entry;
 
     if (contentType !== 'application/pdf') {
       throw makeBadRequestError('Only PDF files are allowed');
@@ -777,6 +797,10 @@ const validatePresignBatchPayload = (body) => {
     if (!fileName || typeof fileName !== 'string' || !fileName.trim()) {
       throw makeBadRequestError('File name is required');
     }
+
+    const folder = isPyq
+      ? `educrate/pyq/${matchedSemester}/${parseValidatedPyqYear(itemYear ?? batchYear)}/${safeSubject}`
+      : `educrate/${matchedSemester}/notes/${safeSubject}`;
 
     const safeName = sanitise(fileName.trim().replace(/\.pdf$/i, '')).substring(0, 100) || 'document';
     storageKeys.push(`${folder}/${timestamp}_${batchNonce}_${idx}_${safeName}.pdf`);

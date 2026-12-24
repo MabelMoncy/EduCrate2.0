@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   MAX_BULK_NOTES_FILES,
+  MAX_BULK_PYQ_FILES,
   deriveTitleFromFilename,
+  extractYearFromFilename,
   getFileFingerprint,
   runWithConcurrency,
 } from './bulkNotesUtils.js';
 
-test('MAX_BULK_NOTES_FILES is capped at 5', () => {
+test('MAX_BULK_NOTES_FILES and MAX_BULK_PYQ_FILES are capped at 5', () => {
   assert.equal(MAX_BULK_NOTES_FILES, 5);
+  assert.equal(MAX_BULK_PYQ_FILES, 5);
 });
 
 test('deriveTitleFromFilename formats PDF filenames cleanly', () => {
@@ -22,6 +25,26 @@ test('deriveTitleFromFilename formats PDF filenames cleanly', () => {
   );
   assert.equal(deriveTitleFromFilename('.pdf'), 'Untitled Note');
   assert.equal(deriveTitleFromFilename(''), 'Untitled Note');
+  assert.equal(deriveTitleFromFilename('.pdf', 'Untitled PYQ'), 'Untitled PYQ');
+});
+
+test('extractYearFromFilename detects standalone exam years and ignores course codes', () => {
+  assert.equal(
+    extractYearFromFilename('PCCST403_Operating_Systems_May_2024.pdf', 2026, 2027),
+    '2024'
+  );
+  assert.equal(
+    extractYearFromFilename('KTU_2024_Scheme_OS_Regular_2025.pdf', 2026, 2027),
+    '2025'
+  );
+  assert.equal(
+    extractYearFromFilename('PCCST403_Operating_Systems.pdf', 2026, 2027),
+    '2026'
+  );
+  assert.equal(
+    extractYearFromFilename('CS2024A_Paper.pdf', 2023, 2027),
+    '2023'
+  );
 });
 
 test('getFileFingerprint distinguishes different files', () => {

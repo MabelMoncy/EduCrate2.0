@@ -361,7 +361,13 @@ export default function Account() {
                     <BookOpen size={20} className="text-primaryText" />
                     My Uploaded PYQs
                   </h3>
-                  <button onClick={() => setShowUploadModal(true)} className="text-sm font-semibold text-primaryText hover:underline">
+                  <button
+                    onClick={() => {
+                      setResubmitPyq(null);
+                      setShowUploadModal(true);
+                    }}
+                    className="text-sm font-semibold text-primaryText hover:underline"
+                  >
                     Upload New
                   </button>
                 </div>
