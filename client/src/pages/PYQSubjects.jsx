@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { ArrowRight, Loader2, FileText, Plus, Eye, X } from 'lucide-react';
@@ -58,17 +58,28 @@ export default function PYQSubjects() {
     fetchPYQs();
   }, [fetchPYQs]);
 
-  const categories = ['All Subjects', ...new Set(pyqs.map(p => p.subject))].slice(0, 5);
+  const categories = useMemo(
+    () => ['All Subjects', ...new Set(pyqs.map(p => p.subject))].slice(0, 5),
+    [pyqs]
+  );
 
-  let filteredPYQs = filter === 'All Subjects' ? pyqs : pyqs.filter(p => p.subject === filter);
+  const deferredSearch = useDeferredValue(searchQuery);
 
-  if (searchQuery.trim()) {
-    const fuse = new Fuse(filteredPYQs, {
-      keys: ['title', 'subject'],
-      threshold: 0.4,
-    });
-    filteredPYQs = fuse.search(searchQuery).map(result => result.item);
-  }
+  const categoryFilteredPYQs = useMemo(
+    () => (filter === 'All Subjects' ? pyqs : pyqs.filter(p => p.subject === filter)),
+    [pyqs, filter]
+  );
+
+  const fuse = useMemo(
+    () => new Fuse(categoryFilteredPYQs, { keys: ['title', 'subject'], threshold: 0.4 }),
+    [categoryFilteredPYQs]
+  );
+
+  const filteredPYQs = useMemo(() => {
+    const q = deferredSearch.trim();
+    if (!q) return categoryFilteredPYQs;
+    return fuse.search(q).map(result => result.item);
+  }, [categoryFilteredPYQs, deferredSearch, fuse]);
 
   const handleView = (pyq) => {
     if (!isSignedIn) {
@@ -112,7 +123,7 @@ export default function PYQSubjects() {
             placeholder="Search for a subject..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface border border-border text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface border border-border text-base sm:text-sm text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
           />
           {searchQuery && (
             <button 

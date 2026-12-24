@@ -4,6 +4,7 @@ import {
   CheckCircle, AlertCircle,
   Lightbulb, Wrench, Bug, HelpCircle,
 } from 'lucide-react';
+import { submitFeedback } from '../lib/api';
 
 const CATEGORIES = [
   { value: 'feature', label: 'Suggest a new feature',     Icon: Lightbulb },
@@ -86,12 +87,9 @@ function Field({ label, optional, children }) {
 }
 
 const inputCls =
-  'w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-sm text-foreground ' +
+  'w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-foreground ' +
   'placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface ' +
   'focus:ring-1 focus:ring-primary/30 transition-colors';
-
-const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
-const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY;
 
 // ── Main component ──────────────────────────────────────────────────────────
 export default function FeedbackModal({ isOpen, onClose }) {
@@ -102,14 +100,32 @@ export default function FeedbackModal({ isOpen, onClose }) {
   const [status,   setStatus]   = useState('idle');   // 'idle' | 'loading' | 'success' | 'error'
   const [errorMsg, setErrorMsg] = useState('');
 
-  if (!isOpen) return null;
-
   const reset = () => {
     setName(''); setEmail(''); setCategory(''); setMessage('');
     setStatus('idle'); setErrorMsg('');
   };
 
   const handleClose = () => { reset(); onClose(); };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setName(''); setEmail(''); setCategory(''); setMessage('');
+        setStatus('idle'); setErrorMsg('');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -122,41 +138,21 @@ export default function FeedbackModal({ isOpen, onClose }) {
       return;
     }
 
-    if (!WEB3FORMS_KEY) {
-      setStatus('error');
-      setErrorMsg('Feedback service is temporarily unavailable.');
-      return;
-    }
-
     setStatus('loading'); setErrorMsg('');
 
-    const categoryLabel = CATEGORIES.find((c) => c.value === category)?.label || 'General enquiry';
-    const payload = {
-      access_key: WEB3FORMS_KEY,
-      subject:    `[EduCrate Feedback] ${categoryLabel}`,
-      name:       name.trim()  || 'Anonymous',
-      email:      email.trim() || 'no-reply@educrate.live',
-      message:    message.trim(),
-      botcheck:   false,
-    };
-
     try {
-      const res  = await fetch(WEB3FORMS_ENDPOINT, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body:    JSON.stringify(payload),
+      await submitFeedback({
+        name: name.trim(),
+        email: email.trim(),
+        category: category || 'other',
+        message: message.trim(),
+        botcheck: false,
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
-        setStatus('success');
-        setTimeout(handleClose, 3000);
-      } else {
-        setStatus('error');
-        setErrorMsg(data.message || 'Something went wrong. Please try again later.');
-      }
-    } catch {
+      setStatus('success');
+      setTimeout(handleClose, 3000);
+    } catch (err) {
       setStatus('error');
-      setErrorMsg('Unable to send feedback. Check your connection and try again.');
+      setErrorMsg(err.message || 'Unable to send feedback. Check your connection and try again.');
     }
   };
 

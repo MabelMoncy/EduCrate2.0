@@ -11,7 +11,16 @@ import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import usePageMeta from '../hooks/usePageMeta';
-import axios from 'axios';
+import {
+  deletePYQ,
+  deleteResource,
+  getMyBookmarks,
+  getMyPYQUploads,
+  getMyUploads,
+  getResourceFileUrl,
+  toggleBookmark,
+  updateMyProfile,
+} from '../lib/api';
 
 export default function Account() {
   usePageMeta({
@@ -58,25 +67,22 @@ export default function Account() {
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
-      const token = await firebaseUser.getIdToken();
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-      
       const [pyqsRes, notesRes, bookmarksRes] = await Promise.all([
-        axios.get('/api/pyqs/me/uploads', config),
-        axios.get('/api/resources/me/uploads', config),
-        axios.get('/api/students/me/bookmarks', config)
+        getMyPYQUploads(),
+        getMyUploads(),
+        getMyBookmarks(),
       ]);
-      
-      setUploadedPYQs(Array.isArray(pyqsRes.data) ? pyqsRes.data : []);
-      setUploadedNotes(Array.isArray(notesRes.data) ? notesRes.data : []);
-      const rawBookmarks = Array.isArray(bookmarksRes.data) ? bookmarksRes.data.filter(Boolean) : [];
+
+      setUploadedPYQs(Array.isArray(pyqsRes) ? pyqsRes : []);
+      setUploadedNotes(Array.isArray(notesRes) ? notesRes : []);
+      const rawBookmarks = Array.isArray(bookmarksRes) ? bookmarksRes.filter(Boolean) : [];
       setBookmarks(rawBookmarks.filter((v, i, a) => a.findIndex(t => t._id === v._id) === i));
     } catch {
       // Non-fatal: leave current state empty
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, []);
 
   useEffect(() => {
     if (!firebaseUser || emailVerificationRequired) {
@@ -96,13 +102,9 @@ export default function Account() {
     if (!firebaseUser) return;
     setSavingProfile(true);
     try {
-      const token = await firebaseUser.getIdToken();
-      const res = await axios.patch('/api/students/me', editForm, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      // Update context
+      const updated = await updateMyProfile(editForm);
       if (setStudentData) {
-        setStudentData(prev => ({ ...prev, ...res.data }));
+        setStudentData(prev => ({ ...prev, ...updated }));
       }
       setShowEditProfile(false);
     } catch {
@@ -120,41 +122,45 @@ export default function Account() {
   const handleDeletePYQ = async (id) => {
     if (!window.confirm('Are you sure you want to delete this PYQ?')) return;
     try {
-      const token = await firebaseUser.getIdToken();
-      await axios.delete(`/api/pyq/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      await deletePYQ(id);
       setUploadedPYQs(prev => prev.filter(p => p._id !== id));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete PYQ. Please try again.');
+      alert(err.message || 'Failed to delete PYQ. Please try again.');
     }
   };
 
   const handleDeleteNote = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this note?")) return;
+    if (!window.confirm('Are you sure you want to delete this note?')) return;
     try {
-        const token = await firebaseUser.getIdToken();
-        await axios.delete(`/api/resources/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-        setUploadedNotes(prev => prev.filter(r => r._id !== id));
+      await deleteResource(id);
+      setUploadedNotes(prev => prev.filter(r => r._id !== id));
     } catch (err) {
-        alert(err.response?.data?.message || 'Failed to delete');
+      alert(err.message || 'Failed to delete');
     }
   };
 
   const handleRemoveBookmark = async (id) => {
+    const previous = bookmarks;
+    setBookmarks(prev => prev.filter(r => r._id !== id));
     try {
-        const token = await firebaseUser.getIdToken();
-        await axios.post(`/api/resources/${id}/bookmark`, {}, { headers: { Authorization: `Bearer ${token}` } });
-        setBookmarks(prev => prev.filter(r => r._id !== id));
+      await toggleBookmark(id);
     } catch {
-        // Non-fatal: keep existing bookmark list
+      setBookmarks(previous);
     }
   };
 
   const handleDownloadNote = async (resource) => {
+    const nextTab = window.open('', '_blank');
+    if (nextTab) nextTab.opener = null;
     try {
-      const token = await firebaseUser.getIdToken();
-      const res = await axios.get(`/api/resources/${resource._id}/file-url?attachment=true`, { headers: { Authorization: `Bearer ${token}` } });
-      window.location.href = res.data.url;
+      const { url } = await getResourceFileUrl(resource._id, { attachment: true });
+      if (nextTab) {
+        nextTab.location.href = url;
+      } else {
+        window.location.href = url;
+      }
     } catch {
+      if (nextTab) nextTab.close();
       alert('Could not download file. Please try again.');
     }
   };
@@ -516,7 +522,7 @@ export default function Account() {
                   type="text" 
                   value={editForm.displayName} 
                   onChange={e => setEditForm({...editForm, displayName: e.target.value})}
-                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground focus:border-primary focus:bg-surface focus:outline-none"
+                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none"
                   required
                 />
               </div>
@@ -527,7 +533,7 @@ export default function Account() {
                   value={editForm.institution} 
                   onChange={e => setEditForm({...editForm, institution: e.target.value})}
                   placeholder="e.g. Model Engineering College"
-                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-foreground focus:border-primary focus:bg-surface focus:outline-none"
+                  className="w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none"
                 />
               </div>
               

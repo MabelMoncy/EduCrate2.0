@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { ArrowRight, Calendar, Loader2 } from 'lucide-react';
+import { getPYQs } from '../lib/api';
 import usePageMeta from '../hooks/usePageMeta';
 
 export default function PYQYears() {
@@ -17,23 +18,27 @@ export default function PYQYears() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchYears = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`/api/pyq?semester=${semId}`);
-        if (!res.ok) throw new Error('Failed to fetch PYQs');
-        const data = await res.json();
-        
+        const data = await getPYQs({ semester: semId }, { signal: controller.signal });
+        const list = Array.isArray(data) ? data : (data?.pyqs || []);
         // Extract unique years
-        const uniqueYears = [...new Set(data.map(p => p.year))].sort((a, b) => b - a);
+        const uniqueYears = [...new Set(list.map(p => p.year))].sort((a, b) => b - a);
         setYears(uniqueYears);
-      } catch {
-        setYears([]);
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          setYears([]);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
     fetchYears();
+    return () => controller.abort();
   }, [semId]);
 
   return (

@@ -16,6 +16,17 @@ import { useAuth } from '../context/AuthContext';
 const googlePdfViewerUrl = (fileUrl) =>
   `https://docs.google.com/viewer?url=${encodeURIComponent(fileUrl)}`;
 
+const supportsInlinePdfEmbed = () => {
+  if (typeof navigator === 'undefined') return true;
+  if (navigator.pdfViewerEnabled === false) return false;
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  // iOS Safari & most Android browsers render PDFs blank/clipped inside iframes
+  if (isIOS || isAndroid) return false;
+  return true;
+};
+
 export default function PDFViewerModal({ resource, pyq, item, onClose }) {
   const { isSignedIn, openSignInPrompt } = useAuth();
   const targetItem = item || resource || pyq;
@@ -40,8 +51,18 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
   const [error, setError] = useState('');
   const [iframeFailed, setIframeFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const canEmbedInline = supportsInlinePdfEmbed();
 
-  // Fetch PDF blob (streamed through our backend) + signed external URL
+  // Lock background page scroll while modal is open
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  // Fetch signed URL first for progressive HTTP Range streaming; fall back to blob only if needed
   useEffect(() => {
     let isMounted = true;
     let createdBlobUrl = null;
@@ -65,36 +86,23 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           throw new Error('No document reference provided.');
         }
 
-        // Fetch both in parallel: blob for native viewer, signed URL for Google Drive fallback
-        const [blobResult, urlResult] = await Promise.allSettled([
-          fetchPDFBlob(itemId, isPYQ),
-          isPYQ
-            ? getPYQFileUrl(itemId, { attachment: false })
-            : getResourceFileUrl(itemId, { attachment: false }),
-        ]);
+        const urlResult = await (isPYQ
+          ? getPYQFileUrl(itemId, { attachment: false })
+          : getResourceFileUrl(itemId, { attachment: false })
+        ).catch(() => null);
 
-        if (blobResult.status === 'fulfilled') {
-          if (isMounted) {
-            createdBlobUrl = blobResult.value;
-            setBlobUrl(createdBlobUrl);
-          } else {
-            URL.revokeObjectURL(blobResult.value);
-          }
+        if (isMounted && urlResult?.url) {
+          setExternalUrl(urlResult.url);
+          return;
         }
 
+        // Fallback to streamed blob when signed URL is unavailable
+        const nextBlobUrl = await fetchPDFBlob(itemId, isPYQ);
         if (isMounted) {
-          if (urlResult.status === 'fulfilled' && urlResult.value?.url) {
-            setExternalUrl(urlResult.value.url);
-          }
-
-          // If blob failed, we still have the signed URL for Google Drive
-          if (blobResult.status === 'rejected') {
-            if (urlResult.status === 'rejected') {
-              throw new Error('Unable to load document from server.');
-            }
-            // No blob but we have an external URL — mark iframe as failed so fallback shows
-            setIframeFailed(true);
-          }
+          createdBlobUrl = nextBlobUrl;
+          setBlobUrl(createdBlobUrl);
+        } else {
+          URL.revokeObjectURL(nextBlobUrl);
         }
       } catch (err) {
         if (isMounted) {
@@ -188,10 +196,22 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
 
   if (!targetItem) return null;
 
+  const embedUrl = externalUrl || blobUrl;
   // Should we show the native iframe viewer?
-  const showViewer = !loading && !error && blobUrl && !iframeFailed;
-  // Should we show the Google Drive fallback?
-  const showFallback = !loading && !error && iframeFailed;
+  const showViewer = !loading && !error && embedUrl && canEmbedInline && !iframeFailed;
+  // Should we show the mobile / fallback card?
+  const showFallback = !loading && !error && (!canEmbedInline || iframeFailed);
+
+  const handleOpenDirect = () => {
+    if (!externalUrl) return;
+    const nextTab = window.open('', '_blank');
+    if (nextTab) {
+      nextTab.opener = null;
+      nextTab.location.href = externalUrl;
+    } else {
+      window.location.href = externalUrl;
+    }
+  };
 
   return (
     <div
@@ -302,54 +322,58 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
             </div>
           </div>
         ) : showFallback ? (
-          /* Fallback — native viewer failed, offer Google Drive */
+          /* Mobile-friendly or fallback viewer card */
           <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="max-w-lg w-full bg-surface border border-amber-500/25 rounded-2xl p-8 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle size={28} />
+            <div className="max-w-lg w-full bg-surface border border-border rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center mx-auto mb-4">
+                {isPYQ ? <FileQuestion size={28} /> : <FileText size={28} />}
               </div>
-              <h3 className="text-xl font-bold text-foreground mb-2">Preview Unavailable</h3>
+              <h3 className="text-xl font-bold text-foreground mb-2">
+                {canEmbedInline ? 'Preview Unavailable' : 'Open PDF Document'}
+              </h3>
               <p className="text-sm text-textMuted mb-6">
-                Your browser could not render this PDF. You can open it in Google Drive instead.
+                {canEmbedInline
+                  ? 'Your browser could not embed this PDF inline. You can open it directly or in Google Drive.'
+                  : 'Mobile browsers display PDFs best in their native viewer or Google Drive.'}
               </p>
-              {externalUrl && (
-                <button
-                  type="button"
-                  onClick={handleOpenInDrive}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-all shadow-lg shadow-primary/20"
-                >
-                  <ExternalLink size={18} />
-                  Open in Google Drive
-                </button>
-              )}
-            </div>
-          </div>
-        ) : showViewer ? (
-          /* Native browser PDF viewer via iframe + mobile helper banner */
-          <div className="flex flex-col w-full h-full">
-            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-primary/10 border-b border-primary/20 text-xs text-primaryText">
-              <span>Preview blank on mobile?</span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+                {externalUrl && (
+                  <button
+                    type="button"
+                    onClick={handleOpenDirect}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-all shadow-lg shadow-primary/20"
+                  >
+                    <ExternalLink size={18} />
+                    Open PDF
+                  </button>
+                )}
                 {externalUrl && (
                   <button
                     type="button"
                     onClick={handleOpenInDrive}
-                    className="px-2.5 py-1 rounded-lg bg-surface border border-border hover:bg-surfaceElevated text-foreground font-medium"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-canvas hover:bg-surfaceElevated border border-border text-foreground font-semibold text-sm transition-colors"
                   >
-                    Open in Drive
+                    <ExternalLink size={18} />
+                    Google Drive
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primaryHover text-white font-medium"
+                  disabled={downloading}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-canvas hover:bg-surfaceElevated border border-border text-foreground font-semibold text-sm transition-colors disabled:opacity-50"
                 >
+                  {downloading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
                   Download
                 </button>
               </div>
             </div>
+          </div>
+        ) : showViewer ? (
+          /* Native browser PDF viewer via iframe + mobile helper banner */
+          <div className="flex flex-col w-full h-full">
             <iframe
-              src={blobUrl}
+              src={embedUrl}
               title={title}
               className="w-full flex-1 border-0"
               onError={() => setIframeFailed(true)}

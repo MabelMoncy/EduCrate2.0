@@ -170,6 +170,13 @@ const validateAndVerifyDirectPYQ = async (body) => {
 
   const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
+  const existing = await PYQ.exists({ storageKey: { $eq: String(storageKey) } });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    throw err;
+  }
+
   if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
     try {
       const buffer = await getFileBuffer(storageKey);
@@ -268,25 +275,19 @@ export const listPYQs = async (req, res, next) => {
     const skip = (parsedPage - 1) * parsedLimit;
 
     const [pyqs, total] = await Promise.all([
-      PYQ.find(query).sort({ year: -1, semester: 1 }).skip(skip).limit(parsedLimit),
+      PYQ.find(query).select('-fileUrl').sort({ year: -1, semester: 1 }).skip(skip).limit(parsedLimit).lean(),
       PYQ.countDocuments(query)
     ]);
 
-    const pyqsWithThumbnails = pyqs.map(doc => {
-      const pyq = doc.toObject();
-      delete pyq.fileUrl;
-      return pyq;
-    });
-
     if (page || limit) {
       res.json({
-        pyqs: pyqsWithThumbnails,
+        pyqs,
         total,
         page: parsedPage,
         pages: Math.ceil(total / parsedLimit),
       });
     } else {
-      res.json(pyqsWithThumbnails);
+      res.json(pyqs);
     }
   } catch (error) {
     next(error);

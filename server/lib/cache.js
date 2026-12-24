@@ -19,6 +19,9 @@ export const cacheMiddleware = (duration = 300) => {
     const cachedBody = cache.get(key);
 
     if (cachedBody) {
+      if (typeof res.setHeader === 'function') {
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      }
       return res.json(cachedBody);
     }
 
@@ -28,6 +31,9 @@ export const cacheMiddleware = (duration = 300) => {
       const status = res.statusCode ?? 200;
       if (status >= 200 && status < 300) {
         cache.set(key, body, duration);
+        if (typeof res.setHeader === 'function') {
+          res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+        }
       }
       return originalJson.call(res, body);
     };
