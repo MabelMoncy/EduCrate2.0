@@ -373,13 +373,13 @@ const registerDirectResource = async (req, res, next) => {
     const { title, description, semester, subject, type: rawType, storageKey } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
 
-    const existing = await Resource.exists({ storageKey });
+    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+    const existing = await Resource.exists({ storageKey: { $eq: String(storageKey) } });
     if (existing) {
       res.status(409);
       throw new Error('This file has already been registered');
     }
-
-    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
     const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
     if (needsBufferCheck) {
@@ -865,14 +865,14 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
     rawType: 'notes',
   });
 
-  const existing = await Resource.exists({ storageKey: item.storageKey });
+  const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+  const existing = await Resource.exists({ storageKey: { $eq: String(item.storageKey) } });
   if (existing) {
     const err = new Error('This file has already been registered');
     err.statusCode = 409;
     throw err;
   }
-
-  const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
   const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isAdmin;
   if (needsBufferCheck) {
