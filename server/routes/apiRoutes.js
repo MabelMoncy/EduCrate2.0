@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import {
   getResources,
@@ -30,6 +31,15 @@ import { submitFeedback } from '../controllers/feedbackController.js';
 import { updateMyProfile } from '../controllers/studentController.js';
 
 const router = express.Router();
+
+// Validate MongoDB ObjectId parameters early to avoid CastError 500s
+router.param('id', (req, res, next, id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    res.status(400);
+    return next(new Error('Invalid ID format'));
+  }
+  return next();
+});
 
 // ── Student Auth Route ─────────────────────────────────────────────────────
 router.get('/students/me', protectStudent, (req, res) => {

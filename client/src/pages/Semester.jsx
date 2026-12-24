@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { memo, useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
@@ -19,14 +19,18 @@ import {
   Trash2,
   Pin,
 } from 'lucide-react';
-import { getResources, getResourceFileUrl } from '../lib/api';
+import {
+  deleteResource,
+  getMyBookmarks,
+  getResourceFileUrl,
+  getResources,
+  toggleBookmark,
+} from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
 import usePageMeta from '../hooks/usePageMeta';
-import axios from 'axios';
 
 // ── Tab constants ──────────────────────────────────────────────────────────────
-const API_URL = import.meta.env.VITE_API_URL || '/api';
 const TAB_NOTES = 'notes';
 
 export default function Semester() {
@@ -104,19 +108,19 @@ export default function Semester() {
   }, [fetchAllNotes]);
 
   // ── Folder toggle ──────────────────────────────────────────────────────────
-  const toggleFolder = (subject) => {
+  const toggleFolder = useCallback((subject) => {
     setOpenFolders(prev => ({ ...prev, [subject]: !prev[subject] }));
-  };
+  }, []);
 
-  const handlePreview = (resource) => {
+  const handlePreview = useCallback((resource) => {
     if (!isSignedIn) {
       openSignInPrompt({ reason: 'preview' });
       return;
     }
     setPreviewResource(resource);
-  };
+  }, [isSignedIn, openSignInPrompt]);
 
-  const handleDownload = async (resource) => {
+  const handleDownload = useCallback(async (resource) => {
     if (!isSignedIn) {
       openSignInPrompt({ reason: 'download' });
       return;
@@ -136,10 +140,10 @@ export default function Semester() {
       if (nextTab) nextTab.close();
       alert('Could not open file. Please try again.');
     }
-  };
+  }, [isSignedIn, openSignInPrompt]);
 
   // subject is optional — passed when clicking upload from inside a specific subject folder
-  const handleUploadClick = (type, subject = '') => {
+  const handleUploadClick = useCallback((type, subject = '') => {
     if (!isSignedIn) {
       openSignInPrompt({
         reason: 'upload',
@@ -148,63 +152,77 @@ export default function Semester() {
     } else {
       setUploadModal({ isOpen: true, type, subject });
     }
-  };
+  }, [isSignedIn, openSignInPrompt]);
 
   // ── Upload success ─────────────────────────────────────────────────────────
-  const handleUploadSuccess = () => {
+  const handleUploadSuccess = useCallback(() => {
     if (uploadModal.type === TAB_NOTES) {
       fetchAllNotes();
     }
-  };
+  }, [uploadModal.type, fetchAllNotes]);
 
   // ── Total counts ──────────────────────────────────────────────────────────
-  const totalNotes = Object.values(notes).reduce((sum, arr) => sum + arr.length, 0);
+  const totalNotes = useMemo(
+    () => Object.values(notes).reduce((sum, arr) => sum + arr.length, 0),
+    [notes]
+  );
 
-  // ── Sub-components ─────────────────────────────────────────────────────────
-
+  // ── Bookmarks & Delete ─────────────────────────────────────────────────────
   const [savedResourceIds, setSavedResourceIds] = useState(new Set());
-  
+
   useEffect(() => {
-    if (isSignedIn && firebaseUser) {
-      firebaseUser.getIdToken().then(token => {
-        axios.get(`${API_URL}/students/me/bookmarks`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }).then(res => {
-          setSavedResourceIds(new Set(res.data.map(r => r._id)));
-        }).catch(() => {});
-      });
+    if (!isSignedIn || !firebaseUser) {
+      setSavedResourceIds(new Set());
+      return;
     }
+    let active = true;
+    getMyBookmarks()
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return;
+        setSavedResourceIds(new Set(list.filter(Boolean).map(r => r._id)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [isSignedIn, firebaseUser]);
 
-  const handleToggleBookmark = async (resource) => {
+  const handleToggleBookmark = useCallback(async (resource) => {
     if (!isSignedIn) {
       openSignInPrompt({ reason: 'bookmark' });
       return;
     }
+    const wasBookmarked = savedResourceIds.has(resource._id);
+    // Optimistic update
+    setSavedResourceIds(prev => {
+      const next = new Set(prev);
+      if (wasBookmarked) next.delete(resource._id);
+      else next.add(resource._id);
+      return next;
+    });
     try {
-      const token = await firebaseUser?.getIdToken();
-      const res = await axios.post(`${API_URL}/resources/${resource._id}/bookmark`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await toggleBookmark(resource._id);
       setSavedResourceIds(prev => {
         const next = new Set(prev);
-        if (res.data.isBookmarked) next.add(resource._id);
+        if (res.isBookmarked) next.add(resource._id);
         else next.delete(resource._id);
         return next;
       });
     } catch {
-      // Non-fatal: keep existing bookmark state
+      // Revert on failure
+      setSavedResourceIds(prev => {
+        const next = new Set(prev);
+        if (wasBookmarked) next.add(resource._id);
+        else next.delete(resource._id);
+        return next;
+      });
     }
-  };
+  }, [isSignedIn, openSignInPrompt, savedResourceIds]);
 
-  const handleDelete = async (resource) => {
+  const handleDelete = useCallback(async (resource) => {
     if (!window.confirm(`Delete "${resource.title}"? This cannot be undone.`)) return;
     try {
-      const token = await firebaseUser.getIdToken();
-      await axios.delete(`${API_URL}/resources/${resource._id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // Remove from local notes state
+      await deleteResource(resource._id);
       setNotes(prev => {
         const updated = {};
         for (const [subject, items] of Object.entries(prev)) {
@@ -213,124 +231,9 @@ export default function Semester() {
         return updated;
       });
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete. Please try again.');
+      alert(err.message || 'Failed to delete. Please try again.');
     }
-  };
-
-  /** A single resource row used in both expanded folders and the PYQ flat list */
-  const ResourceRow = ({ item }) => {
-    const isBookmarked = savedResourceIds.has(item._id);
-    const isOwner = isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid;
-    return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group">
-      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <FileText className="text-primaryText" size={16} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-foreground text-sm truncate flex items-center gap-1.5">
-          {item.isPinned && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
-              <Pin size={10} /> Pinned
-            </span>
-          )}
-          <span className="truncate">{item.title}</span>
-        </p>
-        <p className="text-xs text-textMuted truncate">{item.description}</p>
-        <p className="text-xs text-textMuted/80 mt-0.5">
-          {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown date'}
-        </p>
-      </div>
-      {/* Actions */}
-      <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0">
-        <button
-          onClick={() => handleToggleBookmark(item)}
-          className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
-          title={isBookmarked ? "Remove Bookmark" : "Save to Library"}
-        >
-          <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
-        </button>
-        <button
-          onClick={() => handlePreview(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Preview PDF"
-        >
-          <Eye size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDownload(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Download"
-        >
-          <Download size={15} />
-        </button>
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => handleDelete(item)}
-            className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
-            title="Delete my upload"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
-      </div>
-    </div>
-    );
-  };
-
-  /** Subject folder card */
-  const SubjectFolder = ({ subject }) => {
-    const isOpen = !!openFolders[subject];
-    const items = notes[subject] ?? [];
-    const count = items.length;
-
-    return (
-      <div className="rounded-xl bg-surface border border-border shadow-card overflow-hidden transition-colors">
-        {/* Folder header — click to expand/collapse */}
-        <button
-          onClick={() => toggleFolder(subject)}
-          className="w-full flex items-center gap-3 px-4 py-3.5 bg-surface hover:bg-surfaceElevated transition-colors text-left"
-        >
-          {isOpen
-            ? <FolderOpen size={20} className="text-primaryText flex-shrink-0" />
-            : <Folder size={20} className="text-textMuted flex-shrink-0" />
-          }
-          <span className="flex-1 font-medium text-foreground text-sm truncate">{subject}</span>
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mr-2 flex-shrink-0 ${count > 0
-              ? 'bg-primary/10 text-primaryText'
-              : 'bg-canvas border border-border text-textMuted'
-            }`}>
-            {count} file{count !== 1 ? 's' : ''}
-          </span>
-          {isOpen
-            ? <ChevronDown size={16} className="text-textMuted flex-shrink-0" />
-            : <ChevronRight size={16} className="text-textMuted flex-shrink-0" />
-          }
-        </button>
-
-        {/* Expanded content */}
-        {isOpen && (
-          <div className="border-t border-border bg-canvas p-3 space-y-2">
-            {count > 0 ? (
-              items.map((item, i) => <ResourceRow key={item._id || i} item={item} />)
-            ) : (
-              <div className="py-8 flex flex-col items-center gap-2 text-center">
-                <FileText className="text-textMuted opacity-35" size={36} />
-                <p className="text-sm text-textMuted">No notes uploaded yet for this subject.</p>
-                <button
-                  onClick={() => handleUploadClick(TAB_NOTES, subject)}
-                  className="mt-1 text-xs text-primaryText font-medium hover:underline"
-                >
-                  Upload the first one →
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
+  }, []);
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
@@ -388,10 +291,36 @@ export default function Semester() {
           /* Subject folder grid */
           <div className="space-y-3">
             {subjects.map(subject => (
-              <SubjectFolder key={subject} subject={subject} />
+              <SubjectFolder
+                key={subject}
+                subject={subject}
+                isOpen={!!openFolders[subject]}
+                items={notes[subject] ?? []}
+                onToggle={toggleFolder}
+                onUploadClick={handleUploadClick}
+                savedResourceIds={savedResourceIds}
+                currentUid={isSignedIn ? firebaseUser?.uid : null}
+                onToggleBookmark={handleToggleBookmark}
+                onPreview={handlePreview}
+                onDownload={handleDownload}
+                onDelete={handleDelete}
+              />
             ))}
             {notes['Other']?.length > 0 && (
-              <SubjectFolder key="Other" subject="Other" />
+              <SubjectFolder
+                key="Other"
+                subject="Other"
+                isOpen={!!openFolders['Other']}
+                items={notes['Other']}
+                onToggle={toggleFolder}
+                onUploadClick={handleUploadClick}
+                savedResourceIds={savedResourceIds}
+                currentUid={isSignedIn ? firebaseUser?.uid : null}
+                onToggleBookmark={handleToggleBookmark}
+                onPreview={handlePreview}
+                onDownload={handleDownload}
+                onDelete={handleDelete}
+              />
             )}
           </div>
         ) : (
@@ -431,6 +360,151 @@ export default function Semester() {
 }
 
 // ── Pure presentational sub-components (outside main component for perf) ────
+
+const ResourceRow = memo(function ResourceRow({
+  item,
+  isBookmarked,
+  isOwner,
+  onToggleBookmark,
+  onPreview,
+  onDownload,
+  onDelete,
+}) {
+  return (
+    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group">
+      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+        <FileText className="text-primaryText" size={16} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-medium text-foreground text-sm truncate flex items-center gap-1.5">
+          {item.isPinned && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
+              <Pin size={10} /> Pinned
+            </span>
+          )}
+          <span className="truncate">{item.title}</span>
+        </p>
+        <p className="text-xs text-textMuted truncate">{item.description}</p>
+        <p className="text-xs text-textMuted/80 mt-0.5">
+          {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown date'}
+        </p>
+      </div>
+      <div className="flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
+        <button
+          type="button"
+          onClick={() => onToggleBookmark(item)}
+          className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
+          title={isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
+          aria-label={isBookmarked ? `Remove bookmark for ${item.title}` : `Save ${item.title} to Library`}
+        >
+          <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onPreview(item)}
+          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
+          title="Preview PDF"
+          aria-label={`Preview ${item.title}`}
+        >
+          <Eye size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onDownload(item)}
+          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
+          title="Download"
+          aria-label={`Download ${item.title}`}
+        >
+          <Download size={15} />
+        </button>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => onDelete(item)}
+            className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
+            title="Delete my upload"
+            aria-label={`Delete ${item.title}`}
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const SubjectFolder = memo(function SubjectFolder({
+  subject,
+  isOpen,
+  items,
+  onToggle,
+  onUploadClick,
+  savedResourceIds,
+  currentUid,
+  onToggleBookmark,
+  onPreview,
+  onDownload,
+  onDelete,
+}) {
+  const count = items.length;
+
+  return (
+    <div className="rounded-xl bg-surface border border-border shadow-card overflow-hidden transition-colors">
+      <button
+        type="button"
+        onClick={() => onToggle(subject)}
+        className="w-full flex items-center gap-3 px-4 py-3.5 bg-surface hover:bg-surfaceElevated transition-colors text-left"
+      >
+        {isOpen
+          ? <FolderOpen size={20} className="text-primaryText flex-shrink-0" />
+          : <Folder size={20} className="text-textMuted flex-shrink-0" />
+        }
+        <span className="flex-1 font-medium text-foreground text-sm truncate">{subject}</span>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mr-2 flex-shrink-0 ${count > 0
+            ? 'bg-primary/10 text-primaryText'
+            : 'bg-canvas border border-border text-textMuted'
+          }`}>
+          {count} file{count !== 1 ? 's' : ''}
+        </span>
+        {isOpen
+          ? <ChevronDown size={16} className="text-textMuted flex-shrink-0" />
+          : <ChevronRight size={16} className="text-textMuted flex-shrink-0" />
+        }
+      </button>
+
+      {isOpen && (
+        <div className="border-t border-border bg-canvas p-3 space-y-2">
+          {count > 0 ? (
+            items.map((item, i) => (
+              <ResourceRow
+                key={item._id || i}
+                item={item}
+                isBookmarked={savedResourceIds.has(item._id)}
+                isOwner={Boolean(currentUid && item.uploadedBy === currentUid)}
+                onToggleBookmark={onToggleBookmark}
+                onPreview={onPreview}
+                onDownload={onDownload}
+                onDelete={onDelete}
+              />
+            ))
+          ) : (
+            <div className="py-8 flex flex-col items-center gap-2 text-center">
+              <FileText className="text-textMuted opacity-35" size={36} />
+              <p className="text-sm text-textMuted">No notes uploaded yet for this subject.</p>
+              <button
+                type="button"
+                onClick={() => onUploadClick(TAB_NOTES, subject)}
+                className="mt-1 text-xs text-primaryText font-medium hover:underline"
+              >
+                Upload the first one →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
 
 function FlatNotesList({
   items,
@@ -482,7 +556,7 @@ function FlatNotesList({
                 {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0">
+            <div className="flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
               <button
                 type="button"
                 onClick={() => onToggleBookmark(item)}

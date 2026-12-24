@@ -50,9 +50,9 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'"],
       fontSrc: ["'self'"],
       imgSrc: ["'self'", 'data:', 'https://*.backblazeb2.com', 'https://*.googleusercontent.com'],
-      connectSrc: ["'self'", 'https://*.googleapis.com', 'https://*.firebaseio.com', 'https://*.backblazeb2.com', 'https://api.web3forms.com'],
+      connectSrc: ["'self'", 'https://*.googleapis.com', 'https://*.firebaseio.com', 'https://*.backblazeb2.com'],
       workerSrc: ["'self'", 'blob:'],
-      frameSrc: ["'self'", 'blob:', 'https://*.firebaseapp.com', 'https://accounts.google.com'],
+      frameSrc: ["'self'", 'blob:', 'https://*.backblazeb2.com', 'https://*.firebaseapp.com', 'https://accounts.google.com'],
       objectSrc: ["'none'"],
       upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
     },
@@ -183,6 +183,10 @@ if (process.env.NODE_ENV === 'production' && !isVercel) {
   });
 
   app.use(spaLimiter);
+  app.use('/assets', express.static(path.join(clientBuild, 'assets'), {
+    maxAge: '1y',
+    immutable: true,
+  }));
   app.use(express.static(clientBuild));
 
   app.get('*', (req, res) => {

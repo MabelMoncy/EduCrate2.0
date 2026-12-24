@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { LogIn, LogOut, Menu, Moon, Search, ShieldAlert, Sun, X, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,8 @@ export default function TopNav({ onMenuClick }) {
   const location = useLocation();
   const navigate = useNavigate();
   const searchValue = searchParams.get('q') || '';
+  const [inputValue, setInputValue] = useState(searchValue);
+  const debounceTimerRef = useRef(null);
   const {
     firebaseUser,
     firebaseLoading,
@@ -22,7 +24,17 @@ export default function TopNav({ onMenuClick }) {
   } = useAuth();
   const { isDark, toggleTheme } = useTheme();
 
-  const handleSearch = (value) => {
+  useEffect(() => {
+    setInputValue(searchValue);
+  }, [searchValue]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
+  const commitSearch = (value) => {
     const nextParams = new URLSearchParams(location.pathname === '/' ? searchParams : '');
     if (value.trim()) {
       nextParams.set('q', value);
@@ -38,7 +50,24 @@ export default function TopNav({ onMenuClick }) {
     }
   };
 
+  const handleSearch = (value) => {
+    setInputValue(value);
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = window.setTimeout(() => {
+      commitSearch(value);
+    }, 250);
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      commitSearch(inputValue);
+    }
+  };
+
   const clearSearch = () => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    setInputValue('');
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('q');
     setSearchParams(nextParams);
@@ -68,12 +97,13 @@ export default function TopNav({ onMenuClick }) {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
             <input
               type="text"
-              value={searchValue}
+              value={inputValue}
               onChange={(e) => handleSearch(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Search resources..."
               className="bg-canvas text-sm text-foreground placeholder:text-textMuted border border-border rounded-full pl-10 pr-10 py-2 focus:outline-none focus:border-primary focus:bg-surface w-72 lg:w-80 transition-colors"
             />
-            {searchValue && (
+            {inputValue && (
               <button
                 type="button"
                 onClick={clearSearch}
@@ -150,12 +180,13 @@ export default function TopNav({ onMenuClick }) {
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-textMuted" />
           <input
             type="text"
-            value={searchValue}
+            value={inputValue}
             onChange={(e) => handleSearch(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Search notes, subjects, PYQs..."
-            className="w-full bg-canvas text-sm text-foreground placeholder:text-textMuted border border-border rounded-xl pl-9 pr-9 py-2 focus:outline-none focus:border-primary focus:bg-surface transition-colors"
+            className="w-full bg-canvas text-base sm:text-sm text-foreground placeholder:text-textMuted border border-border rounded-xl pl-9 pr-9 py-2 focus:outline-none focus:border-primary focus:bg-surface transition-colors"
           />
-          {searchValue && (
+          {inputValue && (
             <button
               type="button"
               onClick={clearSearch}

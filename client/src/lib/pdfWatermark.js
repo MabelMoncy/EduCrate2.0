@@ -11,7 +11,7 @@ let cachedLogoBytesPromise = null;
 async function getLogoBytes() {
   if (typeof fetch !== 'function') return null;
   if (!cachedLogoBytesPromise) {
-    cachedLogoBytesPromise = fetch('/logo.png')
+    cachedLogoBytesPromise = fetch('/logo-watermark.png')
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to fetch logo: ${res.status}`);
         return res.arrayBuffer();

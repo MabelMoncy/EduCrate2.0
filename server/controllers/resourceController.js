@@ -78,30 +78,24 @@ const getResources = async (req, res, next) => {
 
     const [resources, total] = await Promise.all([
       Resource.find(query)
+        .select('-fileUrl')
         .sort({ isPinned: -1, createdAt: -1 })
         .skip(skip)
-        .limit(parsedLimit),
+        .limit(parsedLimit)
+        .lean(),
       Resource.countDocuments(query)
     ]);
-
-    // Strip internal storage fields from public metadata responses.
-    // Authenticated file access goes through /resources/:id/file-url which generates signed URLs.
-    const sanitizedResources = resources.map(doc => {
-      const obj = doc.toObject();
-      delete obj.fileUrl;
-      return obj;
-    });
 
     // If pagination params are explicitly passed, return paginated format, else flat array for backward compatibility
     if (page || limit) {
       res.json({
-        resources: sanitizedResources,
+        resources,
         total,
         page: parsedPage,
         pages: Math.ceil(total / parsedLimit),
       });
     } else {
-      res.json(sanitizedResources);
+      res.json(resources);
     }
   } catch (error) {
     next(error);
@@ -379,6 +373,12 @@ const registerDirectResource = async (req, res, next) => {
     const { title, description, semester, subject, type: rawType, storageKey } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
 
+    const existing = await Resource.exists({ storageKey });
+    if (existing) {
+      res.status(409);
+      throw new Error('This file has already been registered');
+    }
+
     const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
     const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
@@ -508,25 +508,27 @@ const toggleBookmark = async (req, res, next) => {
       throw new Error('Resource not found');
     }
 
-    const student = await Student.findOne({ firebaseUid: req.student.firebaseUid });
+    const student = await Student.findOne({ firebaseUid: req.student.firebaseUid }).select('savedResources').lean();
     if (!student) {
       res.status(404);
       throw new Error('Student not found');
     }
 
-    if (!Array.isArray(student.savedResources)) {
-      student.savedResources = [];
-    }
-
-    const isBookmarked = student.savedResources.some(id => id.toString() === resource._id.toString());
+    const savedList = Array.isArray(student.savedResources) ? student.savedResources : [];
+    const isBookmarked = savedList.some(id => id.toString() === resource._id.toString());
 
     if (isBookmarked) {
-      student.savedResources = student.savedResources.filter(id => id.toString() !== resource._id.toString());
+      await Student.updateOne(
+        { firebaseUid: req.student.firebaseUid },
+        { $pull: { savedResources: resource._id } }
+      );
     } else {
-      student.savedResources.push(resource._id);
+      await Student.updateOne(
+        { firebaseUid: req.student.firebaseUid },
+        { $addToSet: { savedResources: resource._id } }
+      );
     }
 
-    await student.save();
     res.json({ isBookmarked: !isBookmarked });
   } catch (error) {
     next(error);
@@ -862,6 +864,13 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
     subject,
     rawType: 'notes',
   });
+
+  const existing = await Resource.exists({ storageKey: item.storageKey });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    throw err;
+  }
 
   const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
 

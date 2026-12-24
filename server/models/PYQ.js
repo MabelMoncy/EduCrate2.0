@@ -64,6 +64,10 @@ const pyqSchema = mongoose.Schema(
   }
 );
 
+pyqSchema.index({ isDeleted: 1, status: 1, semester: 1, year: -1 });
+pyqSchema.index({ status: 1, isDeleted: 1, createdAt: -1 });
+pyqSchema.index({ uploadedBy: 1, isDeleted: 1, createdAt: -1 });
+
 const PYQ = mongoose.model('PYQ', pyqSchema);
 
 export default PYQ;

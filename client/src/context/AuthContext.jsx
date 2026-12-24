@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from 'firebase/auth';
 import { logoutAdmin as logoutApi, setAuthTokenProvider } from '../lib/api.js';
@@ -50,6 +52,8 @@ export const AuthProvider = ({ children }) => {
       return currentUser ? currentUser.getIdToken() : '';
     });
 
+    getRedirectResult(firebaseAuth).catch(() => {});
+
     return onAuthStateChanged(firebaseAuth, async (user) => {
       setFirebaseUser(user);
       if (user) {
@@ -83,11 +87,11 @@ export const AuthProvider = ({ children }) => {
    * Called after a successful login.
    * Receives { user } — no token (token is stored in httpOnly cookie by the server).
    */
-  const login = ({ user }) => {
+  const login = useCallback(({ user }) => {
     const nextAuth = { user };
     sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
     setAuth(nextAuth);
-  };
+  }, []);
 
   /**
    * Clears client-side session state and invalidates the server-side cookie.
@@ -112,13 +116,13 @@ export const AuthProvider = ({ children }) => {
     setAuth(null);
   }, [auth?.user]);
 
-  const openSignInPrompt = ({ reason = 'default', afterSignIn = null } = {}) => {
+  const openSignInPrompt = useCallback(({ reason = 'default', afterSignIn = null } = {}) => {
     setSignInPrompt({
       isOpen: true,
       reason,
       afterSignIn,
     });
-  };
+  }, []);
 
   const closeSignInPrompt = useCallback(() => {
     setSignInPrompt(prev => ({
@@ -132,15 +136,26 @@ export const AuthProvider = ({ children }) => {
     if (!firebaseAuth || !googleProvider) {
       throw new Error('Firebase authentication is not configured.');
     }
-    const result = await signInWithPopup(firebaseAuth, googleProvider);
-    const nextAction = signInPrompt.afterSignIn;
-    closeSignInPrompt();
+    try {
+      const result = await signInWithPopup(firebaseAuth, googleProvider);
+      const nextAction = signInPrompt.afterSignIn;
+      closeSignInPrompt();
 
-    if (typeof nextAction === 'function') {
-      window.setTimeout(() => nextAction(result.user), 0);
+      if (typeof nextAction === 'function') {
+        window.setTimeout(() => nextAction(result.user), 0);
+      }
+
+      return result;
+    } catch (err) {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await signInWithRedirect(firebaseAuth, googleProvider);
+        return null;
+      }
+      throw err;
     }
-
-    return result;
   }, [closeSignInPrompt, signInPrompt.afterSignIn]);
 
   const sendVerificationEmail = useCallback(async () => {
@@ -189,7 +204,9 @@ export const AuthProvider = ({ children }) => {
     emailVerificationRequired,
     firebaseLoading,
     firebaseUser,
+    login,
     logout,
+    openSignInPrompt,
     studentData,
     signInPrompt,
     signInWithGoogle,

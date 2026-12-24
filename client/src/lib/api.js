@@ -1,9 +1,85 @@
-import { watermarkPdfFile } from './pdfWatermark';
 import { MAX_BULK_NOTES_FILES, runWithConcurrency } from './bulkNotesUtils';
 
 export { MAX_BULK_NOTES_FILES };
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
+
+// ── Lightweight Client GET Cache + In-Flight Deduplication ─────────────────
+const CACHE_TTL_MS = 30 * 1000;
+const responseCache = new Map(); // key -> { data, timestamp }
+const inflightRequests = new Map(); // key -> Promise
+
+const getCached = (key) => {
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+    responseCache.delete(key);
+    return null;
+  }
+  return entry.data;
+};
+
+const setCached = (key, data) => {
+  if (responseCache.size > 100) {
+    const oldestKey = responseCache.keys().next().value;
+    responseCache.delete(oldestKey);
+  }
+  responseCache.set(key, { data, timestamp: Date.now() });
+};
+
+export const invalidateCacheByPrefix = (prefix) => {
+  for (const key of responseCache.keys()) {
+    if (key.startsWith(prefix)) {
+      responseCache.delete(key);
+    }
+  }
+};
+
+const cachedGetJson = async (url, { headers, signal, cachePrefix } = {}) => {
+  const cached = getCached(url);
+  if (cached !== null) {
+    return cached;
+  }
+
+  if (!signal && inflightRequests.has(url)) {
+    return inflightRequests.get(url);
+  }
+
+  const requestPromise = (async () => {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+      signal,
+    });
+
+    if (!response.ok) {
+      const err = new Error(
+        cachePrefix === 'pyq'
+          ? 'Unable to load question papers. Please try again.'
+          : 'Unable to load resources. Please try again.'
+      );
+      err.status = response.status;
+      throw err;
+    }
+
+    const data = await response.json();
+    setCached(url, data);
+    return data;
+  })();
+
+  if (!signal) {
+    inflightRequests.set(url, requestPromise);
+  }
+
+  try {
+    return await requestPromise;
+  } finally {
+    if (!signal) {
+      inflightRequests.delete(url);
+    }
+  }
+};
 
 let authTokenProvider = null;
 
@@ -54,42 +130,32 @@ const extractErrorMessage = async (response, fallback) => {
   return fallback;
 };
 
-export const getResources = async (params = {}) => {
+export const getResources = async (params = {}, { signal } = {}) => {
   const queryParams = new URLSearchParams(params).toString();
   const url = `${API_URL}/resources${queryParams ? `?${queryParams}` : ''}`;
 
-  const response = await fetch(url, {
-    method: 'GET',
+  const data = await cachedGetJson(url, {
     headers: await jsonHeaders(),
-    credentials: 'include',
+    signal,
+    cachePrefix: 'resources',
   });
 
-  if (!response.ok) {
-    throw new Error('Unable to load resources. Please try again.');
-  }
-
-  const data = await response.json();
   if (data && Array.isArray(data.resources)) {
     return data.resources;
   }
   return Array.isArray(data) ? data : [];
 };
 
-export const getResourcesPaginated = async (params = {}) => {
+export const getResourcesPaginated = async (params = {}, { signal } = {}) => {
   const queryParams = new URLSearchParams({ page: 1, ...params }).toString();
   const url = `${API_URL}/resources?${queryParams}`;
 
-  const response = await fetch(url, {
-    method: 'GET',
+  const data = await cachedGetJson(url, {
     headers: await jsonHeaders(),
-    credentials: 'include',
+    signal,
+    cachePrefix: 'resources',
   });
 
-  if (!response.ok) {
-    throw new Error('Unable to load resources. Please try again.');
-  }
-
-  const data = await response.json();
   if (Array.isArray(data)) {
     return { resources: data, total: data.length, page: 1, pages: 1 };
   }
@@ -140,8 +206,10 @@ const directUploadToB2 = async (file, meta) => {
 
 export const uploadResource = async (formData) => {
   const rawFile = formData.get('file');
-  const file = rawFile ? await watermarkPdfFile(rawFile) : null;
-  if (file) {
+  let file = rawFile;
+  if (rawFile) {
+    const { watermarkPdfFile } = await import('./pdfWatermark');
+    file = await watermarkPdfFile(rawFile);
     formData.set('file', file);
   }
 
@@ -172,6 +240,7 @@ export const uploadResource = async (formData) => {
       throw new Error(detail || 'Upload failed. Please try again.');
     }
 
+    invalidateCacheByPrefix(`${API_URL}/resources`);
     return response.json();
   }
 
@@ -191,6 +260,7 @@ export const uploadResource = async (formData) => {
     throw new Error(message);
   }
 
+  invalidateCacheByPrefix(`${API_URL}/resources`);
   return response.json();
 };
 
@@ -224,6 +294,7 @@ export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus 
   };
 
   // 1. Watermark PDFs with bounded concurrency to keep browser memory low
+  const { watermarkPdfFile } = await import('./pdfWatermark');
   const watermarkedItems = [];
   await runWithConcurrency(items, BULK_UPLOAD_CONCURRENCY, async (item) => {
     updateItem(item.id, { status: 'watermarking', error: null });
@@ -414,20 +485,26 @@ export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus 
   const uploadedCount = results.filter((r) => r.status === 'done').length;
   const failedCount = results.length - uploadedCount;
 
+  if (uploadedCount > 0) {
+    invalidateCacheByPrefix(`${API_URL}/resources`);
+  }
+
   return { results, uploadedCount, failedCount };
 };
 
 export const deleteResource = async (id) => {
   const response = await fetch(`${API_URL}/resources/${id}`, {
     method: 'DELETE',
-    headers: await jsonHeaders({ csrf: true, auth: false }),
+    headers: await jsonHeaders({ csrf: true, auth: true }),
     credentials: 'include',
   });
 
   if (!response.ok) {
-    throw new Error('Could not delete resource. Please try again.');
+    const message = await extractErrorMessage(response, 'Could not delete resource. Please try again.');
+    throw new Error(message);
   }
 
+  invalidateCacheByPrefix(`${API_URL}/resources`);
   return response.json();
 };
 
@@ -443,6 +520,7 @@ export const updateResourcePin = async (id, isPinned) => {
     throw new Error('Could not update resource. Please try again.');
   }
 
+  invalidateCacheByPrefix(`${API_URL}/resources`);
   return response.json();
 };
 
@@ -544,21 +622,15 @@ export const logoutAdmin = async () => {
   });
 };
 
-export const getPYQs = async (params = {}) => {
+export const getPYQs = async (params = {}, { signal } = {}) => {
   const queryParams = new URLSearchParams(params).toString();
   const url = `${API_URL}/pyq${queryParams ? `?${queryParams}` : ''}`;
 
-  const response = await fetch(url, {
-    method: 'GET',
+  return cachedGetJson(url, {
     headers: await jsonHeaders(),
-    credentials: 'include',
+    signal,
+    cachePrefix: 'pyq',
   });
-
-  if (!response.ok) {
-    throw new Error('Unable to load question papers. Please try again.');
-  }
-
-  return response.json();
 };
 
 export const getPendingPYQs = async () => {
@@ -586,6 +658,7 @@ export const approvePYQ = async (id) => {
     throw new Error('Could not approve PYQ. Please try again.');
   }
 
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
   return response.json();
 };
 
@@ -600,27 +673,32 @@ export const rejectPYQ = async (id) => {
     throw new Error('Could not reject PYQ. Please try again.');
   }
 
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
   return response.json();
 };
 
 export const deletePYQ = async (id) => {
   const response = await fetch(`${API_URL}/pyq/${id}`, {
     method: 'DELETE',
-    headers: await jsonHeaders({ csrf: true, auth: false }),
+    headers: await jsonHeaders({ csrf: true, auth: true }),
     credentials: 'include',
   });
 
   if (!response.ok) {
-    throw new Error('Could not delete PYQ. Please try again.');
+    const message = await extractErrorMessage(response, 'Could not delete PYQ. Please try again.');
+    throw new Error(message);
   }
 
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
   return response.json();
 };
 
 export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
   const rawFile = formData.get('file');
-  const file = rawFile ? await watermarkPdfFile(rawFile) : null;
-  if (file) {
+  let file = rawFile;
+  if (rawFile) {
+    const { watermarkPdfFile } = await import('./pdfWatermark');
+    file = await watermarkPdfFile(rawFile);
     formData.set('file', file);
   }
 
@@ -654,6 +732,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
       throw new Error(detail || 'Upload failed. Please try again.');
     }
 
+    invalidateCacheByPrefix(`${API_URL}/pyq`);
     return response.json();
   }
 
@@ -682,5 +761,84 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
     throw new Error(message);
   }
 
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
   return response.json();
+};
+
+// ── Student Library & Profile Helpers (replaces per-page axios) ──────────────
+export const getMyBookmarks = async () => {
+  const response = await fetch(`${API_URL}/students/me/bookmarks`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load bookmarks.');
+  }
+  return response.json();
+};
+
+export const toggleBookmark = async (id) => {
+  const response = await fetch(`${API_URL}/resources/${id}/bookmark`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    throw new Error('Could not update bookmark.');
+  }
+  return response.json();
+};
+
+export const getMyUploads = async () => {
+  const response = await fetch(`${API_URL}/resources/me/uploads`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load your uploads.');
+  }
+  return response.json();
+};
+
+export const getMyPYQUploads = async () => {
+  const response = await fetch(`${API_URL}/pyqs/me/uploads`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load your PYQ uploads.');
+  }
+  return response.json();
+};
+
+export const updateMyProfile = async (payload) => {
+  const response = await fetch(`${API_URL}/students/me`, {
+    method: 'PATCH',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const message = await extractErrorMessage(response, 'Failed to update profile');
+    throw new Error(message);
+  }
+  return response.json();
+};
+
+export const submitFeedback = async (payload) => {
+  const response = await fetch(`${API_URL}/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || data.error || 'Something went wrong. Please try again later.');
+  }
+  return data;
 };

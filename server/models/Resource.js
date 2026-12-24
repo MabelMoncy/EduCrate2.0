@@ -65,6 +65,10 @@ const resourceSchema = mongoose.Schema(
   }
 );
 
+resourceSchema.index({ isDeleted: 1, isPinned: -1, createdAt: -1 });
+resourceSchema.index({ isDeleted: 1, semester: 1, type: 1, isPinned: -1, createdAt: -1 });
+resourceSchema.index({ uploadedBy: 1, isDeleted: 1, createdAt: -1 });
+
 const Resource = mongoose.model('Resource', resourceSchema);
 
 export default Resource;

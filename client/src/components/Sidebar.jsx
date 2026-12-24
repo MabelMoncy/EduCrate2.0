@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText } from 'lucide-react';
 import FeedbackModal from './FeedbackModal';
@@ -11,6 +11,15 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const isAbout = location.pathname === '/about';
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, setIsOpen]);
+
   const handleNav = (path) => {
     navigate(path);
     setIsOpen(false); // Close sidebar on mobile after navigation
@@ -18,7 +27,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
 
   return (
     <>
-      <aside className={`w-64 bg-canvas h-screen border-r border-border flex flex-col fixed top-0 left-0 bottom-0 z-40 transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
+      <aside className={`w-64 bg-canvas h-screen supports-[height:100dvh]:h-[100dvh] border-r border-border flex flex-col fixed top-0 left-0 bottom-0 z-40 transition-transform duration-200 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
         <div className="p-6 border-b border-border flex items-center justify-between">
           <button
             type="button"
@@ -27,8 +36,11 @@ export default function Sidebar({ isOpen, setIsOpen }) {
             title="Go to Home"
           >
             <img
-              src="/logo.png"
+              src="/logo-80.webp"
               alt="EduCrate logo"
+              width="40"
+              height="40"
+              decoding="async"
               className="w-10 h-10 rounded-lg object-contain flex-shrink-0 transition-transform group-hover:scale-105"
             />
             <div>

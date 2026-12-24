@@ -8,7 +8,7 @@ export const getMyNotifications = async (req, res, next) => {
     const notifications = await Notification.find({
       studentFirebaseUid: req.firebaseUser.uid,
       isRead: false,
-    }).sort({ createdAt: -1 });
+    }).sort({ createdAt: -1 }).lean();
 
     res.json(notifications);
   } catch (error) {

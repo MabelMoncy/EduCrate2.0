@@ -128,6 +128,7 @@ export async function getSignedDownloadUrl(storageKey, expiresIn = 600, options 
   const command = new GetObjectCommand({
     Bucket: B2_BUCKET,
     Key: storageKey,
+    ResponseContentType: 'application/pdf',
     ResponseContentDisposition: disposition,
   });
 

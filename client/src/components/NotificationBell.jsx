@@ -32,13 +32,24 @@ export default function NotificationBell() {
 
     fetchNotifications();
 
-    const interval = setInterval(fetchNotifications, 60000); // Check every minute
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 60000); // Check every minute while tab is visible
     const handleFocus = () => fetchNotifications();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    };
     window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [isSignedIn, firebaseUser]);
 

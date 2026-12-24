@@ -40,35 +40,70 @@ export default function Dashboard() {
     { id: 'S8', title: 'Semester 8' },
   ];
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchSummaryData = useCallback(async (signal) => {
     try {
-      setLoading(true);
-      const [recentsData, pinned, pyqData] = await Promise.all([
-        getResourcesPaginated({
-          ...(showAll ? { limit: 100 } : { limit: 3 }),
-          ...(searchTerm ? { search: searchTerm } : {}),
-        }),
-        getResources({ isPinned: 'true', limit: 4 }),
-        getPYQs({ limit: 1 }),
+      const [pinned, pyqData] = await Promise.all([
+        getResources({ isPinned: 'true', limit: 4 }, { signal }),
+        getPYQs({ limit: 1 }, { signal }),
       ]);
-      setRecentResources(recentsData.resources);
-      setTotalResourceCount(recentsData.total);
+      if (signal?.aborted) return;
       setTotalPyqCount(
         typeof pyqData?.total === 'number'
           ? pyqData.total
           : (Array.isArray(pyqData) ? pyqData.length : 0)
       );
       setPinnedNotes(Array.isArray(pinned) ? pinned : (pinned?.resources || []));
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }, []);
+
+  const fetchDashboardResources = useCallback(async (signal) => {
+    try {
+      setLoading(true);
+      const recentsData = await getResourcesPaginated(
+        {
+          ...(showAll ? { limit: 100 } : { limit: 3 }),
+          ...(searchTerm ? { search: searchTerm } : {}),
+        },
+        { signal }
+      );
+      if (signal?.aborted) return;
+      setRecentResources(recentsData.resources);
+      setTotalResourceCount(recentsData.total);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
       setRecentResources([]);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [searchTerm, showAll]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+    const controller = new AbortController();
+    fetchSummaryData(controller.signal);
+    return () => controller.abort();
+  }, [fetchSummaryData]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDashboardResources(controller.signal);
+    return () => controller.abort();
+  }, [fetchDashboardResources]);
+
+  const preloadSemesterRoute = () => {
+    if (semesterMode === 'pyqs') {
+      import('./PYQYears');
+    } else {
+      import('./Semester');
+    }
+  };
+
+  const preloadPYQHub = () => {
+    import('./PYQHub');
+  };
 
   const handleSemesterClick = (s) => {
     navigate(semesterMode === 'pyqs' ? `/pyqs/${s.id}` : `/semester/${s.id}`);
@@ -119,6 +154,8 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => navigate('/pyqs')}
+              onMouseEnter={preloadPYQHub}
+              onFocus={preloadPYQHub}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm"
             >
               <FileQuestion size={16} />
@@ -250,6 +287,8 @@ export default function Dashboard() {
                   key={s.id}
                   type="button"
                   onClick={() => handleSemesterClick(s)}
+                  onMouseEnter={preloadSemesterRoute}
+                  onFocus={preloadSemesterRoute}
                   className={`text-left p-3.5 sm:p-4 rounded-xl transition-all h-28 sm:h-32 flex flex-col justify-between bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:shadow-card-hover active:scale-[0.99] cursor-pointer ${
                     isPyqMode ? 'hover:border-amber-500/40' : 'hover:border-primary/40'
                   }`}

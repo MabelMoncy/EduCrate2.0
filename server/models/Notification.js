@@ -39,6 +39,8 @@ const notificationSchema = mongoose.Schema(
   }
 );
 
+notificationSchema.index({ studentFirebaseUid: 1, isRead: 1, createdAt: -1 });
+
 const Notification = mongoose.model('Notification', notificationSchema);
 
 export default Notification;
