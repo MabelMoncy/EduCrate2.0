@@ -61,16 +61,30 @@ export default function Dashboard() {
   const fetchDashboardResources = useCallback(async (signal) => {
     try {
       setLoading(true);
-      const recentsData = await getResourcesPaginated(
-        {
-          ...(showAll ? { limit: 100 } : { limit: 3 }),
-          ...(searchTerm ? { search: searchTerm } : {}),
-        },
-        { signal }
-      );
-      if (signal?.aborted) return;
-      setRecentResources(recentsData.resources);
-      setTotalResourceCount(recentsData.total);
+      if (semesterMode === 'pyqs') {
+        const pyqData = await getPYQs(
+          {
+            sort: 'recent',
+            ...(showAll ? { limit: 100 } : { limit: 3 }),
+            ...(searchTerm ? { search: searchTerm } : {}),
+          },
+          { signal }
+        );
+        if (signal?.aborted) return;
+        const list = Array.isArray(pyqData) ? pyqData : (pyqData?.pyqs || []);
+        setRecentResources(list);
+      } else {
+        const recentsData = await getResourcesPaginated(
+          {
+            ...(showAll ? { limit: 100 } : { limit: 3 }),
+            ...(searchTerm ? { search: searchTerm } : {}),
+          },
+          { signal }
+        );
+        if (signal?.aborted) return;
+        setRecentResources(recentsData.resources);
+        setTotalResourceCount(recentsData.total);
+      }
     } catch (err) {
       if (err?.name === 'AbortError') return;
       setRecentResources([]);
@@ -79,7 +93,7 @@ export default function Dashboard() {
         setLoading(false);
       }
     }
-  }, [searchTerm, showAll]);
+  }, [searchTerm, showAll, semesterMode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -325,7 +339,7 @@ export default function Dashboard() {
         <section className="col-span-1" aria-labelledby="recents-heading">
           <div className="flex items-center justify-between mb-4">
             <h2 id="recents-heading" className="text-lg sm:text-xl font-semibold text-foreground">
-              {searchTerm ? 'Search Results' : showAll ? 'All Resources' : 'Recent Uploads'}
+              {searchTerm ? 'Search Results' : showAll ? (semesterMode === 'pyqs' ? 'All PYQs' : 'All Resources') : 'Recent Uploads'}
             </h2>
             {showAll ? (
               <button type="button" onClick={handleShowLess} className="text-xs font-medium text-primaryText hover:underline transition-colors">
@@ -357,39 +371,55 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : recentResources.length > 0 ? (
-              recentResources.map((item, i) => (
-                <div key={item._id || i} className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated hover:border-primary/30 transition-colors group">
-                  <div className="w-9 h-9 rounded-lg bg-primary/10 text-primaryText flex items-center justify-center flex-shrink-0">
-                    <FileText size={17} />
+              recentResources.map((item, i) => {
+                const isPyqItem = semesterMode === 'pyqs';
+                return (
+                  <div
+                    key={item._id || i}
+                    className={`flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group ${
+                      isPyqItem ? 'hover:border-amber-500/30' : 'hover:border-primary/30'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        isPyqItem
+                          ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                          : 'bg-primary/10 text-primaryText'
+                      }`}
+                    >
+                      {isPyqItem ? <FileQuestion size={17} /> : <FileText size={17} />}
+                    </div>
+                    <button
+                      type="button"
+                      className="flex-1 min-w-0 text-left cursor-pointer"
+                      onClick={() => handlePreviewResource(item)}
+                    >
+                      <h3 className="text-sm font-medium text-foreground truncate flex items-center gap-1.5">
+                        {item.isPinned && <Pin size={13} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />}
+                        <span className="truncate">{item.title}</span>
+                      </h3>
+                      <p className="text-xs text-textMuted truncate tabular-nums">
+                        {item.subject}{item.year ? ` (${item.year})` : ''} • {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePreviewResource(item)}
+                      className="p-2 rounded-lg bg-canvas border border-border text-textMuted hover:text-primaryText hover:border-primary/40 transition-colors shrink-0"
+                      title="Preview"
+                      aria-label={`Preview ${item.title}`}
+                    >
+                      <Eye size={15} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="flex-1 min-w-0 text-left cursor-pointer"
-                    onClick={() => handlePreviewResource(item)}
-                  >
-                    <h3 className="text-sm font-medium text-foreground truncate flex items-center gap-1.5">
-                      {item.isPinned && <Pin size={13} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />}
-                      <span className="truncate">{item.title}</span>
-                    </h3>
-                    <p className="text-xs text-textMuted truncate tabular-nums">
-                      {item.subject} • {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePreviewResource(item)}
-                    className="p-2 rounded-lg bg-canvas border border-border text-textMuted hover:text-primaryText hover:border-primary/40 transition-colors shrink-0"
-                    title="Preview"
-                    aria-label={`Preview ${item.title}`}
-                  >
-                    <Eye size={15} />
-                  </button>
-                </div>
-              ))
+                );
+              })
             ) : (
               <div className="p-6 rounded-xl bg-surface border border-border text-center">
                 <p className="text-textMuted text-sm">
-                  {searchTerm ? 'No resources matched your search.' : 'No resources uploaded yet.'}
+                  {searchTerm
+                    ? (semesterMode === 'pyqs' ? 'No PYQs matched your search.' : 'No resources matched your search.')
+                    : (semesterMode === 'pyqs' ? 'No PYQs uploaded yet.' : 'No resources uploaded yet.')}
                 </p>
               </div>
             )}

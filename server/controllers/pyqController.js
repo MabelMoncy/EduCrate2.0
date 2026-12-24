@@ -18,6 +18,8 @@ import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
 const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SEARCH_MAX_LENGTH = 200;
 
 export const MAX_BULK_PYQ_COUNT = 5;
 const MIN_PYQ_YEAR = 2000;
@@ -503,19 +505,39 @@ export const registerAdminDirectPYQBatch = async (req, res, next) =>
 // @access  Public (Metadata only)
 export const listPYQs = async (req, res, next) => {
   try {
-    const { semester, year, subject, limit, page } = req.query;
+    const { semester, year, subject, search, sort, limit, page } = req.query;
     const query = { isDeleted: false, status: 'published' }; // Only published PYQs
     if (semester && VALID_SEMESTERS.includes(semester)) query.semester = { $eq: semester };
     const parsedYear = parseInt(year, 10);
     if (year && !isNaN(parsedYear)) query.year = { $eq: parsedYear };
     if (subject) query.subject = { $eq: subject };
 
+    if (typeof search === 'string' && search.trim()) {
+      const raw = search.trim().substring(0, SEARCH_MAX_LENGTH);
+      const term = escapeRegex(raw);
+      // eslint-disable-next-line security/detect-non-literal-regexp
+      const regex = new RegExp(term, 'i');
+      const orClauses = [
+        { title: regex },
+        { description: regex },
+        { semester: regex },
+        { subject: regex },
+      ];
+      const numericSearch = Number.parseInt(raw, 10);
+      if (String(numericSearch) === raw) {
+        orClauses.push({ year: numericSearch });
+      }
+      query.$or = orClauses;
+    }
+
+    const sortOrder = sort === 'recent' ? { createdAt: -1 } : { year: -1, semester: 1 };
+
     const parsedLimit = Math.min(parseInt(limit, 10) || 100, 100);
     const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
     const skip = (parsedPage - 1) * parsedLimit;
 
     const [pyqs, total] = await Promise.all([
-      PYQ.find(query).select('-fileUrl').sort({ year: -1, semester: 1 }).skip(skip).limit(parsedLimit).lean(),
+      PYQ.find(query).select('-fileUrl').sort(sortOrder).skip(skip).limit(parsedLimit).lean(),
       PYQ.countDocuments(query)
     ]);
 
