@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -112,13 +113,13 @@ export default function NotificationBell() {
       </button>
 
       {showDropdown && (
-        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-surface border border-border rounded-2xl shadow-xl z-50 overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-border flex justify-between items-center">
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] sm:max-h-[min(28rem,calc(100dvh-5rem))] flex flex-col bg-surface border border-border rounded-2xl shadow-xl z-50 overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-border flex justify-between items-center shrink-0">
             <h3 className="font-semibold text-foreground text-sm sm:text-base">Notifications</h3>
             <span className="text-xs bg-canvas border border-border px-2 py-0.5 rounded-full text-textMuted tabular-nums">{notifications.length} Unread</span>
           </div>
           
-          <div className="max-h-[65vh] sm:max-h-96 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-textMuted text-sm">
                 No new notifications
@@ -153,9 +154,9 @@ export default function NotificationBell() {
         </div>
       )}
 
-      {selectedNotification && (
+      {selectedNotification && createPortal(
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
-          <div className="bg-surface border border-border rounded-2xl w-full max-w-md p-5 sm:p-6 text-center relative shadow-2xl">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6 text-center relative shadow-2xl">
             {selectedNotification.type === 'approved' ? (
               <>
                 <div className="w-14 h-14 sm:w-16 sm:h-16 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -194,7 +195,8 @@ export default function NotificationBell() {
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

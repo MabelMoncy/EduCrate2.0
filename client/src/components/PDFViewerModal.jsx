@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Download,
@@ -213,9 +214,9 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950/70 dark:bg-black/90 backdrop-blur-md text-foreground"
+      className="fixed inset-0 z-50 flex flex-col h-dvh w-full max-w-full overflow-hidden bg-slate-950/70 dark:bg-black/90 backdrop-blur-md text-foreground"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -281,7 +282,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
       </header>
 
       {/* ── Main Viewport ── */}
-      <main className="flex-1 overflow-hidden bg-slate-100 dark:bg-[#0b0e17] relative">
+      <main className="flex-1 min-h-0 overflow-hidden bg-slate-100 dark:bg-[#0b0e17] relative">
         {/* Sign in required */}
         {!isSignedIn ? (
           <div className="absolute inset-0 flex items-center justify-center p-4">
@@ -371,16 +372,17 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           </div>
         ) : showViewer ? (
           /* Native browser PDF viewer via iframe + mobile helper banner */
-          <div className="flex flex-col w-full h-full">
+          <div className="flex flex-col w-full h-full min-h-0">
             <iframe
               src={embedUrl}
               title={title}
-              className="w-full flex-1 border-0"
+              className="w-full flex-1 min-h-0 border-0"
               onError={() => setIframeFailed(true)}
             />
           </div>
         ) : null}
       </main>
-    </div>
+    </div>,
+    document.body
   );
 }
