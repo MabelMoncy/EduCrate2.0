@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { ArrowRight, Calendar, Loader2 } from 'lucide-react';
+import { ArrowRight, Calendar, Loader2, Plus } from 'lucide-react';
 import { getPYQs } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import PYQUploadModal from '../components/PYQUploadModal';
 import usePageMeta from '../hooks/usePageMeta';
 
 export default function PYQYears() {
   const { semId } = useParams();
   const navigate = useNavigate();
+  const { isSignedIn, openSignInPrompt } = useAuth();
 
   usePageMeta({
     title: `KTU ${semId} Previous Year Question Papers by Year | EduCrate`,
@@ -16,30 +19,33 @@ export default function PYQYears() {
   });
   const [years, setYears] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+
+  const fetchYears = useCallback(async (signal) => {
+    try {
+      setLoading(true);
+      const data = await getPYQs({ semester: semId }, signal ? { signal } : undefined);
+      if (signal?.aborted) return;
+      const list = Array.isArray(data) ? data : (data?.pyqs || []);
+      // Extract unique years
+      const uniqueYears = [...new Set(list.map(p => p.year))].sort((a, b) => b - a);
+      setYears(uniqueYears);
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        setYears([]);
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
+    }
+  }, [semId]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const fetchYears = async () => {
-      try {
-        setLoading(true);
-        const data = await getPYQs({ semester: semId }, { signal: controller.signal });
-        const list = Array.isArray(data) ? data : (data?.pyqs || []);
-        // Extract unique years
-        const uniqueYears = [...new Set(list.map(p => p.year))].sort((a, b) => b - a);
-        setYears(uniqueYears);
-      } catch (err) {
-        if (err?.name !== 'AbortError') {
-          setYears([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-    fetchYears();
+    fetchYears(controller.signal);
     return () => controller.abort();
-  }, [semId]);
+  }, [fetchYears]);
 
   return (
     <Layout>
@@ -89,7 +95,27 @@ export default function PYQYears() {
           </div>
           <p className="text-foreground font-medium text-lg">No PYQs Available</p>
           <p className="text-textMuted text-sm mt-2">There are no question papers uploaded for {semId} yet.</p>
+          <button
+            type="button"
+            onClick={() =>
+              isSignedIn
+                ? setShowUploadModal(true)
+                : openSignInPrompt({ reason: 'upload', afterSignIn: () => setShowUploadModal(true) })
+            }
+            className="mt-5 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm"
+          >
+            <Plus size={16} />
+            Upload PYQ
+          </button>
         </div>
+      )}
+
+      {showUploadModal && (
+        <PYQUploadModal
+          defaultSemester={semId}
+          onSuccess={() => fetchYears()}
+          onClose={() => setShowUploadModal(false)}
+        />
       )}
     </Layout>
   );
