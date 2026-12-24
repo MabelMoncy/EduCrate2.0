@@ -303,6 +303,119 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     );
   });
 
+  it('createPresignedUploadBatch supports kind=pyq with per-file years and large (>3.4 MB up to 30 MB) PDFs', async () => {
+    const validSubject = 'PCCST403 - Operating Systems (PCC)';
+    const resPyqBatch = makeRes();
+    await createPresignedUploadBatch(
+      {
+        body: {
+          kind: 'pyq',
+          semester: 'S4',
+          subject: validSubject,
+          files: [
+            {
+              fileName: 'OS_May_2023.pdf',
+              fileSize: 8 * 1024 * 1024, // 8 MB (> 3.4 MB)
+              contentType: 'application/pdf',
+              year: 2023,
+            },
+            {
+              fileName: 'OS_May_2024.pdf',
+              fileSize: 25 * 1024 * 1024, // 25 MB (up to 30 MB)
+              contentType: 'application/pdf',
+              year: 2024,
+            },
+          ],
+        },
+      },
+      resPyqBatch,
+      (e) => { if (e) throw e; }
+    );
+
+    assert.equal(resPyqBatch.jsonData.uploads.length, 2);
+    assert.match(
+      resPyqBatch.jsonData.uploads[0].storageKey,
+      /^educrate\/pyq\/S4\/2023\/PCCST403_-_Operating_Systems__PCC_\//
+    );
+    assert.match(
+      resPyqBatch.jsonData.uploads[1].storageKey,
+      /^educrate\/pyq\/S4\/2024\/PCCST403_-_Operating_Systems__PCC_\//
+    );
+
+    // Rejects > 5 PYQ files
+    const resTooMany = makeRes();
+    let errTooMany;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          kind: 'pyq',
+          semester: 'S4',
+          subject: validSubject,
+          files: Array.from({ length: 6 }, () => ({
+            fileName: 'OS_2024.pdf',
+            fileSize: 1024,
+            contentType: 'application/pdf',
+            year: 2024,
+          })),
+        },
+      },
+      resTooMany,
+      (e) => { errTooMany = e; }
+    );
+    assert.equal(resTooMany.statusCode, 400);
+    assert.match(errTooMany.message, /between 1 and 5 PYQ PDFs/);
+
+    // Rejects invalid year in PYQ batch
+    const resBadYear = makeRes();
+    let errBadYear;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          kind: 'pyq',
+          semester: 'S4',
+          subject: validSubject,
+          files: [
+            {
+              fileName: 'OS.pdf',
+              fileSize: 1024,
+              contentType: 'application/pdf',
+              year: 'not-a-year',
+            },
+          ],
+        },
+      },
+      resBadYear,
+      (e) => { errBadYear = e; }
+    );
+    assert.equal(resBadYear.statusCode, 400);
+    assert.match(errBadYear.message, /Valid year/);
+
+    // Rejects file > 30 MB
+    const resOver30 = makeRes();
+    let errOver30;
+    await createPresignedUploadBatch(
+      {
+        body: {
+          kind: 'pyq',
+          semester: 'S4',
+          subject: validSubject,
+          files: [
+            {
+              fileName: 'OS_2024.pdf',
+              fileSize: 31 * 1024 * 1024,
+              contentType: 'application/pdf',
+              year: 2024,
+            },
+          ],
+        },
+      },
+      resOver30,
+      (e) => { errOver30 = e; }
+    );
+    assert.equal(resOver30.statusCode, 400);
+    assert.match(errOver30.message, /between 1 byte and 30 MB/);
+  });
+
   it('registerDirectResourcesBatch rejects PYQ type, > 5 items, cross-subject storageKeys, and duplicate keys', async () => {
     const validSubject = 'PCCST403 - Operating Systems (PCC)';
     const validPrefix = 'educrate/S4/notes/PCCST403_-_Operating_Systems__PCC_/';

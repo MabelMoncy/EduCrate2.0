@@ -4,7 +4,17 @@ import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { s3 } from '../config/s3.js';
-import { uploadPYQ, approvePYQ, rejectPYQ, deletePYQ, getPYQViewUrl, streamPYQFile } from './pyqController.js';
+import {
+  MAX_BULK_PYQ_COUNT,
+  uploadPYQ,
+  registerStudentDirectPYQBatch,
+  registerAdminDirectPYQBatch,
+  approvePYQ,
+  rejectPYQ,
+  deletePYQ,
+  getPYQViewUrl,
+  streamPYQFile,
+} from './pyqController.js';
 
 describe('pyqController — Content Sanitization & Stored XSS Prevention', () => {
   let originalPYQCreate;
@@ -844,6 +854,260 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         assert.equal(savedDoc.status, 'pending');
         assert.equal(savedDoc.uploadedByRole, 'student');
         assert.equal(savedDoc.uploadedBy, 'student-attacker-uid');
+      });
+    });
+
+    describe('Bulk Direct PYQ Batch Registration (Student & Admin, >3.4 MB up to 30 MB)', () => {
+      let originalPYQExists;
+      const validSubject = 'PCCST403 - Operating Systems (PCC)';
+      const safeSubj = 'PCCST403_-_Operating_Systems__PCC_';
+
+      beforeEach(() => {
+        originalPYQExists = PYQ.exists;
+      });
+
+      afterEach(() => {
+        PYQ.exists = originalPYQExists;
+      });
+
+      const makeRes = () => {
+        let statusCode = 200;
+        let jsonData = null;
+        return {
+          get statusCode() { return statusCode; },
+          get jsonData() { return jsonData; },
+          status(code) { statusCode = code; return this; },
+          json(data) { jsonData = data; return this; },
+        };
+      };
+
+      const mockB2VerifiedLargePdf = (sizeBytes = 12 * 1024 * 1024) => {
+        s3.send = async (command) => {
+          const cmdName = command?.constructor?.name;
+          if (cmdName === 'HeadObjectCommand') {
+            return { ContentLength: sizeBytes };
+          }
+          if (cmdName === 'GetObjectCommand') {
+            async function* streamGen() {
+              yield Buffer.from('%PDF-');
+            }
+            return { Body: streamGen() };
+          }
+          return {};
+        };
+      };
+
+      it('MAX_BULK_PYQ_COUNT is capped at 5', () => {
+        assert.equal(MAX_BULK_PYQ_COUNT, 5);
+      });
+
+      it('registerStudentDirectPYQBatch registers multi-year large PDFs as pending student uploads and strips HTML', async () => {
+        mockB2VerifiedLargePdf(15 * 1024 * 1024); // 15 MB (> 3.4 MB)
+        PYQ.exists = async () => null;
+
+        const createdDocs = [];
+        PYQ.create = async (doc) => {
+          const created = { ...doc, _id: `pyq-${createdDocs.length + 1}` };
+          createdDocs.push(created);
+          return created;
+        };
+
+        const res = makeRes();
+        await registerStudentDirectPYQBatch(
+          {
+            firebaseUser: { uid: 'student-uid-42' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: [
+                {
+                  title: '<b>OS May 2023</b>',
+                  description: '<script>x</script>Regular exam',
+                  year: 2023,
+                  storageKey: `educrate/pyq/S4/2023/${safeSubj}/1_os_2023.pdf`,
+                },
+                {
+                  title: 'OS May 2024',
+                  description: '',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/2_os_2024.pdf`,
+                },
+              ],
+            },
+          },
+          res,
+          (e) => { if (e) throw e; }
+        );
+
+        assert.equal(res.statusCode, 201);
+        assert.equal(res.jsonData.uploadedCount, 2);
+        assert.equal(res.jsonData.failedCount, 0);
+        assert.equal(createdDocs.length, 2);
+        assert.equal(createdDocs[0].title, 'OS May 2023');
+        assert.equal(createdDocs[0].description, 'xRegular exam');
+        assert.equal(createdDocs[0].year, 2023);
+        assert.equal(createdDocs[0].status, 'pending');
+        assert.equal(createdDocs[0].uploadedByRole, 'student');
+        assert.equal(createdDocs[0].uploadedBy, 'student-uid-42');
+        assert.equal(createdDocs[0].fileSize, '15.00 MB');
+        assert.equal(createdDocs[1].year, 2024);
+        assert.equal(createdDocs[1].status, 'pending');
+      });
+
+      it('registerAdminDirectPYQBatch publishes large PYQ PDFs immediately as admin', async () => {
+        mockB2VerifiedLargePdf(20 * 1024 * 1024); // 20 MB
+        PYQ.exists = async () => null;
+
+        const createdDocs = [];
+        PYQ.create = async (doc) => {
+          const created = { ...doc, _id: `admin-pyq-${createdDocs.length + 1}` };
+          createdDocs.push(created);
+          return created;
+        };
+
+        const res = makeRes();
+        await registerAdminDirectPYQBatch(
+          {
+            user: { _id: 'admin-1', role: 'admin' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: [
+                {
+                  title: 'OS Supply 2024',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/1_os_supply.pdf`,
+                },
+              ],
+            },
+          },
+          res,
+          (e) => { if (e) throw e; }
+        );
+
+        assert.equal(res.statusCode, 201);
+        assert.equal(res.jsonData.uploadedCount, 1);
+        assert.equal(createdDocs[0].status, 'published');
+        assert.equal(createdDocs[0].uploadedByRole, 'admin');
+        assert.equal(createdDocs[0].uploadedBy, 'admin');
+        assert.equal(createdDocs[0].fileSize, '20.00 MB');
+      });
+
+      it('rejects > 5 items, cross-folder/year storageKeys, and duplicate storageKeys', async () => {
+        // > 5 items
+        const resTooMany = makeRes();
+        let errTooMany;
+        await registerStudentDirectPYQBatch(
+          {
+            firebaseUser: { uid: 'u1' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: Array.from({ length: 6 }, (_, i) => ({
+                title: `Paper ${i}`,
+                year: 2024,
+                storageKey: `educrate/pyq/S4/2024/${safeSubj}/${i}_p.pdf`,
+              })),
+            },
+          },
+          resTooMany,
+          (e) => { errTooMany = e; }
+        );
+        assert.equal(resTooMany.statusCode, 400);
+        assert.match(errTooMany.message, /between 1 and 5 PYQ PDFs/);
+
+        // Mismatched year in storageKey
+        const resWrongYear = makeRes();
+        let errWrongYear;
+        await registerStudentDirectPYQBatch(
+          {
+            firebaseUser: { uid: 'u1' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: [
+                {
+                  title: 'Paper 1',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2023/${safeSubj}/1_p.pdf`,
+                },
+              ],
+            },
+          },
+          resWrongYear,
+          (e) => { errWrongYear = e; }
+        );
+        assert.equal(resWrongYear.statusCode, 400);
+        assert.match(errWrongYear.message, /Invalid storage key/);
+
+        // Duplicate storageKey in batch
+        const resDup = makeRes();
+        let errDup;
+        await registerStudentDirectPYQBatch(
+          {
+            firebaseUser: { uid: 'u1' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: [
+                {
+                  title: 'Paper 1',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/dup.pdf`,
+                },
+                {
+                  title: 'Paper 2',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/dup.pdf`,
+                },
+              ],
+            },
+          },
+          resDup,
+          (e) => { errDup = e; }
+        );
+        assert.equal(resDup.statusCode, 400);
+        assert.match(errDup.message, /Duplicate storage keys/);
+      });
+
+      it('does not delete B2 object on 409 duplicate registration', async () => {
+        let deletedKeys = [];
+        s3.send = async (command) => {
+          const cmdName = command?.constructor?.name;
+          if (cmdName === 'HeadObjectCommand') return { ContentLength: 5 * 1024 * 1024 };
+          if (cmdName === 'GetObjectCommand') {
+            async function* streamGen() { yield Buffer.from('%PDF-'); }
+            return { Body: streamGen() };
+          }
+          if (cmdName === 'DeleteObjectCommand') {
+            deletedKeys.push(command.input?.Key);
+          }
+          return {};
+        };
+        PYQ.exists = async () => ({ _id: 'existing-pyq' });
+
+        const res = makeRes();
+        await registerStudentDirectPYQBatch(
+          {
+            firebaseUser: { uid: 'u1' },
+            body: {
+              semester: 'S4',
+              subject: validSubject,
+              items: [
+                {
+                  title: 'Already Registered',
+                  year: 2024,
+                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/existing.pdf`,
+                },
+              ],
+            },
+          },
+          res,
+          (e) => { if (e) throw e; }
+        );
+
+        assert.equal(res.statusCode, 400);
+        assert.equal(deletedKeys.length, 0);
       });
     });
   });

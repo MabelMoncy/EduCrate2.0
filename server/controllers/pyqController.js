@@ -3,7 +3,7 @@ import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { validatePdfMagicBytes, MAX_UPLOAD_BYTES } from '../middlewares/uploadMiddleware.js';
-import { VALID_SEMESTERS } from '../lib/semesterData.js';
+import { SEMESTER_SUBJECTS, VALID_SEMESTERS } from '../lib/semesterData.js';
 import { scanBuffer } from '../lib/virusScanner.js';
 import {
   uploadPdfWithThumbnail,
@@ -18,6 +18,52 @@ import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
 const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
+
+export const MAX_BULK_PYQ_COUNT = 5;
+const MIN_PYQ_YEAR = 2000;
+const MAX_PYQ_YEAR = 2100;
+
+const makeBadRequestError = (message) => {
+  const err = new Error(message);
+  err.statusCode = 400;
+  return err;
+};
+
+const parseValidatedPyqYear = (rawYear) => {
+  const parsed = Number.parseInt(String(rawYear ?? ''), 10);
+  if (!Number.isInteger(parsed) || parsed < MIN_PYQ_YEAR || parsed > MAX_PYQ_YEAR) {
+    throw makeBadRequestError(`Valid year (${MIN_PYQ_YEAR}–${MAX_PYQ_YEAR}) is required`);
+  }
+  return parsed;
+};
+
+const resolveValidatedPyqTarget = (semester, subject) => {
+  const matchedSemester =
+    typeof semester === 'string'
+      ? VALID_SEMESTERS.find((s) => s === semester)
+      : undefined;
+
+  if (!matchedSemester) {
+    throw makeBadRequestError(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
+  }
+
+  if (!subject || typeof subject !== 'string' || !subject.trim()) {
+    throw makeBadRequestError('Subject is required');
+  }
+
+  const configuredSubjects = SEMESTER_SUBJECTS[matchedSemester];
+  if (Array.isArray(configuredSubjects) && configuredSubjects.length > 0) {
+    const matchedSubject = configuredSubjects.find((s) => s === subject);
+    if (!matchedSubject) {
+      throw makeBadRequestError(
+        `Invalid subject for ${matchedSemester}. Must be one of the predefined subjects.`
+      );
+    }
+    return { matchedSemester, matchedSubject };
+  }
+
+  return { matchedSemester, matchedSubject: subject.trim() };
+};
 
 
 
@@ -257,6 +303,200 @@ export const registerAdminDirectPYQ = async (req, res, next) => {
     next(error);
   }
 };
+
+const validateDirectPYQBatchPayload = (body) => {
+  const { semester, subject, year: batchYear, items } = body || {};
+  const { matchedSemester, matchedSubject } = resolveValidatedPyqTarget(semester, subject);
+
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BULK_PYQ_COUNT) {
+    throw makeBadRequestError(
+      `You can bulk upload between 1 and ${MAX_BULK_PYQ_COUNT} PYQ PDFs at a time`
+    );
+  }
+
+  const safeSubject = sanitise(matchedSubject);
+  const seenKeys = new Set();
+  const itemCount = Math.min(items.length, MAX_BULK_PYQ_COUNT);
+  const normalizedItems = [];
+
+  for (let idx = 0; idx < itemCount; idx += 1) {
+    const entry = items[idx];
+    if (!entry || typeof entry !== 'object') {
+      throw makeBadRequestError(`Invalid PYQ item at position ${idx + 1}`);
+    }
+
+    const parsedYear = parseValidatedPyqYear(entry.year ?? batchYear);
+    const expectedPrefix = `educrate/pyq/${matchedSemester}/${parsedYear}/${safeSubject}/`;
+    const key = entry.storageKey;
+
+    if (
+      !key ||
+      typeof key !== 'string' ||
+      key.includes('..') ||
+      !key.startsWith(expectedPrefix) ||
+      !key.endsWith('.pdf')
+    ) {
+      throw makeBadRequestError(
+        'Invalid storage key for selected semester, subject, and year'
+      );
+    }
+
+    if (seenKeys.has(key)) {
+      throw makeBadRequestError('Duplicate storage keys are not allowed in a batch');
+    }
+    seenKeys.add(key);
+
+    normalizedItems.push({
+      title: entry.title,
+      description: entry.description,
+      year: parsedYear,
+      storageKey: key,
+    });
+  }
+
+  return {
+    semester: matchedSemester,
+    subject: matchedSubject,
+    normalizedItems,
+  };
+};
+
+const saveDirectBatchPYQ = async ({
+  item,
+  semester,
+  subject,
+  uploadedBy,
+  uploadedByRole,
+  status,
+}) => {
+  if (!item.title || typeof item.title !== 'string' || !item.title.trim()) {
+    throw makeBadRequestError('Title is required');
+  }
+  const cleanTitle = stripHtml(item.title.trim()).substring(0, 200);
+  if (!cleanTitle.trim()) {
+    throw makeBadRequestError('Title is required');
+  }
+  const cleanDescription =
+    typeof item.description === 'string' && item.description.trim()
+      ? stripHtml(item.description.trim()).substring(0, 1000)
+      : '';
+
+  const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
+
+  const existing = await PYQ.exists({ storageKey: { $eq: String(item.storageKey) } });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
+    const buffer = await getFileBuffer(item.storageKey);
+    await scanBuffer(buffer);
+  }
+
+  return PYQ.create({
+    title: cleanTitle,
+    description: cleanDescription,
+    semester,
+    subject,
+    year: item.year,
+    storageKey: item.storageKey,
+    thumbnailKey: null,
+    thumbnailUrl: null,
+    fileUrl: verified.fileUrl,
+    fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
+    uploadedBy,
+    uploadedByRole,
+    status,
+  });
+};
+
+const processDirectPYQBatch = async (
+  req,
+  res,
+  next,
+  { uploadedBy, uploadedByRole, status, shouldClearCache }
+) => {
+  try {
+    const { semester, subject, normalizedItems } = validateDirectPYQBatchPayload(req.body);
+    const pyqs = [];
+    const results = [];
+    const batchSize = Math.min(normalizedItems.length, MAX_BULK_PYQ_COUNT);
+
+    for (let idx = 0; idx < batchSize; idx += 1) {
+      const item = normalizedItems[idx];
+      try {
+        const pyq = await saveDirectBatchPYQ({
+          item,
+          semester,
+          subject,
+          uploadedBy,
+          uploadedByRole,
+          status,
+        });
+        pyqs.push(pyq);
+        results.push({ index: idx, status: 'fulfilled', pyq });
+      } catch (itemErr) {
+        if (itemErr.statusCode !== 409) {
+          await deleteStorageAsset(item.storageKey, null);
+        }
+        results.push({
+          index: idx,
+          status: 'rejected',
+          message: itemErr.message || 'Failed to register uploaded PYQ',
+        });
+      }
+    }
+
+    if (pyqs.length > 0 && shouldClearCache) {
+      clearCache('/pyq');
+    }
+
+    const failedCount = results.length - pyqs.length;
+    if (pyqs.length === 0) {
+      return res.status(400).json({
+        message: results[0]?.message || 'Bulk PYQ upload failed',
+        pyqs: [],
+        results,
+        uploadedCount: 0,
+        failedCount,
+      });
+    }
+
+    return res.status(failedCount > 0 ? 207 : 201).json({
+      pyqs,
+      results,
+      uploadedCount: pyqs.length,
+      failedCount,
+    });
+  } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
+    next(error);
+  }
+};
+
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as a student (1–5 PDFs, up to 30 MB each)
+// @route   POST /api/pyq/direct-batch
+// @access  Authenticated Student (protectUser)
+export const registerStudentDirectPYQBatch = async (req, res, next) =>
+  processDirectPYQBatch(req, res, next, {
+    uploadedBy: req.firebaseUser.uid,
+    uploadedByRole: 'student',
+    status: 'pending',
+    shouldClearCache: false,
+  });
+
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as an admin (1–5 PDFs, up to 30 MB each)
+// @route   POST /api/pyq/admin/direct-batch
+// @access  Authenticated Admin (protectAdmin)
+export const registerAdminDirectPYQBatch = async (req, res, next) =>
+  processDirectPYQBatch(req, res, next, {
+    uploadedBy: 'admin',
+    uploadedByRole: 'admin',
+    status: 'published',
+    shouldClearCache: true,
+  });
 
 // @desc    Get all PYQs
 // @route   GET /api/pyq
