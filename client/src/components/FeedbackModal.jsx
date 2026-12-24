@@ -90,6 +90,9 @@ const inputCls =
   'placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface ' +
   'focus:ring-1 focus:ring-primary/30 transition-colors';
 
+const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY;
+
 // ── Main component ──────────────────────────────────────────────────────────
 export default function FeedbackModal({ isOpen, onClose }) {
   const [name,     setName]     = useState('');
@@ -111,22 +114,39 @@ export default function FeedbackModal({ isOpen, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!message.trim() || status === 'loading') return;
+
+    // Honeypot check for bots
+    if (e.currentTarget.elements.botcheck?.checked) {
+      setStatus('success');
+      setTimeout(handleClose, 3000);
+      return;
+    }
+
+    if (!WEB3FORMS_KEY) {
+      setStatus('error');
+      setErrorMsg('Feedback service is temporarily unavailable.');
+      return;
+    }
+
     setStatus('loading'); setErrorMsg('');
 
-    const payload  = {
-      name:     name.trim()  || 'Anonymous',
-      email:    email.trim() || 'no-reply@educrate.live',
-      category: category     || 'other',
-      message:  message.trim(),
+    const categoryLabel = CATEGORIES.find((c) => c.value === category)?.label || 'General enquiry';
+    const payload = {
+      access_key: WEB3FORMS_KEY,
+      subject:    `[EduCrate Feedback] ${categoryLabel}`,
+      name:       name.trim()  || 'Anonymous',
+      email:      email.trim() || 'no-reply@educrate.live',
+      message:    message.trim(),
+      botcheck:   false,
     };
 
     try {
-      const res  = await fetch('/api/feedback', {
+      const res  = await fetch(WEB3FORMS_ENDPOINT, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body:    JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         setStatus('success');
         setTimeout(handleClose, 3000);
