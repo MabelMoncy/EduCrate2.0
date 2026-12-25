@@ -218,6 +218,11 @@ export const uploadResource = async (formData) => {
   if (rawFile) {
     const { watermarkPdfFile } = await import('./pdfWatermark');
     file = await watermarkPdfFile(rawFile);
+    if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+      throw new Error(
+        `Processed PDF exceeds the ${Math.round(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024))} MB size limit.`
+      );
+    }
     formData.set('file', file);
   }
 
@@ -723,6 +728,11 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
   if (rawFile) {
     const { watermarkPdfFile } = await import('./pdfWatermark');
     file = await watermarkPdfFile(rawFile);
+    if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+      throw new Error(
+        `Processed PDF exceeds the ${Math.round(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024))} MB size limit.`
+      );
+    }
     formData.set('file', file);
   }
 
