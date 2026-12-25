@@ -398,9 +398,16 @@ export default function Dashboard() {
                         {item.isPinned && <Pin size={13} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />}
                         <span className="truncate">{item.title}</span>
                       </h3>
-                      <p className="text-xs text-textMuted truncate tabular-nums">
-                        {item.subject}{item.year ? ` (${item.year})` : ''} • {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
-                      </p>
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                        {item.semester && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-canvas border border-border text-textSecondary tabular-nums shrink-0">
+                            {item.semester}
+                          </span>
+                        )}
+                        <p className="text-xs text-textMuted truncate tabular-nums">
+                          {item.subject}{item.year ? ` (${item.year})` : ''} • {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
+                        </p>
+                      </div>
                     </button>
                     <button
                       type="button"

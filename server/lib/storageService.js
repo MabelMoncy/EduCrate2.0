@@ -2,7 +2,8 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
-  HeadObjectCommand
+  HeadObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3, B2_BUCKET } from '../config/s3.js';
@@ -299,5 +300,72 @@ export async function deleteStorageAsset(storageKey, thumbnailKey) {
       console.error('[storageService] Failed to delete thumbnail from B2:', err.message);
     }
   }
+}
+
+/**
+ * Lists all objects in the Backblaze B2 bucket to compute exact storage usage.
+ *
+ * @returns {Promise<{
+ *   totalBytes: number,
+ *   totalObjects: number,
+ *   pdfCount: number,
+ *   pdfBytes: number,
+ *   thumbnailCount: number,
+ *   thumbnailBytes: number,
+ *   otherCount: number,
+ *   otherBytes: number,
+ * }>}
+ */
+export async function getBucketStorageStats() {
+  let continuationToken;
+  let totalBytes = 0;
+  let totalObjects = 0;
+  let pdfCount = 0;
+  let pdfBytes = 0;
+  let thumbnailCount = 0;
+  let thumbnailBytes = 0;
+  let otherCount = 0;
+  let otherBytes = 0;
+
+  do {
+    const response = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: B2_BUCKET,
+        ContinuationToken: continuationToken,
+      })
+    );
+
+    const contents = response.Contents || [];
+    for (const obj of contents) {
+      const size = Number(obj.Size) || 0;
+      const key = obj.Key || '';
+      totalBytes += size;
+      totalObjects += 1;
+
+      if (key.endsWith('.pdf')) {
+        pdfCount += 1;
+        pdfBytes += size;
+      } else if (key.endsWith('.webp')) {
+        thumbnailCount += 1;
+        thumbnailBytes += size;
+      } else {
+        otherCount += 1;
+        otherBytes += size;
+      }
+    }
+
+    continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  return {
+    totalBytes,
+    totalObjects,
+    pdfCount,
+    pdfBytes,
+    thumbnailCount,
+    thumbnailBytes,
+    otherCount,
+    otherBytes,
+  };
 }
 

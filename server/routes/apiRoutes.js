@@ -38,11 +38,13 @@ import {
   getMyPYQUploads,
   approvePYQ,
   rejectPYQ,
+  updatePYQPin,
 } from '../controllers/pyqController.js';
 import { getMyNotifications, markNotificationRead } from '../controllers/notificationController.js';
 import { triggerCleanup } from '../controllers/cronController.js';
 import { submitFeedback } from '../controllers/feedbackController.js';
 import { updateMyProfile } from '../controllers/studentController.js';
+import { getAdminStorageStats } from '../controllers/adminController.js';
 
 const router = express.Router();
 
@@ -134,6 +136,7 @@ router.post('/pyq/admin/direct-batch', uploadRateLimit, protectAdmin, registerAd
 router.get('/pyq/pending', protectAdmin, getPendingPYQs);
 router.patch('/pyq/:id/approve', protectAdmin, approvePYQ);
 router.patch('/pyq/:id/reject', protectAdmin, rejectPYQ);
+router.patch('/pyq/:id/pin', protectAdmin, updatePYQPin);
 router.delete('/pyq/:id', protectAdminOrUser, deletePYQ);
 router.get('/pyq/:id/view-url', protectAdminOrUser, getPYQViewUrl);
 router.get('/pyq/:id/stream', protectAdminOrUser, streamPYQFile);
@@ -147,6 +150,9 @@ router.get('/pyqs/me/uploads', protectUser, getMyPYQUploads);
 // ── Notification Routes ────────────────────────────────────────────────────
 router.get('/students/me/notifications', protectUser, getMyNotifications);
 router.patch('/students/me/notifications/:id/read', protectUser, markNotificationRead);
+
+// ── Admin Stats Routes ─────────────────────────────────────────────────────
+router.get('/admin/storage-stats', protectAdmin, getAdminStorageStats);
 
 // ── Cron & Automated Maintenance Routes ──────────────────────────────────
 router.route('/cron/cleanup')

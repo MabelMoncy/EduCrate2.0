@@ -53,6 +53,10 @@ const pyqSchema = mongoose.Schema(
       enum: ['pending', 'published', 'rejected'],
       default: 'pending',
     },
+    isPinned: {
+      type: Boolean,
+      default: false,
+    },
     isDeleted: {
       type: Boolean,
       default: false,
@@ -64,8 +68,8 @@ const pyqSchema = mongoose.Schema(
   }
 );
 
-pyqSchema.index({ isDeleted: 1, status: 1, semester: 1, year: -1 });
-pyqSchema.index({ status: 1, isDeleted: 1, createdAt: -1 });
+pyqSchema.index({ isDeleted: 1, status: 1, isPinned: -1, semester: 1, year: -1 });
+pyqSchema.index({ status: 1, isDeleted: 1, isPinned: -1, createdAt: -1 });
 pyqSchema.index({ uploadedBy: 1, isDeleted: 1, createdAt: -1 });
 
 const PYQ = mongoose.model('PYQ', pyqSchema);

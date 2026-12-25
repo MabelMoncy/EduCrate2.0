@@ -532,6 +532,22 @@ export const updateResourcePin = async (id, isPinned) => {
   return response.json();
 };
 
+export const updatePYQPin = async (id, isPinned) => {
+  const response = await fetch(`${API_URL}/pyq/${id}/pin`, {
+    method: 'PATCH',
+    headers: await jsonHeaders({ csrf: true, auth: false }),
+    credentials: 'include',
+    body: JSON.stringify({ isPinned }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Could not update PYQ. Please try again.');
+  }
+
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
+  return response.json();
+};
+
 export const getResourceFileUrl = async (id, { attachment = false } = {}) => {
   const queryParams = new URLSearchParams();
   if (attachment) queryParams.set('attachment', 'true');
@@ -1136,4 +1152,19 @@ export const submitFeedback = async (payload) => {
     throw new Error(data.message || data.error || 'Something went wrong. Please try again later.');
   }
   return data;
+};
+
+export const getAdminStorageStats = async ({ refresh = false } = {}) => {
+  const query = refresh ? '?refresh=true' : '';
+  const response = await fetch(`${API_URL}/admin/storage-stats${query}`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const message = await extractErrorMessage(response, 'Failed to load storage statistics.');
+    throw new Error(message);
+  }
+
+  return response.json();
 };

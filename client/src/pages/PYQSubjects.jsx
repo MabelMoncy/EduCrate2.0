@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { ArrowRight, Loader2, FileText, Plus, Eye, X } from 'lucide-react';
+import { ArrowRight, Loader2, FileText, Plus, Eye, X, Pin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
@@ -171,9 +171,16 @@ export default function PYQSubjects() {
                     <FileText size={20} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h4 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
-                      {pyq.title}
-                    </h4>
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
+                        {pyq.title}
+                      </h4>
+                      {pyq.isPinned && (
+                        <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[10px] font-semibold border border-amber-500/20">
+                          <Pin size={10} /> Pinned
+                        </span>
+                      )}
+                    </div>
                     <span className="inline-block text-[11px] font-medium text-primaryText mt-1 truncate max-w-full">
                       {pyq.subject}
                     </span>
