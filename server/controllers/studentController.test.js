@@ -230,27 +230,27 @@ describe('studentController — profile, security & data lifecycle', () => {
     assert.match(res.jsonData.message, /signed out/i);
   });
 
-  it('deleteMyAccount rejects missing DELETE confirmation and stale auth_time', async () => {
+  it('deleteMyAccount rejects invalid uploadAction and stale auth_time', async () => {
     const res1 = makeRes();
     let err1;
     await deleteMyAccount(
       {
         student: { _id: 's1', firebaseUid: 'uid-1' },
         firebaseUser: { uid: 'uid-1', auth_time: Math.floor(Date.now() / 1000) },
-        body: { confirmation: 'WRONG' },
+        body: { uploadAction: 'invalid-action' },
       },
       res1,
       (e) => { err1 = e; }
     );
     assert.equal(res1.statusCode, 400);
-    assert.match(err1.message, /DELETE/);
+    assert.match(err1.message, /Invalid upload handling option/);
 
     const res2 = makeRes();
     await deleteMyAccount(
       {
         student: { _id: 's1', firebaseUid: 'uid-1' },
         firebaseUser: { uid: 'uid-1', auth_time: Math.floor(Date.now() / 1000) - 600 },
-        body: { confirmation: 'DELETE', uploadAction: 'anonymize' },
+        body: { uploadAction: 'anonymize' },
       },
       res2,
       (e) => { if (e) throw e; }

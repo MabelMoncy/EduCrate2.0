@@ -315,11 +315,8 @@ const uploadResource = async (req, res, next) => {
       throw new Error(scanErr.message);
     }
 
-    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
-    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
-
     // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
-    await assertNotStudentPYQ(file.buffer, isAdminUpload);
+    await assertNotStudentPYQ(file.buffer, Boolean(req.user));
 
     // ── 6. File size guard ────────────────────────────────────────────────────
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -342,6 +339,9 @@ const uploadResource = async (req, res, next) => {
       res.status(500);
       throw new Error('File upload to storage failed. Please try again.');
     }
+
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
 
     // ── 9. Persist metadata in MongoDB ───────────────────────────────────────
     const resource = await Resource.create({
@@ -399,21 +399,22 @@ const registerDirectResource = async (req, res, next) => {
       throw new Error('This file has already been registered');
     }
 
-    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
-    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
-
-    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isAdminUpload;
+    const isVerifiedAdmin = Boolean(req.user);
+    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isVerifiedAdmin;
     if (needsBufferCheck) {
       try {
         const buffer = await getFileBuffer(storageKey);
         await scanBuffer(buffer);
-        await assertNotStudentPYQ(buffer, isAdminUpload);
+        await assertNotStudentPYQ(buffer, isVerifiedAdmin);
       } catch (checkErr) {
         await deleteStorageAsset(storageKey, null);
         res.status(checkErr.statusCode || 400);
         throw new Error(checkErr.message);
       }
     }
+
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = isVerifiedAdmin && requestedAdminMode;
 
     const resource = await Resource.create({
       title: meta.cleanTitle,
@@ -950,9 +951,9 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
 const registerDirectResourcesBatch = async (req, res, next) => {
   try {
     const { semester, subject, normalizedItems } = validateDirectBatchPayload(req.body);
+    const isVerifiedAdmin = Boolean(req.user);
     const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
-    const isAdmin = Boolean(req.user) && requestedAdminMode;
-    const uploadedBy = isAdmin
+    const uploadedBy = isVerifiedAdmin && requestedAdminMode
       ? 'admin'
       : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated');
 
@@ -967,7 +968,7 @@ const registerDirectResourcesBatch = async (req, res, next) => {
           item,
           semester,
           subject,
-          isAdmin,
+          isAdmin: isVerifiedAdmin,
           uploadedBy,
         });
         resources.push(resource);

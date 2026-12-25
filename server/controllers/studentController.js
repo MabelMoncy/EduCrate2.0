@@ -232,12 +232,7 @@ export const deleteMyAccount = async (req, res, next) => {
       throw new Error('Not authorized');
     }
 
-    const { uploadAction = 'anonymize', confirmation } = req.body || {};
-
-    if (confirmation !== 'DELETE') {
-      res.status(400);
-      throw new Error('Please type DELETE to confirm permanent account deletion.');
-    }
+    const { uploadAction = 'anonymize' } = req.body || {};
 
     if (uploadAction !== 'anonymize' && uploadAction !== 'delete') {
       res.status(400);
