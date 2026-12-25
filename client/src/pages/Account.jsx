@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
+import SemesterUploadModal from '../components/SemesterUploadModal';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import usePageMeta from '../hooks/usePageMeta';
 import {
@@ -86,6 +87,7 @@ export default function Account() {
   const [contribFilter, setContribFilter] = useState('all'); // 'all' | 'pyq' | 'note'
 
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showNotesUploadModal, setShowNotesUploadModal] = useState(false);
   const [resubmitPyq, setResubmitPyq] = useState(null);
   const [previewPYQ, setPreviewPYQ] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
@@ -734,17 +736,27 @@ export default function Account() {
                     ))}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResubmitPyq(null);
-                      setShowUploadModal(true);
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors self-start sm:self-auto"
-                  >
-                    <UploadCloud size={15} />
-                    Upload PYQ
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setShowNotesUploadModal(true)}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-surfaceElevated hover:bg-border/60 text-foreground border border-border text-xs font-semibold transition-colors"
+                    >
+                      <BookOpen size={15} />
+                      Upload Notes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResubmitPyq(null);
+                        setShowUploadModal(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors"
+                    >
+                      <UploadCloud size={15} />
+                      Upload PYQ
+                    </button>
+                  </div>
                 </div>
 
                 <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
@@ -760,13 +772,27 @@ export default function Account() {
                       <p className="text-xs mt-1 mb-4">
                         Share lecture notes or question papers to help fellow KTU students.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setShowUploadModal(true)}
-                        className="px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors"
-                      >
-                        Upload PYQ
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowNotesUploadModal(true)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surfaceElevated hover:bg-border/60 text-foreground border border-border text-xs font-semibold transition-colors"
+                        >
+                          <BookOpen size={14} />
+                          Upload Notes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResubmitPyq(null);
+                            setShowUploadModal(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors"
+                        >
+                          <UploadCloud size={14} />
+                          Upload PYQ
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="divide-y divide-border">
@@ -1071,10 +1097,23 @@ export default function Account() {
       {showUploadModal && (
         <PYQUploadModal
           initialData={resubmitPyq}
+          defaultSemester={profileForm.currentSemester || 'S1'}
           onClose={() => {
             setShowUploadModal(false);
             setResubmitPyq(null);
           }}
+          onSuccess={fetchContributions}
+        />
+      )}
+
+      {showNotesUploadModal && (
+        <SemesterUploadModal
+          isOpen={showNotesUploadModal}
+          semester={profileForm.currentSemester || 'S1'}
+          uploadType="notes"
+          allowSemesterSelect={true}
+          isAdmin={false}
+          onClose={() => setShowNotesUploadModal(false)}
           onSuccess={fetchContributions}
         />
       )}
