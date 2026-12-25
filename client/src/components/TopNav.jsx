@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
-import { LogIn, LogOut, Menu, Moon, Search, ShieldAlert, Sun, X, User } from 'lucide-react';
+import { FileQuestion, FileText, Loader2, LogIn, LogOut, Menu, Moon, Search, ShieldAlert, Sun, X, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { getPYQs, getResources } from '../lib/api';
 import NotificationBell from './NotificationBell';
+import PDFPreviewModal from './PDFPreviewModal';
+import PYQViewerModal from './PYQViewerModal';
 
 export default function TopNav({ onMenuClick }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -11,6 +14,11 @@ export default function TopNav({ onMenuClick }) {
   const navigate = useNavigate();
   const searchValue = searchParams.get('q') || '';
   const [inputValue, setInputValue] = useState(searchValue);
+  const [mobileSuggestionsOpen, setMobileSuggestionsOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState(null);
+  const mobileSearchRef = useRef(null);
   const debounceTimerRef = useRef(null);
   const {
     firebaseUser,
@@ -33,6 +41,67 @@ export default function TopNav({ onMenuClick }) {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (mobileSearchRef.current && !mobileSearchRef.current.contains(event.target)) {
+        setMobileSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const q = inputValue.trim();
+    if (!q || !mobileSuggestionsOpen) {
+      if (!q) {
+        setSuggestions([]);
+        setSuggestionsLoading(false);
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        setSuggestionsLoading(true);
+        const [notesData, pyqsData] = await Promise.all([
+          getResources({ search: q, limit: 6 }, { signal: controller.signal }),
+          getPYQs({ search: q, limit: 6 }, { signal: controller.signal }),
+        ]);
+        if (controller.signal.aborted) return;
+
+        const notesList = (Array.isArray(notesData) ? notesData : (notesData?.resources || [])).map((item) => ({
+          ...item,
+          _kind: 'notes',
+        }));
+        const pyqList = (Array.isArray(pyqsData) ? pyqsData : (pyqsData?.pyqs || [])).map((item) => ({
+          ...item,
+          _kind: 'pyq',
+        }));
+
+        setSuggestions([...notesList, ...pyqList].slice(0, 10));
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          setSuggestions([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSuggestionsLoading(false);
+        }
+      }
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [inputValue, mobileSuggestionsOpen]);
 
   const commitSearch = (value) => {
     const nextParams = new URLSearchParams(location.pathname === '/' ? searchParams : '');
@@ -68,9 +137,24 @@ export default function TopNav({ onMenuClick }) {
   const clearSearch = () => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     setInputValue('');
+    setSuggestions([]);
+    setMobileSuggestionsOpen(false);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('q');
     setSearchParams(nextParams);
+  };
+
+  const handleSelectSuggestion = (item) => {
+    const isPyq = item._kind === 'pyq';
+    setMobileSuggestionsOpen(false);
+    if (!isSignedIn) {
+      openSignInPrompt({
+        reason: 'preview',
+        afterSignIn: () => setPreviewTarget({ item, isPyq }),
+      });
+      return;
+    }
+    setPreviewTarget({ item, isPyq });
   };
 
   const handleSignIn = () => openSignInPrompt({ reason: 'welcome' });
@@ -175,15 +259,29 @@ export default function TopNav({ onMenuClick }) {
       </nav>
 
       {/* Mobile Search Bar */}
-      <div className="px-3 pb-3 md:hidden">
+      <div className="px-3 pb-3 md:hidden" ref={mobileSearchRef}>
         <div className="relative">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-textMuted" />
           <input
             type="text"
             value={inputValue}
-            onChange={(e) => handleSearch(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
+            onFocus={() => setMobileSuggestionsOpen(true)}
+            onChange={(e) => {
+              setMobileSuggestionsOpen(true);
+              handleSearch(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setMobileSuggestionsOpen(false);
+                return;
+              }
+              if (e.key === 'Enter') {
+                setMobileSuggestionsOpen(false);
+              }
+              handleSearchKeyDown(e);
+            }}
             placeholder="Search notes, subjects, PYQs..."
+            aria-label="Search PDFs"
             className="w-full bg-canvas text-base sm:text-sm text-foreground placeholder:text-textMuted border border-border rounded-xl pl-9 pr-9 py-2 focus:outline-none focus:border-primary focus:bg-surface transition-colors"
           />
           {inputValue && (
@@ -196,8 +294,99 @@ export default function TopNav({ onMenuClick }) {
               <X size={15} />
             </button>
           )}
+
+          {/* Mobile PDF Suggestions Dropdown */}
+          {mobileSuggestionsOpen && inputValue.trim() && (
+            <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-border bg-surface shadow-xl overflow-hidden">
+              {suggestionsLoading ? (
+                <div className="flex items-center gap-2.5 p-3.5 text-xs text-textMuted">
+                  <Loader2 size={14} className="animate-spin text-primary" />
+                  Searching PDFs...
+                </div>
+              ) : suggestions.length > 0 ? (
+                <>
+                  <ul className="max-h-72 overflow-y-auto divide-y divide-border">
+                    {suggestions.map((item) => {
+                      const isPyq = item._kind === 'pyq';
+                      return (
+                        <li key={`${item._kind}-${item._id}`}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSuggestion(item)}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-surfaceElevated active:bg-surfaceElevated transition-colors"
+                          >
+                            <div
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                isPyq
+                                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                  : 'bg-primary/10 text-primaryText'
+                              }`}
+                            >
+                              {isPyq ? <FileQuestion size={15} /> : <FileText size={15} />}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-foreground truncate">
+                                {item.title}
+                              </p>
+                              <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                                {item.semester && (
+                                  <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-canvas border border-border text-textSecondary shrink-0">
+                                    {item.semester}
+                                  </span>
+                                )}
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0 ${
+                                    isPyq
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                      : 'bg-primary/10 text-primaryText'
+                                  }`}
+                                >
+                                  {isPyq ? `PYQ${item.year ? ` ${item.year}` : ''}` : 'Notes'}
+                                </span>
+                                <span className="text-[11px] text-textMuted truncate">
+                                  {item.subject}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSuggestionsOpen(false);
+                      commitSearch(inputValue);
+                    }}
+                    className="w-full border-t border-border bg-canvas px-3 py-2 text-xs font-semibold text-primaryText hover:bg-surfaceElevated transition-colors text-center"
+                  >
+                    View all results for &quot;{inputValue.trim()}&quot;
+                  </button>
+                </>
+              ) : (
+                <div className="p-3.5 text-xs text-textMuted text-center">
+                  No PDFs matched &quot;{inputValue.trim()}&quot;
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {previewTarget && (
+        previewTarget.isPyq ? (
+          <PYQViewerModal
+            pyq={previewTarget.item}
+            onClose={() => setPreviewTarget(null)}
+          />
+        ) : (
+          <PDFPreviewModal
+            resource={previewTarget.item}
+            onClose={() => setPreviewTarget(null)}
+          />
+        )
+      )}
     </header>
   );
 }
