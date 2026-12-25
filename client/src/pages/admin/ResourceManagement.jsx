@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, Loader2, Pin, PinOff, Plus, RefreshCw, Search, ServerCrash, Trash2 } from 'lucide-react';
+import { Eye, Loader2, Pin, PinOff, Plus, RefreshCw, ServerCrash, Trash2 } from 'lucide-react';
 import { deleteResource, getResources, updateResourcePin } from '../../lib/api';
+import { filterAdminItems, getAvailableSubjects, getAvailableYears } from '../../lib/adminFilters';
+import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
 import PDFPreviewModal from '../../components/PDFPreviewModal';
 import SemesterUploadModal from '../../components/SemesterUploadModal';
 
@@ -8,7 +10,7 @@ export default function ResourceManagement() {
   const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_ADMIN_FILTERS);
   const [busyId, setBusyId] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -29,15 +31,20 @@ export default function ResourceManagement() {
     fetchResources();
   }, []);
 
-  const filteredResources = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return resources;
-    return resources.filter(resource =>
-      [resource.title, resource.semester, resource.subject, resource.type]
-        .filter(Boolean)
-        .some(value => value.toLowerCase().includes(term))
-    );
-  }, [resources, search]);
+  const availableSubjects = useMemo(
+    () => getAvailableSubjects(resources, filters.semester),
+    [resources, filters.semester]
+  );
+
+  const availableYears = useMemo(
+    () => getAvailableYears(resources),
+    [resources]
+  );
+
+  const filteredResources = useMemo(
+    () => filterAdminItems(resources, filters),
+    [resources, filters]
+  );
 
   const handlePinToggle = async (resource) => {
     try {
@@ -74,16 +81,6 @@ export default function ResourceManagement() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Filter resources"
-              className="w-full rounded-xl bg-surface border border-border py-2.5 pl-10 pr-4 text-sm text-foreground outline-none transition-colors placeholder:text-textMuted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-64"
-            />
-          </div>
           <button
             type="button"
             onClick={fetchResources}
@@ -103,6 +100,19 @@ export default function ResourceManagement() {
           </button>
         </div>
       </div>
+
+      <AdminFilterBar
+        filters={filters}
+        onChange={setFilters}
+        onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
+        availableSubjects={availableSubjects}
+        availableYears={availableYears}
+        totalCount={resources.length}
+        filteredCount={filteredResources.length}
+        searchPlaceholder="Search notes by name, subject..."
+        yearLabel="Upload Year"
+        showPinFilter={true}
+      />
 
       {error && (
         <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">

@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useOutletContext } from 'react-router-dom';
 import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle, Pin, PinOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ, updatePYQPin } from '../../lib/api';
+import { filterAdminItems, getAvailableSubjects, getAvailableYears } from '../../lib/adminFilters';
+import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
 import PYQUploadModal from '../../components/PYQUploadModal';
 import PYQViewerModal from '../../components/PYQViewerModal';
 
@@ -18,8 +20,26 @@ export default function PYQManagement() {
   const [busyId, setBusyId] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewPyq, setPreviewPyq] = useState(null);
+  const [filters, setFilters] = useState(DEFAULT_ADMIN_FILTERS);
   const initialTab = searchParams.get('tab') === 'pending' ? 'pending' : 'published';
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  const currentTabItems = activeTab === 'published' ? pyqs : pendingPyqs;
+
+  const availableSubjects = useMemo(
+    () => getAvailableSubjects(currentTabItems, filters.semester),
+    [currentTabItems, filters.semester]
+  );
+
+  const availableYears = useMemo(
+    () => getAvailableYears(currentTabItems),
+    [currentTabItems]
+  );
+
+  const filteredPyqs = useMemo(
+    () => filterAdminItems(currentTabItems, filters),
+    [currentTabItems, filters]
+  );
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -149,16 +169,31 @@ export default function PYQManagement() {
         </div>
       )}
 
+      <AdminFilterBar
+        filters={filters}
+        onChange={setFilters}
+        onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
+        availableSubjects={availableSubjects}
+        availableYears={availableYears}
+        totalCount={currentTabItems.length}
+        filteredCount={filteredPyqs.length}
+        searchPlaceholder="Search PYQs by name, subject, year..."
+        yearLabel="Exam Year"
+        showPinFilter={activeTab === 'published'}
+        showUploaderFilter={true}
+        showYearSort={true}
+      />
+
       <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
         {loading ? (
           <div className="p-12 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-        ) : (activeTab === 'published' ? pyqs : pendingPyqs).length === 0 ? (
-          <div className="p-12 text-center text-textMuted">No PYQs found in this category.</div>
+        ) : filteredPyqs.length === 0 ? (
+          <div className="p-12 text-center text-textMuted">No PYQs found matching your filters.</div>
         ) : (
           <>
             {/* Mobile Card View */}
             <div className="divide-y divide-border md:hidden">
-              {(activeTab === 'published' ? pyqs : pendingPyqs).map(p => (
+              {filteredPyqs.map(p => (
                 <div key={p._id} className="p-4 space-y-3">
                   <div className="flex items-start gap-3">
                     <div className="p-2 rounded-lg bg-primary/10 text-primaryText shrink-0">
@@ -250,7 +285,7 @@ export default function PYQManagement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {(activeTab === 'published' ? pyqs : pendingPyqs).map(p => (
+                  {filteredPyqs.map(p => (
                     <tr key={p._id} className="hover:bg-surfaceElevated/60 transition-colors">
                       <td className="p-4">
                         <div className="flex items-center gap-3">
