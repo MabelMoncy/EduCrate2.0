@@ -268,7 +268,7 @@ const validateAndVerifyDirectPYQ = async (body) => {
   };
 };
 
-// @desc    Register a direct-to-B2 uploaded PYQ as a student (up to 30 MB)
+// @desc    Register a direct-to-B2 uploaded PYQ as a student (up to 50 MB)
 // @route   POST /api/pyq/direct
 // @access  Authenticated Student (protectUser)
 export const registerStudentDirectPYQ = async (req, res, next) => {
@@ -297,7 +297,7 @@ export const registerStudentDirectPYQ = async (req, res, next) => {
   }
 };
 
-// @desc    Register a direct-to-B2 uploaded PYQ as an admin (up to 30 MB)
+// @desc    Register a direct-to-B2 uploaded PYQ as an admin (up to 50 MB)
 // @route   POST /api/pyq/admin/direct
 // @access  Authenticated Admin (protectAdmin)
 export const registerAdminDirectPYQ = async (req, res, next) => {
@@ -498,7 +498,7 @@ const processDirectPYQBatch = async (
   }
 };
 
-// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as a student (1–5 PDFs, up to 30 MB each)
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as a student (1–5 PDFs, up to 50 MB each)
 // @route   POST /api/pyq/direct-batch
 // @access  Authenticated Student (protectUser)
 export const registerStudentDirectPYQBatch = async (req, res, next) =>
@@ -509,7 +509,7 @@ export const registerStudentDirectPYQBatch = async (req, res, next) =>
     shouldClearCache: false,
   });
 
-// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as an admin (1–5 PDFs, up to 30 MB each)
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as an admin (1–5 PDFs, up to 50 MB each)
 // @route   POST /api/pyq/admin/direct-batch
 // @access  Authenticated Admin (protectAdmin)
 export const registerAdminDirectPYQBatch = async (req, res, next) =>

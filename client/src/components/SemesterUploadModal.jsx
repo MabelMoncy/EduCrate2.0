@@ -15,7 +15,7 @@ import { uploadResource, uploadNotesBatch, MAX_BULK_NOTES_FILES } from '../lib/a
 import { deriveTitleFromFilename, getFileFingerprint } from '../lib/bulkNotesUtils';
 import { getSubjectsForSemester, VALID_SEMESTERS } from '../lib/semesterData';
 
-const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 30;
+const MAX_FILE_SIZE_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 50;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 let nextLocalFileId = 1;

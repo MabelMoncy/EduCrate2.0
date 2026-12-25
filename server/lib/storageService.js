@@ -136,12 +136,12 @@ export async function getSignedDownloadUrl(storageKey, expiresIn = 600, options 
   return getSignedUrl(s3, command, { expiresIn });
 }
 
-export const MAX_DIRECT_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB
+export const MAX_DIRECT_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 const VALID_STORAGE_KEY_REGEX = /^educrate\/[a-zA-Z0-9/_-]+\.pdf$/;
 
 /**
  * Generates a presigned S3 PutObject URL for direct browser-to-Backblaze B2 uploads.
- * Bypasses Vercel's 4.5 MB serverless request body limit for larger PDFs (up to 30 MB).
+ * Bypasses Vercel's 4.5 MB serverless request body limit for larger PDFs (up to 50 MB).
  */
 export async function getPresignedUploadUrl(storageKey, contentType = 'application/pdf', expiresIn = 300) {
   if (!storageKey || !VALID_STORAGE_KEY_REGEX.test(storageKey) || storageKey.includes('..')) {
