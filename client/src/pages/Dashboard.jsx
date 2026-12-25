@@ -45,12 +45,16 @@ export default function Dashboard() {
 
   const fetchSummaryData = useCallback(async (signal) => {
     try {
-      const [pinnedResData, pinnedPyqData, pyqData] = await Promise.all([
+      const [pinnedResData, pinnedPyqData, resSummary, pyqData] = await Promise.all([
         getResources({ isPinned: 'true', limit: 100 }, { signal }),
         getPYQs({ isPinned: 'true', limit: 100 }, { signal }),
+        getResourcesPaginated({ limit: 1 }, { signal }),
         getPYQs({ limit: 1 }, { signal }),
       ]);
       if (signal?.aborted) return;
+      if (typeof resSummary?.total === 'number') {
+        setTotalResourceCount(resSummary.total);
+      }
       setTotalPyqCount(
         typeof pyqData?.total === 'number'
           ? pyqData.total
@@ -102,7 +106,9 @@ export default function Dashboard() {
         );
         if (signal?.aborted) return;
         setRecentResources(recentsData.resources);
-        setTotalResourceCount(recentsData.total);
+        if (!searchTerm) {
+          setTotalResourceCount(recentsData.total);
+        }
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useOutletContext } from 'react-router-dom';
 import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle, Pin, PinOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ, updatePYQPin } from '../../lib/api';
+import { getAllPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ, updatePYQPin } from '../../lib/api';
 import { filterAdminItems, getAvailableSubjects, getAvailableYears } from '../../lib/adminFilters';
 import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
 import PYQUploadModal from '../../components/PYQUploadModal';
@@ -55,7 +55,7 @@ export default function PYQManagement() {
       setLoading(true);
       setError('');
       const [publishedData, pendingData] = await Promise.all([
-        getPYQs(),
+        getAllPYQs(),
         getPendingPYQs(),
       ]);
       setPyqs(Array.isArray(publishedData) ? publishedData : []);

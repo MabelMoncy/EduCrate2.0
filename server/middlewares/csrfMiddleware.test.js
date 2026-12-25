@@ -67,6 +67,18 @@ describe('csrfMiddleware', () => {
     assert.equal(nextError, undefined, 'No error should be passed for exempt path');
   });
 
+  it('should skip CSRF check for POST /api/auth/logout and POST /api/cron/cleanup', () => {
+    for (const exemptPath of ['/api/auth/logout', '/api/cron/cleanup']) {
+      const req = { method: 'POST', path: exemptPath, headers: {}, cookies: {} };
+      const res = mockRes();
+      let nextCalled = false;
+      let nextError = null;
+      csrfMiddleware(req, res, (err) => { nextCalled = true; nextError = err; });
+      assert.ok(nextCalled);
+      assert.equal(nextError, undefined);
+    }
+  });
+
   // ── Firebase Bearer token requests are exempt ────────────────────────────
 
   it('should skip CSRF check for requests with Authorization: Bearer header', () => {

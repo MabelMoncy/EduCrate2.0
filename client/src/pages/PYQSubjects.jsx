@@ -1,16 +1,22 @@
 import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
+import NotFound from './NotFound';
 import { ArrowRight, Loader2, FileText, Plus, Eye, X, Pin, Bookmark } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
-import { getPYQs, getMyPYQBookmarks, togglePYQBookmark } from '../lib/api';
+import { getAllPYQs, getMyPYQBookmarks, togglePYQBookmark } from '../lib/api';
+import { VALID_SEMESTERS } from '../lib/semesterData';
 import usePageMeta from '../hooks/usePageMeta';
 import Fuse from 'fuse.js';
 
 export default function PYQSubjects() {
   const { semId, year } = useParams();
+  const normalizedSemId = typeof semId === 'string' ? semId.toUpperCase() : '';
+  const isValidSem = VALID_SEMESTERS.includes(normalizedSemId);
+  const parsedYear = /^\d+$/.test(String(year || '')) ? Number.parseInt(year, 10) : NaN;
+  const isValidYear = Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100;
   const navigate = useNavigate();
   const { isSignedIn, firebaseUser, openSignInPrompt } = useAuth();
 
@@ -43,17 +49,20 @@ export default function PYQSubjects() {
   const [previewPYQ, setPreviewPYQ] = useState(null);
 
   const fetchPYQs = useCallback(async () => {
+    if (!isValidSem || !isValidYear) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const data = await getPYQs({ semester: semId, year });
-      // Fallback for pagination vs array
-      setPyqs(data.pyqs || data);
+      const data = await getAllPYQs({ semester: normalizedSemId, year: parsedYear });
+      setPyqs(Array.isArray(data) ? data : (data?.pyqs || []));
     } catch {
       setPyqs([]);
     } finally {
       setLoading(false);
     }
-  }, [semId, year]);
+  }, [normalizedSemId, parsedYear, isValidSem, isValidYear]);
 
   useEffect(() => {
     fetchPYQs();
@@ -105,7 +114,7 @@ export default function PYQSubjects() {
   }, [isSignedIn, openSignInPrompt, savedPyqIds]);
 
   const categories = useMemo(
-    () => ['All Subjects', ...new Set(pyqs.map(p => p.subject))].slice(0, 5),
+    () => ['All Subjects', ...new Set(pyqs.map((p) => p.subject).filter(Boolean))],
     [pyqs]
   );
 
@@ -134,6 +143,14 @@ export default function PYQSubjects() {
     }
     setPreviewPYQ(pyq);
   };
+
+  if (isValidSem && semId !== normalizedSemId) {
+    return <Navigate to={`/pyqs/${normalizedSemId}/${year}`} replace />;
+  }
+
+  if (!isValidSem || !isValidYear) {
+    return <NotFound />;
+  }
 
   return (
     <Layout>

@@ -1,6 +1,7 @@
 import React, { memo, useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Navigate, useParams, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import NotFound from './NotFound';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import SemesterUploadModal from '../components/SemesterUploadModal';
 import {
@@ -21,12 +22,12 @@ import {
 } from 'lucide-react';
 import {
   deleteResource,
+  getAllResources,
   getMyBookmarks,
   getResourceFileUrl,
-  getResources,
   toggleBookmark,
 } from '../lib/api';
-import { getSubjectsForSemester } from '../lib/semesterData';
+import { getSubjectsForSemester, VALID_SEMESTERS } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
 import usePageMeta from '../hooks/usePageMeta';
 
@@ -35,10 +36,12 @@ const TAB_NOTES = 'notes';
 
 export default function Semester() {
   const { id } = useParams();           // e.g. 'S4'
+  const normalizedId = typeof id === 'string' ? id.toUpperCase() : '';
+  const isValidSem = VALID_SEMESTERS.includes(normalizedId);
   const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt, firebaseUser } = useAuth();
 
-  const semesterNumber = id ? id.replace('S', '') : '';
+  const semesterNumber = normalizedId ? normalizedId.replace('S', '') : '';
   const semesterSchema = useMemo(
     () => ({
       '@context': 'https://schema.org',
@@ -57,7 +60,7 @@ export default function Semester() {
     path: `/semester/${id}`,
     schema: semesterSchema,
   });
-  const subjects = useMemo(() => getSubjectsForSemester(id), [id]);
+  const subjects = useMemo(() => getSubjectsForSemester(normalizedId), [normalizedId]);
   const hasSubjects = subjects.length > 0;
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -74,9 +77,10 @@ export default function Semester() {
   // ── Data fetching ──────────────────────────────────────────────────────────
 
   const fetchAllNotes = useCallback(async () => {
+    if (!isValidSem) return;
     setLoadingNotes(true);
     try {
-      const data = await getResources({ semester: id, type: TAB_NOTES });
+      const data = await getAllResources({ semester: normalizedId, type: TAB_NOTES });
       const grouped = {};
       subjects.forEach(subject => { grouped[subject] = []; });
       data.forEach(r => {
@@ -100,7 +104,7 @@ export default function Semester() {
     } finally {
       setLoadingNotes(false);
     }
-  }, [id, hasSubjects, subjects]);
+  }, [normalizedId, isValidSem, hasSubjects, subjects]);
 
   // Fetch on mount and whenever semester changes
   useEffect(() => {
@@ -114,7 +118,10 @@ export default function Semester() {
 
   const handlePreview = useCallback((resource) => {
     if (!isSignedIn) {
-      openSignInPrompt({ reason: 'preview' });
+      openSignInPrompt({
+        reason: 'preview',
+        afterSignIn: () => setPreviewResource(resource),
+      });
       return;
     }
     setPreviewResource(resource);
@@ -234,6 +241,14 @@ export default function Semester() {
       alert(err.message || 'Failed to delete. Please try again.');
     }
   }, []);
+
+  if (isValidSem && id !== normalizedId) {
+    return <Navigate to={`/semester/${normalizedId}`} replace />;
+  }
+
+  if (!isValidSem) {
+    return <NotFound />;
+  }
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (

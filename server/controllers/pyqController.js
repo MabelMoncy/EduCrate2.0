@@ -1,4 +1,5 @@
 import { pipeline } from 'node:stream';
+import mongoose from 'mongoose';
 import PYQ from '../models/PYQ.js';
 import Student from '../models/Student.js';
 import Notification from '../models/Notification.js';
@@ -33,9 +34,10 @@ const makeBadRequestError = (message) => {
 };
 
 const parseValidatedPyqYear = (rawYear) => {
-  const parsed = Number.parseInt(String(rawYear ?? ''), 10);
+  const str = String(rawYear ?? '').trim();
+  const parsed = /^\d+$/.test(str) ? Number.parseInt(str, 10) : NaN;
   if (!Number.isInteger(parsed) || parsed < MIN_PYQ_YEAR || parsed > MAX_PYQ_YEAR) {
-    throw makeBadRequestError(`Valid year (${MIN_PYQ_YEAR}–${MAX_PYQ_YEAR}) is required`);
+    throw makeBadRequestError(`Valid year is required (${MIN_PYQ_YEAR}–${MAX_PYQ_YEAR})`);
   }
   return parsed;
 };
@@ -70,12 +72,25 @@ const resolveValidatedPyqTarget = (semester, subject) => {
 
 
 
+const softDeleteReplacedRejectedPYQ = async (replacesId, ownerUid) => {
+  if (!replacesId || !ownerUid || ownerUid === 'admin') return;
+  if (typeof replacesId !== 'string' || !mongoose.isValidObjectId(replacesId)) return;
+  try {
+    await PYQ.updateOne(
+      { _id: replacesId, uploadedBy: ownerUid, status: 'rejected', isDeleted: false },
+      { $set: { isDeleted: true } }
+    );
+  } catch {
+    // Non-fatal: new submission is already saved
+  }
+};
+
 // @desc    Upload a new PYQ (Admin or Student)
 // @route   POST /api/pyq
 // @access  Admin or Student
 export const uploadPYQ = async (req, res, next) => {
   try {
-    const { title, description, semester, subject, year } = req.body;
+    const { title, description, semester, subject, year, replacesId } = req.body || {};
     const file = req.file;
 
     if (!file) {
@@ -95,15 +110,8 @@ export const uploadPYQ = async (req, res, next) => {
       res.status(400);
       throw new Error('Title, semester, subject, and year are required');
     }
-    const parsedYear = parseInt(year, 10);
-    if (isNaN(parsedYear)) {
-      res.status(400);
-      throw new Error('Valid year is required');
-    }
-    if (!VALID_SEMESTERS.includes(semester)) {
-      res.status(400);
-      throw new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
-    }
+    const parsedYear = parseValidatedPyqYear(year);
+    const { matchedSemester, matchedSubject } = resolveValidatedPyqTarget(semester, subject);
     const cleanTitle = stripHtml(title.trim()).substring(0, 200);
     const cleanDescription = typeof description === 'string' && description.trim()
       ? stripHtml(description.trim()).substring(0, 1000)
@@ -132,9 +140,9 @@ export const uploadPYQ = async (req, res, next) => {
       throw new Error(scanErr.message);
     }
 
-    const safeSubject = sanitise(subject);
+    const safeSubject = sanitise(matchedSubject);
     const safeName = sanitise(file.originalname.replace(/\.pdf$/i, '')).substring(0, 100);
-    const folder = `educrate/pyq/${semester}/${year}/${safeSubject}`;
+    const folder = `educrate/pyq/${matchedSemester}/${parsedYear}/${safeSubject}`;
     const publicId = `${Date.now()}_${safeName}`;
 
     let b2;
@@ -155,8 +163,8 @@ export const uploadPYQ = async (req, res, next) => {
     const pyq = await PYQ.create({
       title: cleanTitle,
       description: cleanDescription,
-      semester,
-      subject,
+      semester: matchedSemester,
+      subject: matchedSubject,
       year: parsedYear,
       storageKey: b2.storageKey,
       thumbnailKey: b2.thumbnailKey,
@@ -168,12 +176,17 @@ export const uploadPYQ = async (req, res, next) => {
       status,
     });
 
+    await softDeleteReplacedRejectedPYQ(replacesId, uid);
+
     if (isAdmin) {
       clearCache('/pyq');
     }
 
     res.status(201).json(pyq);
   } catch (error) {
+    if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
+      res.status(error.statusCode);
+    }
     next(error);
   }
 };
@@ -195,17 +208,8 @@ const validateAndVerifyDirectPYQ = async (body) => {
     err.statusCode = 400;
     throw err;
   }
-  const parsedYear = parseInt(year, 10);
-  if (isNaN(parsedYear)) {
-    const err = new Error('Valid year is required');
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!VALID_SEMESTERS.includes(semester)) {
-    const err = new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
-    err.statusCode = 400;
-    throw err;
-  }
+  const parsedYear = parseValidatedPyqYear(year);
+  const { matchedSemester, matchedSubject } = resolveValidatedPyqTarget(semester, subject);
 
   const cleanTitle = stripHtml(title.trim()).substring(0, 200);
   const cleanDescription = typeof description === 'string' && description.trim()
@@ -213,6 +217,20 @@ const validateAndVerifyDirectPYQ = async (body) => {
     : '';
   if (!cleanTitle.trim()) {
     const err = new Error('Title is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const safeSubject = sanitise(matchedSubject);
+  const expectedPrefix = `educrate/pyq/${matchedSemester}/${parsedYear}/${safeSubject}/`;
+  if (
+    !storageKey ||
+    typeof storageKey !== 'string' ||
+    storageKey.includes('..') ||
+    !storageKey.startsWith(expectedPrefix) ||
+    !storageKey.endsWith('.pdf')
+  ) {
+    const err = new Error('Invalid storage key for selected semester, subject, and year');
     err.statusCode = 400;
     throw err;
   }
@@ -241,8 +259,8 @@ const validateAndVerifyDirectPYQ = async (body) => {
   return {
     cleanTitle,
     cleanDescription,
-    semester,
-    subject,
+    semester: matchedSemester,
+    subject: matchedSubject,
     parsedYear,
     storageKey,
     fileUrl: verified.fileUrl,
@@ -271,6 +289,7 @@ export const registerStudentDirectPYQ = async (req, res, next) => {
       uploadedByRole: 'student',
       status: 'pending',
     });
+    await softDeleteReplacedRejectedPYQ(req.body?.replacesId, req.firebaseUser.uid);
     res.status(201).json(pyq);
   } catch (error) {
     if (error.statusCode) res.status(error.statusCode);
@@ -605,6 +624,14 @@ export const deletePYQ = async (req, res, next) => {
   }
 };
 
+const canAccessPYQDocument = (pyq, req) => {
+  const status = pyq.status || 'published';
+  if (status === 'published') return true;
+  if (req.user) return true;
+  if (req.firebaseUser && pyq.uploadedBy === req.firebaseUser.uid) return true;
+  return false;
+};
+
 // @desc    Get a signed Backblaze B2 URL for a PYQ
 // @route   GET /api/pyq/:id/view-url
 // @access  Authenticated User
@@ -616,6 +643,11 @@ export const getPYQViewUrl = async (req, res, next) => {
     if (!pyq || pyq.isDeleted || (!pyq.storageKey && !pyq.fileUrl)) {
       res.status(404);
       throw new Error('PYQ not found or missing file reference');
+    }
+
+    if (!canAccessPYQDocument(pyq, req)) {
+      res.status(403);
+      throw new Error('Not authorized to view this PYQ before approval');
     }
 
     const attachment = req.query.attachment === 'true';
@@ -641,6 +673,11 @@ export const streamPYQFile = async (req, res, next) => {
     if (!pyq || pyq.isDeleted) {
       res.status(404);
       throw new Error('PYQ not found');
+    }
+
+    if (!canAccessPYQDocument(pyq, req)) {
+      res.status(403);
+      throw new Error('Not authorized to view this PYQ before approval');
     }
 
     if (!pyq.storageKey) {
@@ -684,7 +721,9 @@ export const getMyPYQUploads = async (req, res, next) => {
     const pyqs = await PYQ.find({
       uploadedBy: req.firebaseUser.uid,
       isDeleted: false,
-    }).sort({ createdAt: -1 });
+    })
+      .select('-fileUrl')
+      .sort({ createdAt: -1 });
 
     res.json(pyqs);
   } catch (error) {
@@ -697,7 +736,9 @@ export const getMyPYQUploads = async (req, res, next) => {
 // @access  Admin
 export const getPendingPYQs = async (req, res, next) => {
   try {
-    const pyqs = await PYQ.find({ status: 'pending', isDeleted: false }).sort({ createdAt: -1 });
+    const pyqs = await PYQ.find({ status: 'pending', isDeleted: false })
+      .select('-fileUrl')
+      .sort({ createdAt: -1 });
     res.json(pyqs);
   } catch (error) {
     next(error);

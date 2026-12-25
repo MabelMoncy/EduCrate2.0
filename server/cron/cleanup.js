@@ -12,6 +12,7 @@
 import cron from 'node-cron';
 import Resource from '../models/Resource.js';
 import PYQ from '../models/PYQ.js';
+import Student from '../models/Student.js';
 import { deleteStorageAsset } from '../lib/storageService.js';
 
 export const cleanupSoftDeletedRecords = async () => {
@@ -25,12 +26,21 @@ export const cleanupSoftDeletedRecords = async () => {
     });
 
     let resourceCount = 0;
+    const purgedResourceIds = [];
     for (const resource of deletedResources) {
       if (resource.storageKey) {
         await deleteStorageAsset(resource.storageKey, resource.thumbnailKey);
       }
       await Resource.deleteOne({ _id: resource._id });
+      purgedResourceIds.push(resource._id);
       resourceCount++;
+    }
+
+    if (purgedResourceIds.length > 0) {
+      await Student.updateMany(
+        { savedResources: { $in: purgedResourceIds } },
+        { $pull: { savedResources: { $in: purgedResourceIds } } }
+      );
     }
 
     // ── PYQs ─────────────────────────────────────────────────────────────────
@@ -40,12 +50,21 @@ export const cleanupSoftDeletedRecords = async () => {
     });
 
     let pyqCount = 0;
+    const purgedPyqIds = [];
     for (const pyq of deletedPYQs) {
       if (pyq.storageKey) {
         await deleteStorageAsset(pyq.storageKey, pyq.thumbnailKey);
       }
       await PYQ.deleteOne({ _id: pyq._id });
+      purgedPyqIds.push(pyq._id);
       pyqCount++;
+    }
+
+    if (purgedPyqIds.length > 0) {
+      await Student.updateMany(
+        { savedPYQs: { $in: purgedPyqIds } },
+        { $pull: { savedPYQs: { $in: purgedPyqIds } } }
+      );
     }
     return { success: true, resourceCount, pyqCount };
 

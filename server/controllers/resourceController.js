@@ -315,8 +315,11 @@ const uploadResource = async (req, res, next) => {
       throw new Error(scanErr.message);
     }
 
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
+
     // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
-    await assertNotStudentPYQ(file.buffer, !!req.user);
+    await assertNotStudentPYQ(file.buffer, isAdminUpload);
 
     // ── 6. File size guard ────────────────────────────────────────────────────
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -353,7 +356,9 @@ const uploadResource = async (req, res, next) => {
       thumbnailUrl: b2.thumbnailUrl,
       fileType: 'pdf',
       fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
+      uploadedBy: isAdminUpload
+        ? 'admin'
+        : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated'),
     });
 
     // Clear cache to reflect new upload
@@ -373,6 +378,19 @@ const registerDirectResource = async (req, res, next) => {
     const { title, description, semester, subject, type: rawType, storageKey } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
 
+    const safeSubject = sanitise(meta.subject);
+    const expectedPrefix = `educrate/${meta.semester}/${meta.type}/${safeSubject}/`;
+    if (
+      !storageKey ||
+      typeof storageKey !== 'string' ||
+      storageKey.includes('..') ||
+      !storageKey.startsWith(expectedPrefix) ||
+      !storageKey.endsWith('.pdf')
+    ) {
+      res.status(400);
+      throw new Error('Invalid storage key for selected semester, type, and subject');
+    }
+
     const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
     const existing = await Resource.exists({ storageKey: { $eq: String(storageKey) } });
@@ -381,12 +399,15 @@ const registerDirectResource = async (req, res, next) => {
       throw new Error('This file has already been registered');
     }
 
-    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
+
+    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isAdminUpload;
     if (needsBufferCheck) {
       try {
         const buffer = await getFileBuffer(storageKey);
         await scanBuffer(buffer);
-        await assertNotStudentPYQ(buffer, !!req.user);
+        await assertNotStudentPYQ(buffer, isAdminUpload);
       } catch (checkErr) {
         await deleteStorageAsset(storageKey, null);
         res.status(checkErr.statusCode || 400);
@@ -406,7 +427,9 @@ const registerDirectResource = async (req, res, next) => {
       thumbnailUrl: null,
       fileType: 'pdf',
       fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
+      uploadedBy: isAdminUpload
+        ? 'admin'
+        : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated'),
     });
 
     clearCache('/resources');
@@ -667,10 +690,10 @@ const createPresignedUpload = async (req, res, next) => {
     let folder;
 
     if (kind === 'pyq') {
-      const parsedYear = parseInt(year, 10);
-      if (isNaN(parsedYear)) {
+      const parsedYear = parseValidatedPyqYear(year);
+      if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
         res.status(400);
-        throw new Error('Valid year is required');
+        throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
       }
       folder = `educrate/pyq/${semester}/${parsedYear}/${safeSubject}`;
     } else {
@@ -927,8 +950,11 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
 const registerDirectResourcesBatch = async (req, res, next) => {
   try {
     const { semester, subject, normalizedItems } = validateDirectBatchPayload(req.body);
-    const isAdmin = Boolean(req.user);
-    const uploadedBy = req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated';
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdmin = Boolean(req.user) && requestedAdminMode;
+    const uploadedBy = isAdmin
+      ? 'admin'
+      : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated');
 
     const resources = [];
     const results = [];

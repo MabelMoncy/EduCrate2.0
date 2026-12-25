@@ -104,12 +104,18 @@ describe('studentController — profile, security & data lifecycle', () => {
     assert.match(err.message, /Invalid institution name/);
   });
 
-  it('rejects invalid currentSemester and non-boolean preferences with 400', async () => {
+  it('rejects invalid currentSemester, unsupported branch, and non-boolean preferences with 400', async () => {
     const res1 = makeRes();
     let err1;
     await updateMyProfile({ student: { _id: 's1' }, body: { currentSemester: 'S9' } }, res1, (e) => { err1 = e; });
     assert.equal(res1.statusCode, 400);
     assert.match(err1.message, /Invalid semester/);
+
+    const resBranch = makeRes();
+    let errBranch;
+    await updateMyProfile({ student: { _id: 's1' }, body: { branch: 'Mechanical Engineering' } }, resBranch, (e) => { errBranch = e; });
+    assert.equal(resBranch.statusCode, 400);
+    assert.match(errBranch.message, /Only Computer Science/);
 
     const res2 = makeRes();
     let err2;
@@ -158,7 +164,7 @@ describe('studentController — profile, security & data lifecycle', () => {
 
     assert.equal(capturedUpdates.displayName, 'alert(1)Alice');
     assert.equal(capturedUpdates.institution, 'MEC Kochi');
-    assert.equal(capturedUpdates.branch, 'CSE');
+    assert.equal(capturedUpdates.branch, 'Computer Science & Engineering (CSE)');
     assert.equal(capturedUpdates.currentSemester, 'S4');
     assert.equal(capturedUpdates.useAvatarPhoto, false);
     assert.equal(capturedUpdates['preferences.showPublicAttribution'], true);

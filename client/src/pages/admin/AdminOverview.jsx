@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ServerCrash, FileText, Database, Pin, FileQuestion, Clock, ArrowRight, HardDrive, Flame, RefreshCw } from 'lucide-react';
-import { getResources, getPYQs, getPendingPYQs, getAdminStorageStats } from '../../lib/api';
+import { getAllResources, getAllPYQs, getPendingPYQs, getAdminStorageStats } from '../../lib/api';
 import { VALID_SEMESTERS } from '../../lib/semesterData';
 import { useAuth } from '../../context/AuthContext';
 
@@ -31,10 +31,10 @@ export default function AdminOverview() {
         setLoading(true);
         setError('');
         
-        // Fetch resources, published PYQs, pending PYQs, and accurate storage stats in parallel
+        // Fetch all resources, published PYQs, pending PYQs, and accurate storage stats in parallel
         const [resData, pyqs, pendingPyqs, storageData] = await Promise.all([
-          getResources(),
-          getPYQs(),
+          getAllResources(),
+          getAllPYQs(),
           getPendingPYQs(),
           getAdminStorageStats().catch(() => null),
         ]);

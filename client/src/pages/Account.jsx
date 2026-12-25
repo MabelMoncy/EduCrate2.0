@@ -40,15 +40,7 @@ import {
 } from '../lib/api';
 
 const SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
-const COMMON_BRANCHES = [
-  'Computer Science & Engineering (CSE)',
-  'Electronics & Communication (ECE)',
-  'Electrical & Electronics (EEE)',
-  'Mechanical Engineering (ME)',
-  'Civil Engineering (CE)',
-  'Information Technology (IT)',
-  'AI & Data Science',
-];
+const CS_BRANCH = 'Computer Science & Engineering (CSE)';
 
 const VALID_TABS = new Set(['profile', 'contributions', 'security', 'privacy']);
 
@@ -140,10 +132,12 @@ export default function Account() {
     : 'Active now';
 
   useEffect(() => {
+    const rawBranch = studentData?.branch || '';
+    const normalizedBranch = rawBranch ? CS_BRANCH : '';
     setProfileForm({
       displayName: studentData?.displayName || firebaseUser?.displayName || '',
       institution: studentData?.institution || '',
-      branch: studentData?.branch || '',
+      branch: normalizedBranch,
       currentSemester: studentData?.currentSemester || '',
       useAvatarPhoto: studentData?.useAvatarPhoto !== false,
     });
@@ -595,22 +589,16 @@ export default function Account() {
                         <label className="block text-xs font-medium text-textSecondary mb-1.5">
                           Branch / Department
                         </label>
-                        <input
-                          type="text"
-                          list="ktu-branches"
-                          maxLength={60}
-                          placeholder="e.g. CSE"
+                        <select
                           value={profileForm.branch}
                           onChange={(e) =>
                             setProfileForm({ ...profileForm, branch: e.target.value })
                           }
                           className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none transition-colors"
-                        />
-                        <datalist id="ktu-branches">
-                          {COMMON_BRANCHES.map((b) => (
-                            <option key={b} value={b} />
-                          ))}
-                        </datalist>
+                        >
+                          <option value="">Not specified</option>
+                          <option value={CS_BRANCH}>{CS_BRANCH}</option>
+                        </select>
                       </div>
 
                       <div className="sm:col-span-2">

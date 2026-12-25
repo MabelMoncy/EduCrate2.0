@@ -183,4 +183,14 @@ const logoutAdmin = async (req, res, next) => {
   }
 };
 
-export { loginAdmin, loginAdminWithGoogle, logoutAdmin };
+const getAdminSession = async (req, res) => {
+  res.json({
+    user: {
+      id: req.user._id,
+      email: req.user.email,
+      role: req.user.role,
+    },
+  });
+};
+
+export { loginAdmin, loginAdminWithGoogle, logoutAdmin, getAdminSession };

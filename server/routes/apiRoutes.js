@@ -17,7 +17,7 @@ import {
   getMyBookmarks,
   getMyUploads,
 } from '../controllers/resourceController.js';
-import { loginAdmin, loginAdminWithGoogle, logoutAdmin } from '../controllers/authController.js';
+import { loginAdmin, loginAdminWithGoogle, logoutAdmin, getAdminSession } from '../controllers/authController.js';
 import { protectAdmin } from '../middlewares/authMiddleware.js';
 import { protectAdminOrUser, protectUser } from '../middlewares/protectUser.js';
 import { protectStudent } from '../middlewares/protectStudent.js';
@@ -105,6 +105,7 @@ const feedbackLimiter = rateLimit({
 router.post('/auth/login', loginLimiter, loginAdmin);
 router.post('/auth/google-admin', loginLimiter, loginAdminWithGoogle);
 router.post('/auth/logout', logoutAdmin);
+router.get('/auth/me', protectAdmin, getAdminSession);
 router.post('/feedback', feedbackLimiter, submitFeedback);
 
 const resourcesCache = cacheMiddleware(300);

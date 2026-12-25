@@ -8,6 +8,13 @@ import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
 const VALID_SEMESTERS = new Set(['', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8']);
+const VALID_BRANCHES = new Set([
+  '',
+  'Computer Science & Engineering (CSE)',
+  'Computer Science & Engineering',
+  'Computer Science',
+  'CSE',
+]);
 const RECENT_AUTH_WINDOW_SECONDS = 5 * 60; // 5 minutes
 
 const isSafeHttpsUrl = (value) => {
@@ -129,7 +136,12 @@ export const updateMyProfile = async (req, res, next) => {
         res.status(400);
         throw new Error('Invalid branch name');
       }
-      updates.branch = stripHtml(branch.trim()).substring(0, 60);
+      const cleanBranch = stripHtml(branch.trim()).substring(0, 60);
+      if (!VALID_BRANCHES.has(cleanBranch)) {
+        res.status(400);
+        throw new Error('Only Computer Science & Engineering (CSE) is available right now');
+      }
+      updates.branch = cleanBranch ? 'Computer Science & Engineering (CSE)' : '';
     }
 
     if (currentSemester !== undefined) {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, Loader2, Pin, PinOff, Plus, RefreshCw, ServerCrash, Trash2 } from 'lucide-react';
-import { deleteResource, getResources, updateResourcePin } from '../../lib/api';
+import { deleteResource, getAllResources, updateResourcePin } from '../../lib/api';
 import { filterAdminItems, getAvailableSubjects, getAvailableYears } from '../../lib/adminFilters';
 import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
 import PDFPreviewModal from '../../components/PDFPreviewModal';
@@ -19,7 +19,7 @@ export default function ResourceManagement() {
     try {
       setLoading(true);
       setError('');
-      setResources(await getResources());
+      setResources(await getAllResources());
     } catch (err) {
       setError(err.message || 'Failed to load resources.');
     } finally {
@@ -295,6 +295,7 @@ export default function ResourceManagement() {
         semester="S1"
         uploadType="notes"
         allowSemesterSelect={true}
+        isAdmin={true}
       />
     </div>
   );

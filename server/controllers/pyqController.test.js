@@ -7,6 +7,7 @@ import { s3 } from '../config/s3.js';
 import {
   MAX_BULK_PYQ_COUNT,
   uploadPYQ,
+  registerStudentDirectPYQ,
   registerStudentDirectPYQBatch,
   registerAdminDirectPYQBatch,
   approvePYQ,
@@ -56,7 +57,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: '<script>alert("XSS")</script>KTU S4 OS Solved <b>2023</b>',
           description: '<p>Previous year question paper</p><iframe src="javascript:alert(1)"></iframe>',
           semester: 'S4',
-          subject: 'Operating Systems',
+          subject: 'PCCST403 - Operating Systems (PCC)',
           year: '2023',
         },
         file: {
@@ -102,7 +103,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: '<<script>script>alert(1)<</script>/script>Maths 2024',
           description: '<<img src=>img src=x onerror=alert(1)>Description',
           semester: 'S1',
-          subject: 'Mathematics',
+          subject: 'Mathematics for Information Science-1',
           year: '2024',
         },
         file: {
@@ -150,7 +151,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: deepTitle,
           description: 'Valid description',
           semester: 'S4',
-          subject: 'Operating Systems',
+          subject: 'PCCST403 - Operating Systems (PCC)',
           year: '2024',
         },
         file: {
@@ -186,7 +187,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: '<script></script>   <img src=x onerror=alert(1)>  ',
           description: 'Valid description',
           semester: 'S4',
-          subject: 'Operating Systems',
+          subject: 'PCCST403 - Operating Systems (PCC)',
           year: '2023',
         },
         file: {
@@ -221,7 +222,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: 12345, // non-string number
           description: 'Valid description',
           semester: 'S4',
-          subject: 'Operating Systems',
+          subject: 'PCCST403 - Operating Systems (PCC)',
           year: '2023',
         },
         file: {
@@ -299,7 +300,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           title: 'Valid Title',
           description: { malicious: 'object' }, // non-string object
           semester: 'S4',
-          subject: 'Operating Systems',
+          subject: 'PCCST403 - Operating Systems (PCC)',
           year: '2023',
         },
         file: {
@@ -793,7 +794,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         };
 
         const req = {
-          body: { title: 'Dual Session PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          body: { title: 'Dual Session PYQ', semester: 'S4', subject: 'PCCST403 - Operating Systems (PCC)', year: '2024' },
           headers: {}, // No x-admin-upload header (student portal)
           file: pdfFile,
           user: { _id: 'admin-cookie-user', role: 'admin' },
@@ -817,7 +818,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         };
 
         const req = {
-          body: { title: 'Admin Panel PYQ', semester: 'S4', subject: 'OS', year: '2024' },
+          body: { title: 'Admin Panel PYQ', semester: 'S4', subject: 'PCCST403 - Operating Systems (PCC)', year: '2024' },
           headers: { 'x-admin-upload': 'true' },
           file: pdfFile,
           user: { _id: 'admin-cookie-user', role: 'admin' },
@@ -841,7 +842,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         };
 
         const req = {
-          body: { title: 'Forged Admin Upload', semester: 'S4', subject: 'OS', year: '2024' },
+          body: { title: 'Forged Admin Upload', semester: 'S4', subject: 'PCCST403 - Operating Systems (PCC)', year: '2024' },
           headers: { 'x-admin-upload': 'true' },
           file: pdfFile,
           user: null,
@@ -1108,6 +1109,176 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
 
         assert.equal(res.statusCode, 400);
         assert.equal(deletedKeys.length, 0);
+      });
+    });
+
+    describe('PYQ moderation access guard, resubmit cleanup, and single-upload validation', () => {
+      let origUpdateOne;
+      beforeEach(() => {
+        origUpdateOne = PYQ.updateOne;
+      });
+      afterEach(() => {
+        PYQ.updateOne = origUpdateOne;
+      });
+
+      it('blocks non-owner students from viewing or streaming pending/rejected PYQs with 403', async () => {
+        PYQ.findById = async () => ({
+          _id: '507f1f77bcf86cd799439088',
+          isDeleted: false,
+          status: 'pending',
+          uploadedBy: 'owner-uid',
+          fileUrl: 'https://example.com/pyq.pdf',
+        });
+
+        for (const handler of [getPYQViewUrl, streamPYQFile]) {
+          let statusCode = 200;
+          let caught = null;
+          const res = {
+            status(c) { statusCode = c; return this; },
+            json() { return this; },
+            redirect() { return this; },
+          };
+          await handler(
+            {
+              params: { id: '507f1f77bcf86cd799439088' },
+              query: {},
+              user: null,
+              firebaseUser: { uid: 'other-student-uid' },
+            },
+            res,
+            (e) => { caught = e; }
+          );
+          assert.equal(statusCode, 403);
+          assert.match(caught.message, /Not authorized to view this PYQ/);
+        }
+      });
+
+      it('allows owner and admin to view pending PYQs', async () => {
+        PYQ.findById = async () => ({
+          _id: '507f1f77bcf86cd799439088',
+          isDeleted: false,
+          status: 'pending',
+          uploadedBy: 'owner-uid',
+          fileUrl: 'https://example.com/pyq.pdf',
+        });
+
+        let ownerJson = null;
+        await getPYQViewUrl(
+          { params: { id: '507f1f77bcf86cd799439088' }, query: {}, firebaseUser: { uid: 'owner-uid' } },
+          { status() { return this; }, json(d) { ownerJson = d; } },
+          (e) => { if (e) throw e; }
+        );
+        assert.ok(ownerJson?.url);
+
+        let adminJson = null;
+        await getPYQViewUrl(
+          { params: { id: '507f1f77bcf86cd799439088' }, query: {}, user: { _id: 'admin-1' } },
+          { status() { return this; }, json(d) { adminJson = d; } },
+          (e) => { if (e) throw e; }
+        );
+        assert.ok(adminJson?.url);
+      });
+
+      it('soft-deletes replaced rejected PYQ when student resubmits with replacesId', async () => {
+        s3.send = async () => ({});
+        PYQ.create = async (doc) => ({ ...doc, _id: 'new-pending-id' });
+        let updateFilter = null;
+        let updatePatch = null;
+        PYQ.updateOne = async (filter, patch) => {
+          updateFilter = filter;
+          updatePatch = patch;
+        };
+
+        const oldRejectedId = '507f1f77bcf86cd799439077';
+        const req = {
+          body: {
+            title: 'Resubmitted OS 2024',
+            semester: 'S4',
+            subject: 'PCCST403 - Operating Systems (PCC)',
+            year: '2024',
+            replacesId: oldRejectedId,
+          },
+          file: {
+            originalname: 'os.pdf',
+            mimetype: 'application/pdf',
+            size: 512,
+            buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+          },
+          firebaseUser: { uid: 'student-1' },
+        };
+
+        await uploadPYQ(
+          req,
+          { status() { return this; }, json() { return this; } },
+          (e) => { if (e) throw e; }
+        );
+
+        assert.deepEqual(updateFilter, {
+          _id: oldRejectedId,
+          uploadedBy: 'student-1',
+          status: 'rejected',
+          isDeleted: false,
+        });
+        assert.deepEqual(updatePatch, { $set: { isDeleted: true } });
+      });
+
+      it('rejects out-of-range year, invalid subject, and mismatched direct storageKey prefix', async () => {
+        const pdfFile = {
+          originalname: 'os.pdf',
+          mimetype: 'application/pdf',
+          size: 512,
+          buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+        };
+
+        // Out-of-range year
+        let status1 = 200;
+        let err1;
+        await uploadPYQ(
+          {
+            body: { title: 'OS', semester: 'S4', subject: 'PCCST403 - Operating Systems (PCC)', year: '99999' },
+            file: pdfFile,
+            firebaseUser: { uid: 'u1' },
+          },
+          { get statusCode() { return status1; }, status(c) { status1 = c; return this; } },
+          (e) => { err1 = e; }
+        );
+        assert.equal(status1, 400);
+        assert.match(err1.message, /Valid year is required/);
+
+        // Invalid subject for S4
+        let status2 = 200;
+        let err2;
+        await uploadPYQ(
+          {
+            body: { title: 'OS', semester: 'S4', subject: 'Fake Subject', year: '2024' },
+            file: pdfFile,
+            firebaseUser: { uid: 'u1' },
+          },
+          { get statusCode() { return status2; }, status(c) { status2 = c; return this; } },
+          (e) => { err2 = e; }
+        );
+        assert.equal(status2, 400);
+        assert.match(err2.message, /Invalid subject for S4/);
+
+        // Mismatched direct storageKey prefix
+        let status3 = 200;
+        let err3;
+        await registerStudentDirectPYQ(
+          {
+            firebaseUser: { uid: 'u1' },
+            body: {
+              title: 'OS 2024',
+              semester: 'S4',
+              subject: 'PCCST403 - Operating Systems (PCC)',
+              year: '2024',
+              storageKey: 'educrate/S4/notes/PCCST403_-_Operating_Systems__PCC_/wrong.pdf',
+            },
+          },
+          { status(c) { status3 = c; return this; }, json() { return this; } },
+          (e) => { err3 = e; }
+        );
+        assert.equal(status3, 400);
+        assert.match(err3.message, /Invalid storage key/);
       });
     });
   });
