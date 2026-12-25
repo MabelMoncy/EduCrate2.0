@@ -691,11 +691,12 @@ export const approvePYQ = async (id) => {
   return response.json();
 };
 
-export const rejectPYQ = async (id) => {
+export const rejectPYQ = async (id, reason = '') => {
   const response = await fetch(`${API_URL}/pyq/${id}/reject`, {
     method: 'PATCH',
     headers: await jsonHeaders({ csrf: true, auth: false }),
     credentials: 'include',
+    body: JSON.stringify(reason ? { reason } : {}),
   });
 
   if (!response.ok) {
@@ -1080,6 +1081,31 @@ export const toggleBookmark = async (id) => {
   return response.json();
 };
 
+export const getMyPYQBookmarks = async () => {
+  const response = await fetch(`${API_URL}/students/me/pyq-bookmarks`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load saved PYQs.');
+  }
+  return response.json();
+};
+
+export const togglePYQBookmark = async (id) => {
+  const response = await fetch(`${API_URL}/pyq/${id}/bookmark`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    throw new Error('Could not update PYQ bookmark.');
+  }
+  return response.json();
+};
+
 export const getMyUploads = async () => {
   const response = await fetch(`${API_URL}/resources/me/uploads`, {
     method: 'GET',
@@ -1114,6 +1140,37 @@ export const updateMyProfile = async (payload) => {
   if (!response.ok) {
     const message = await extractErrorMessage(response, 'Failed to update profile');
     throw new Error(message);
+  }
+  return response.json();
+};
+
+export const revokeMySessions = async () => {
+  const response = await fetch(`${API_URL}/students/me/revoke-sessions`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    const message = await extractErrorMessage(response, 'Failed to sign out of all devices.');
+    throw new Error(message);
+  }
+  return response.json();
+};
+
+export const deleteMyAccount = async ({ uploadAction = 'anonymize', confirmation = 'DELETE' }) => {
+  const response = await fetch(`${API_URL}/students/me`, {
+    method: 'DELETE',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({ uploadAction, confirmation }),
+  });
+  if (!response.ok) {
+    const data = await response.clone().json().catch(() => ({}));
+    const err = new Error(data?.message || 'Failed to delete account.');
+    err.status = response.status;
+    err.code = data?.code;
+    throw err;
   }
   return response.json();
 };

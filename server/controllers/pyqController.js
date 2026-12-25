@@ -1,5 +1,6 @@
 import { pipeline } from 'node:stream';
 import PYQ from '../models/PYQ.js';
+import Student from '../models/Student.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { validatePdfMagicBytes, MAX_UPLOAD_BYTES } from '../middlewares/uploadMiddleware.js';
@@ -715,6 +716,7 @@ export const approvePYQ = async (req, res, next) => {
     }
 
     pyq.status = 'published';
+    pyq.moderationNote = '';
     await pyq.save();
 
     await AuditLog.create({
@@ -758,7 +760,13 @@ export const rejectPYQ = async (req, res, next) => {
       throw new Error('PYQ not found');
     }
 
+    const rawReason = typeof req.body?.reason === 'string'
+      ? req.body.reason
+      : (typeof req.body?.moderationNote === 'string' ? req.body.moderationNote : '');
+    const cleanReason = stripHtml(rawReason.trim()).substring(0, 500);
+
     pyq.status = 'rejected';
+    pyq.moderationNote = cleanReason;
     await pyq.save();
 
     await AuditLog.create({
@@ -778,6 +786,7 @@ export const rejectPYQ = async (req, res, next) => {
           contentType: 'pyq',
           contentId: pyq._id,
           contentTitle,
+          message: cleanReason,
         });
       } catch (notifErr) {
         console.error('[pyqController] Failed to dispatch rejection notification:', notifErr.message);
@@ -827,6 +836,67 @@ export const updatePYQPin = async (req, res, next) => {
 
     clearCache('/pyq');
     res.json(pyq);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Toggle PYQ bookmark
+// @route   POST /api/pyq/:id/bookmark
+// @access  Student
+export const togglePYQBookmark = async (req, res, next) => {
+  try {
+    const pyq = await PYQ.findById(req.params.id);
+    if (!pyq || pyq.isDeleted || pyq.status !== 'published') {
+      res.status(404);
+      throw new Error('PYQ not found');
+    }
+
+    const student = await Student.findOne({ firebaseUid: req.student.firebaseUid })
+      .select('savedPYQs')
+      .lean();
+    if (!student) {
+      res.status(404);
+      throw new Error('Student not found');
+    }
+
+    const savedList = Array.isArray(student.savedPYQs) ? student.savedPYQs : [];
+    const isBookmarked = savedList.some((id) => id.toString() === pyq._id.toString());
+
+    if (isBookmarked) {
+      await Student.updateOne(
+        { firebaseUid: req.student.firebaseUid },
+        { $pull: { savedPYQs: pyq._id } }
+      );
+    } else {
+      await Student.updateOne(
+        { firebaseUid: req.student.firebaseUid },
+        { $addToSet: { savedPYQs: pyq._id } }
+      );
+    }
+
+    res.json({ isBookmarked: !isBookmarked });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get My PYQ Bookmarks
+// @route   GET /api/students/me/pyq-bookmarks
+// @access  Student
+export const getMyPYQBookmarks = async (req, res, next) => {
+  try {
+    const student = await Student.findOne({ firebaseUid: req.student.firebaseUid })
+      .populate({
+        path: 'savedPYQs',
+        match: { isDeleted: false, status: 'published' },
+        select: '-fileUrl',
+      });
+    if (!student) {
+      res.status(404);
+      throw new Error('Student not found');
+    }
+    res.json((student.savedPYQs || []).filter(Boolean));
   } catch (error) {
     next(error);
   }

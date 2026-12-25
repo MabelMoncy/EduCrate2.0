@@ -53,6 +53,11 @@ const pyqSchema = mongoose.Schema(
       enum: ['pending', 'published', 'rejected'],
       default: 'pending',
     },
+    moderationNote: {
+      type: String,
+      default: '',
+      maxlength: 500,
+    },
     isPinned: {
       type: Boolean,
       default: false,

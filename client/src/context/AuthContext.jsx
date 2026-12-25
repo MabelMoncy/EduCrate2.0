@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import {
   getRedirectResult,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   sendEmailVerification,
   signInWithPopup,
   signInWithRedirect,
@@ -164,6 +165,15 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const reauthenticateWithGoogle = useCallback(async () => {
+    if (!firebaseAuth?.currentUser || !googleProvider) {
+      throw new Error('Authentication is not available.');
+    }
+    const result = await reauthenticateWithPopup(firebaseAuth.currentUser, googleProvider);
+    await result.user.getIdToken(true);
+    return result;
+  }, []);
+
   const refreshSession = useCallback(async () => {
     if (!firebaseAuth?.currentUser) return null;
     await firebaseAuth.currentUser.reload();
@@ -196,6 +206,7 @@ export const AuthProvider = ({ children }) => {
     login,
     logout,
     signInWithGoogle,
+    reauthenticateWithGoogle,
     sendVerificationEmail,
     refreshSession,
   }), [
@@ -210,6 +221,7 @@ export const AuthProvider = ({ children }) => {
     studentData,
     signInPrompt,
     signInWithGoogle,
+    reauthenticateWithGoogle,
     sendVerificationEmail,
     refreshSession,
   ]);

@@ -20,6 +20,8 @@ export default function PYQManagement() {
   const [busyId, setBusyId] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewPyq, setPreviewPyq] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [filters, setFilters] = useState(DEFAULT_ADMIN_FILTERS);
   const initialTab = searchParams.get('tab') === 'pending' ? 'pending' : 'published';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -99,11 +101,19 @@ export default function PYQManagement() {
     }
   };
 
-  const handleReject = async (id) => {
-    if (!window.confirm('Are you sure you want to reject this PYQ?')) return;
+  const handleReject = (pyq) => {
+    setRejectTarget(pyq);
+    setRejectReason('');
+  };
+
+  const confirmReject = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
     try {
-      setBusyId(id);
-      await rejectPYQ(id);
+      setBusyId(rejectTarget._id);
+      await rejectPYQ(rejectTarget._id, rejectReason.trim());
+      setRejectTarget(null);
+      setRejectReason('');
       await fetchData();
     } catch (err) {
       alert(err.message || 'Failed to reject PYQ');
@@ -232,7 +242,7 @@ export default function PYQManagement() {
                         </button>
                         <button
                           disabled={busyId === p._id}
-                          onClick={() => handleReject(p._id)}
+                          onClick={() => handleReject(p)}
                           className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors disabled:opacity-50"
                           title="Reject"
                         >
@@ -322,7 +332,7 @@ export default function PYQManagement() {
                             </button>
                             <button
                               disabled={busyId === p._id}
-                              onClick={() => handleReject(p._id)}
+                              onClick={() => handleReject(p)}
                               className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
                               title="Reject"
                             >
@@ -377,6 +387,41 @@ export default function PYQManagement() {
 
       {previewPyq && (
         <PYQViewerModal pyq={previewPyq} onClose={() => setPreviewPyq(null)} />
+      )}
+
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4">
+          <form onSubmit={confirmReject} className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-foreground">Reject PYQ Submission</h3>
+            <p className="text-xs text-textMuted">
+              Provide an optional reason for rejecting <span className="font-semibold text-foreground">&quot;{rejectTarget.title}&quot;</span> so the student knows what to fix before resubmitting.
+            </p>
+            <textarea
+              rows={3}
+              maxLength={500}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Pages are blurry/illegible, or wrong exam year selected (optional)"
+              className="w-full rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm text-foreground placeholder:text-textMuted focus:border-primary focus:bg-surface focus:outline-none"
+            />
+            <div className="flex justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-surfaceElevated transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === rejectTarget._id}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {busyId === rejectTarget._id ? 'Rejecting...' : 'Reject PYQ'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

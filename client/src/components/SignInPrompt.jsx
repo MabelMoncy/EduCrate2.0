@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, User, X } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 // Official Google "G" logo SVG
@@ -14,6 +14,16 @@ const GoogleLogo = () => (
   </svg>
 );
 
+const REASON_COPY = {
+  preview: 'Sign in to preview and download KTU study PDFs.',
+  view: 'Sign in to preview and download KTU question papers.',
+  bookmark: 'Sign in to save notes and PYQs to your personal Library.',
+  upload: 'Sign in to contribute notes or PYQs and track review status.',
+  library: 'Sign in to access your saved bookmarks and study workspace.',
+  welcome: 'Access verified notes, PYQs, and your personal study library.',
+  default: 'Sign in to unlock previews, bookmarks, and contributions.',
+};
+
 export default function SignInPrompt() {
   const {
     closeSignInPrompt,
@@ -26,6 +36,7 @@ export default function SignInPrompt() {
   const [error, setError] = useState('');
 
   const isOpen = signInPrompt?.isOpen;
+  const reasonText = REASON_COPY[signInPrompt?.reason] || REASON_COPY.default;
 
   useEffect(() => {
     if (isOpen) { setBusy(false); setError(''); }
@@ -75,11 +86,16 @@ export default function SignInPrompt() {
         </button>
 
         <div className="p-7">
-          <div className="mb-6 flex flex-col items-center text-center gap-3">
-            <User size={36} className="text-primaryText" />
+          <div className="mb-6 flex flex-col items-center text-center gap-2.5">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center">
+              <User size={24} />
+            </div>
             <h2 id="signin-title" className="text-xl font-bold text-foreground">
               Sign in to <span className="text-primaryText">Edu</span>Crate
             </h2>
+            <p className="text-xs text-textMuted leading-relaxed">
+              {reasonText}
+            </p>
           </div>
 
           {/* Firebase misconfigured warning */}
@@ -120,6 +136,13 @@ export default function SignInPrompt() {
             >
               Not now
             </button>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-border flex items-start gap-2 text-[11px] text-textMuted leading-relaxed">
+            <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <span>
+              We only use your Google account to save bookmarks and credit uploads. No spam, delete anytime.
+            </span>
           </div>
         </div>
       </section>

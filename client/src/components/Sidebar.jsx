@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, LogIn, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import Avatar from './Avatar';
 import FeedbackModal from './FeedbackModal';
 
 export default function Sidebar({ isOpen, setIsOpen }) {
@@ -10,6 +12,16 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const isPYQs = location.pathname.startsWith('/pyqs');
   const isAbout = location.pathname === '/about';
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const { isSignedIn, isAdmin, firebaseUser, studentData, user, openSignInPrompt } = useAuth();
+
+  const accountName =
+    studentData?.displayName ||
+    firebaseUser?.displayName ||
+    user?.email?.split('@')[0] ||
+    'Account';
+  const accountEmail = studentData?.email || firebaseUser?.email || user?.email || '';
+  const accountPhoto = studentData?.photoURL || firebaseUser?.photoURL || '';
+  const useAvatarPhoto = studentData?.useAvatarPhoto !== false;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -120,10 +132,41 @@ export default function Sidebar({ isOpen, setIsOpen }) {
           </button>
         </div>
 
-        <div className="p-6 border-t border-border">
-          <p className="text-xs text-textMuted text-center leading-relaxed">
-            Open-access CS resource hub.<br />Upload freely. Learn together.
-          </p>
+        <div className="p-4 border-t border-border">
+          {isSignedIn ? (
+            <button
+              type="button"
+              onClick={() => handleNav('/account')}
+              className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-surface border border-border hover:bg-surfaceElevated hover:border-borderStrong transition-colors text-left"
+            >
+              <Avatar
+                src={accountPhoto}
+                name={accountName}
+                email={accountEmail}
+                usePhoto={useAvatarPhoto}
+                size="md"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-foreground truncate flex items-center gap-1.5">
+                  <span className="truncate">{accountName}</span>
+                  {isAdmin && <ShieldCheck size={12} className="text-primaryText shrink-0" />}
+                </p>
+                <p className="text-[11px] text-textMuted truncate">{accountEmail || 'Manage Account'}</p>
+              </div>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                openSignInPrompt({ reason: 'welcome' });
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors shadow-sm"
+            >
+              <LogIn size={15} />
+              Sign in to EduCrate
+            </button>
+          )}
         </div>
       </aside>
 
