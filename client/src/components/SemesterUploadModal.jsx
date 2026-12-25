@@ -44,6 +44,7 @@ export default function SemesterUploadModal({
   uploadType = 'notes',
   defaultSubject = '',
   allowSemesterSelect = false,
+  isAdmin = false,
 }) {
   const formId = useId();
   const isNotes = uploadType === 'notes';
@@ -249,7 +250,7 @@ export default function SemesterUploadModal({
         data.append('type', uploadType);
         data.append('file', single.file);
 
-        await uploadResource(data);
+        await uploadResource(data, { adminUpload: isAdmin });
         onSuccess();
         onClose();
       } catch (err) {
@@ -265,6 +266,7 @@ export default function SemesterUploadModal({
         semester: activeSemester,
         subject,
         items: pendingItems,
+        adminUpload: isAdmin,
         onItemStatus: (itemId, patch) => {
           setFileItems((prev) =>
             prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it))

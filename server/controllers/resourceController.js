@@ -178,7 +178,7 @@ const streamResourceFile = async (req, res, next) => {
 };
 
 const validateResourceMetadata = ({ title, description, semester, subject, rawType }) => {
-  const type = (rawType || 'notes').toLowerCase().trim();
+  const rawTypeNormalized = (rawType || 'notes').toLowerCase().trim();
   if (!title || typeof title !== 'string' || !title.trim()) {
     const err = new Error('Title is required');
     err.statusCode = 400;
@@ -194,12 +194,17 @@ const validateResourceMetadata = ({ title, description, semester, subject, rawTy
     ? stripHtml(description.trim()).substring(0, 1000)
     : '';
 
-  if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+  const matchedSemester =
+    typeof semester === 'string'
+      ? VALID_SEMESTERS.find((s) => s === semester)
+      : undefined;
+  if (!matchedSemester) {
     const err = new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
     err.statusCode = 400;
     throw err;
   }
-  if (!VALID_TYPES.includes(type)) {
+  const matchedType = VALID_TYPES.find((t) => t === rawTypeNormalized);
+  if (!matchedType) {
     const err = new Error(`Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`);
     err.statusCode = 400;
     throw err;
@@ -209,13 +214,25 @@ const validateResourceMetadata = ({ title, description, semester, subject, rawTy
     err.statusCode = 400;
     throw err;
   }
-  if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
-    const err = new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
-    err.statusCode = 400;
-    throw err;
+  const configuredSubjects = SEMESTER_SUBJECTS[matchedSemester];
+  let matchedSubject = subject.trim();
+  if (Array.isArray(configuredSubjects) && configuredSubjects.length > 0) {
+    const foundSubject = configuredSubjects.find((s) => s === subject);
+    if (!foundSubject) {
+      const err = new Error(`Invalid subject for ${matchedSemester}. Must be one of the predefined subjects.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    matchedSubject = foundSubject;
   }
 
-  return { cleanTitle, cleanDescription, semester, subject, type };
+  return {
+    cleanTitle,
+    cleanDescription,
+    semester: matchedSemester,
+    subject: matchedSubject,
+    type: matchedType,
+  };
 };
 
 const assertNotStudentPYQ = async (buffer, isAdmin) => {
@@ -316,7 +333,7 @@ const uploadResource = async (req, res, next) => {
     }
 
     // ── 5d. Prevent Student PYQ uploads via NLP check ─────────────────────────
-    await assertNotStudentPYQ(file.buffer, !!req.user);
+    await assertNotStudentPYQ(file.buffer, Boolean(req.user));
 
     // ── 6. File size guard ────────────────────────────────────────────────────
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -340,6 +357,9 @@ const uploadResource = async (req, res, next) => {
       throw new Error('File upload to storage failed. Please try again.');
     }
 
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = Boolean(req.user) && requestedAdminMode;
+
     // ── 9. Persist metadata in MongoDB ───────────────────────────────────────
     const resource = await Resource.create({
       title: cleanTitle,
@@ -353,7 +373,9 @@ const uploadResource = async (req, res, next) => {
       thumbnailUrl: b2.thumbnailUrl,
       fileType: 'pdf',
       fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
+      uploadedBy: isAdminUpload
+        ? 'admin'
+        : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated'),
     });
 
     // Clear cache to reflect new upload
@@ -365,6 +387,21 @@ const uploadResource = async (req, res, next) => {
   }
 };
 
+const assertValidDirectResourceKey = (storageKey, { semester, type, subject }) => {
+  const safeSubject = sanitise(subject);
+  const expectedPrefix = `educrate/${semester}/${type}/${safeSubject}/`;
+  const isValid =
+    typeof storageKey === 'string' &&
+    !storageKey.includes('..') &&
+    storageKey.startsWith(expectedPrefix) &&
+    storageKey.endsWith('.pdf');
+  if (!isValid) {
+    const err = new Error('Invalid storage key for selected semester, type, and subject');
+    err.statusCode = 400;
+    throw err;
+  }
+};
+
 // ── @desc    Register a direct-to-B2 uploaded resource (up to 30 MB) ───────
 // ── @route   POST /api/resources/direct                                    ────
 // ── @access  Authenticated admin or Firebase user                           ────
@@ -372,6 +409,8 @@ const registerDirectResource = async (req, res, next) => {
   try {
     const { title, description, semester, subject, type: rawType, storageKey } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
+
+    assertValidDirectResourceKey(storageKey, meta);
 
     const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
@@ -381,18 +420,22 @@ const registerDirectResource = async (req, res, next) => {
       throw new Error('This file has already been registered');
     }
 
-    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !req.user;
+    const isVerifiedAdmin = Boolean(req.user);
+    const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isVerifiedAdmin;
     if (needsBufferCheck) {
       try {
         const buffer = await getFileBuffer(storageKey);
         await scanBuffer(buffer);
-        await assertNotStudentPYQ(buffer, !!req.user);
+        await assertNotStudentPYQ(buffer, isVerifiedAdmin);
       } catch (checkErr) {
         await deleteStorageAsset(storageKey, null);
         res.status(checkErr.statusCode || 400);
         throw new Error(checkErr.message);
       }
     }
+
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const isAdminUpload = isVerifiedAdmin && requestedAdminMode;
 
     const resource = await Resource.create({
       title: meta.cleanTitle,
@@ -406,12 +449,17 @@ const registerDirectResource = async (req, res, next) => {
       thumbnailUrl: null,
       fileType: 'pdf',
       fileSize: `${(verified.contentLength / (1024 * 1024)).toFixed(2)} MB`,
-      uploadedBy: req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated',
+      uploadedBy: isAdminUpload
+        ? 'admin'
+        : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated'),
     });
 
     clearCache('/resources');
     res.status(201).json(resource);
   } catch (error) {
+    if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
+      res.status(error.statusCode);
+    }
     next(error);
   }
 };
@@ -667,10 +715,10 @@ const createPresignedUpload = async (req, res, next) => {
     let folder;
 
     if (kind === 'pyq') {
-      const parsedYear = parseInt(year, 10);
-      if (isNaN(parsedYear)) {
+      const parsedYear = parseValidatedPyqYear(year);
+      if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
         res.status(400);
-        throw new Error('Valid year is required');
+        throw new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
       }
       folder = `educrate/pyq/${semester}/${parsedYear}/${safeSubject}`;
     } else {
@@ -927,8 +975,11 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
 const registerDirectResourcesBatch = async (req, res, next) => {
   try {
     const { semester, subject, normalizedItems } = validateDirectBatchPayload(req.body);
-    const isAdmin = Boolean(req.user);
-    const uploadedBy = req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated';
+    const isVerifiedAdmin = Boolean(req.user);
+    const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
+    const uploadedBy = isVerifiedAdmin && requestedAdminMode
+      ? 'admin'
+      : (req.firebaseUser?.uid || req.user?._id?.toString() || 'authenticated');
 
     const resources = [];
     const results = [];
@@ -941,7 +992,7 @@ const registerDirectResourcesBatch = async (req, res, next) => {
           item,
           semester,
           subject,
-          isAdmin,
+          isAdmin: isVerifiedAdmin,
           uploadedBy,
         });
         resources.push(resource);

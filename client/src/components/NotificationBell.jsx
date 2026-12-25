@@ -90,7 +90,7 @@ export default function NotificationBell() {
   const handlePopupAction = (action) => {
     handleMarkAsRead(selectedNotification._id);
     if (action === 'view') {
-      navigate('/account'); // Or specifically to the notes/PYQs page
+      navigate('/account?tab=contributions');
     }
     setSelectedNotification(null);
   };
@@ -181,9 +181,15 @@ export default function NotificationBell() {
                   <AlertTriangle size={28} />
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-foreground mb-2">Action Required on Submission</h3>
-                <p className="text-textMuted text-sm mb-6 break-words">
-                  Your recent upload <strong className="text-foreground">&quot;{selectedNotification.contentTitle}&quot;</strong> could not be approved because it did not meet quality or clarity guidelines. Please review and resubmit.
+                <p className="text-textMuted text-sm mb-4 break-words">
+                  Your recent upload <strong className="text-foreground">&quot;{selectedNotification.contentTitle}&quot;</strong> could not be approved. Please review and resubmit.
                 </p>
+                {selectedNotification.message && (
+                  <div className="mb-6 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-left text-xs text-amber-800 dark:text-amber-200">
+                    <span className="font-semibold block mb-0.5">Reviewer Note:</span>
+                    {selectedNotification.message}
+                  </div>
+                )}
                 <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
                   <button type="button" onClick={() => handlePopupAction('dismiss')} className="flex-1 py-2.5 rounded-xl bg-canvas border border-border hover:bg-surfaceElevated text-foreground text-sm font-semibold transition-colors">
                     Close

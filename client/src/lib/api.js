@@ -88,9 +88,20 @@ const cachedGetJson = async (url, { headers, signal, cachePrefix } = {}) => {
 };
 
 let authTokenProvider = null;
+let adminUnauthorizedHandler = null;
 
 export const setAuthTokenProvider = (provider) => {
   authTokenProvider = provider;
+};
+
+export const setAdminUnauthorizedHandler = (handler) => {
+  adminUnauthorizedHandler = handler;
+};
+
+const notifyIfAdminUnauthorized = (response) => {
+  if (response?.status === 401 && typeof adminUnauthorizedHandler === 'function') {
+    adminUnauthorizedHandler();
+  }
 };
 
 const authHeaders = async () => {
@@ -173,6 +184,20 @@ export const getResourcesPaginated = async (params = {}, { signal } = {}) => {
   };
 };
 
+const MAX_AUTO_PAGES = 25; // Up to 2,500 records while keeping 100/request server DoS cap
+
+export const getAllResources = async (params = {}, { signal } = {}) => {
+  const first = await getResourcesPaginated({ ...params, page: 1, limit: 100 }, { signal });
+  const totalPages = Math.min(first.pages || 1, MAX_AUTO_PAGES);
+  if (totalPages <= 1) return first.resources;
+
+  const restPromises = [];
+  for (let p = 2; p <= totalPages; p += 1) {
+    restPromises.push(getResourcesPaginated({ ...params, page: p, limit: 100 }, { signal }));
+  }
+  const rest = await Promise.all(restPromises);
+  return [first.resources, ...rest.map((r) => r.resources)].flat();
+};
 // Route PDFs > 3.2 MB directly to Backblaze B2 via presigned PUT URLs so files > 3.4 MB
 // (up to 30 MB) bypass Vercel's serverless body payload limit in production.
 const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.2 * 1024 * 1024;
@@ -212,7 +237,7 @@ const directUploadToB2 = async (file, meta) => {
   return storageKey;
 };
 
-export const uploadResource = async (formData) => {
+export const uploadResource = async (formData, { adminUpload = false } = {}) => {
   const rawFile = formData.get('file');
   let file = rawFile;
   if (rawFile) {
@@ -234,9 +259,12 @@ export const uploadResource = async (formData) => {
       type: formData.get('type') || 'notes',
     });
 
+    const directHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+    if (adminUpload) directHeaders['X-Admin-Upload'] = 'true';
+
     const response = await fetch(`${API_URL}/resources/direct`, {
       method: 'POST',
-      headers: await jsonHeaders({ csrf: true, auth: true }),
+      headers: directHeaders,
       credentials: 'include',
       body: JSON.stringify({
         title: formData.get('title'),
@@ -249,6 +277,7 @@ export const uploadResource = async (formData) => {
     });
 
     if (!response.ok) {
+      if (adminUpload) notifyIfAdminUnauthorized(response);
       const detail = await readErrorDetail(response, 'Failed to upload resource');
       throw new Error(detail || 'Upload failed. Please try again.');
     }
@@ -257,18 +286,22 @@ export const uploadResource = async (formData) => {
     return response.json();
   }
 
+  const multipartHeaders = {
+    'X-CSRF-Token': getCsrfToken(),
+    ...(adminUpload ? {} : await authHeaders()),
+    ...(adminUpload ? { 'X-Admin-Upload': 'true' } : {}),
+  };
+
   const response = await fetch(`${API_URL}/resources`, {
     method: 'POST',
     // Do NOT set Content-Type — let browser set multipart/form-data with boundary
-    headers: {
-      'X-CSRF-Token': getCsrfToken(),
-      ...(await authHeaders()),
-    },
+    headers: multipartHeaders,
     credentials: 'include',
     body: formData,
   });
 
   if (!response.ok) {
+    if (adminUpload) notifyIfAdminUnauthorized(response);
     const message = await extractErrorMessage(response, 'Upload failed. Please try again.');
     throw new Error(message);
   }
@@ -289,7 +322,7 @@ export const uploadResource = async (formData) => {
  * @param {Array<{ id: string, file: File, title: string, description?: string }>} params.items
  * @param {(id: string, state: { status: string, error?: string|null, resource?: object }) => void} [params.onItemStatus]
  */
-export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus }) => {
+export const uploadNotesBatch = async ({ semester, subject, items, adminUpload = false, onItemStatus }) => {
   if (!semester || !subject) {
     throw new Error('Semester and subject are required.');
   }
@@ -353,13 +386,15 @@ export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus 
           method: 'POST',
           headers: {
             'X-CSRF-Token': getCsrfToken(),
-            ...(await authHeaders()),
+            ...(adminUpload ? {} : await authHeaders()),
+            ...(adminUpload ? { 'X-Admin-Upload': 'true' } : {}),
           },
           credentials: 'include',
           body: formData,
         });
 
         if (!response.ok) {
+          if (adminUpload) notifyIfAdminUnauthorized(response);
           const message = await extractErrorMessage(response, 'Upload failed. Please try again.');
           throw new Error(message);
         }
@@ -439,9 +474,12 @@ export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus 
 
       if (uploadedLargeItems.length > 0) {
         try {
+          const batchHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+          if (adminUpload) batchHeaders['X-Admin-Upload'] = 'true';
+
           const regRes = await fetch(`${API_URL}/resources/direct-batch`, {
             method: 'POST',
-            headers: await jsonHeaders({ csrf: true, auth: true }),
+            headers: batchHeaders,
             credentials: 'include',
             body: JSON.stringify({
               semester,
@@ -454,6 +492,7 @@ export const uploadNotesBatch = async ({ semester, subject, items, onItemStatus 
               })),
             }),
           });
+          if (!regRes.ok && adminUpload) notifyIfAdminUnauthorized(regRes);
 
           let regData = null;
           try {
@@ -530,6 +569,7 @@ export const updateResourcePin = async (id, isPinned) => {
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     throw new Error('Could not update resource. Please try again.');
   }
 
@@ -546,6 +586,7 @@ export const updatePYQPin = async (id, isPinned) => {
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     throw new Error('Could not update PYQ. Please try again.');
   }
 
@@ -651,6 +692,18 @@ export const logoutAdmin = async () => {
   });
 };
 
+export const getAdminSession = async () => {
+  const response = await fetch(`${API_URL}/auth/me`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
+    throw new Error('Admin session expired');
+  }
+  return response.json();
+};
+
 export const getPYQs = async (params = {}, { signal } = {}) => {
   const queryParams = new URLSearchParams(params).toString();
   const url = `${API_URL}/pyq${queryParams ? `?${queryParams}` : ''}`;
@@ -662,6 +715,21 @@ export const getPYQs = async (params = {}, { signal } = {}) => {
   });
 };
 
+export const getAllPYQs = async (params = {}, { signal } = {}) => {
+  const first = await getPYQs({ ...params, page: 1, limit: 100 }, { signal });
+  if (Array.isArray(first)) return first;
+  const firstItems = Array.isArray(first?.pyqs) ? first.pyqs : [];
+  const totalPages = Math.min(first?.pages || 1, MAX_AUTO_PAGES);
+  if (totalPages <= 1) return firstItems;
+
+  const restPromises = [];
+  for (let p = 2; p <= totalPages; p += 1) {
+    restPromises.push(getPYQs({ ...params, page: p, limit: 100 }, { signal }));
+  }
+  const rest = await Promise.all(restPromises);
+  return [firstItems, ...rest.map((r) => (Array.isArray(r?.pyqs) ? r.pyqs : []))].flat();
+};
+
 export const getPendingPYQs = async () => {
   const response = await fetch(`${API_URL}/pyq/pending`, {
     method: 'GET',
@@ -670,6 +738,7 @@ export const getPendingPYQs = async () => {
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     throw new Error('Unable to load pending PYQs. Please try again.');
   }
 
@@ -684,6 +753,7 @@ export const approvePYQ = async (id) => {
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     throw new Error('Could not approve PYQ. Please try again.');
   }
 
@@ -691,14 +761,16 @@ export const approvePYQ = async (id) => {
   return response.json();
 };
 
-export const rejectPYQ = async (id) => {
+export const rejectPYQ = async (id, reason = '') => {
   const response = await fetch(`${API_URL}/pyq/${id}/reject`, {
     method: 'PATCH',
     headers: await jsonHeaders({ csrf: true, auth: false }),
     credentials: 'include',
+    body: JSON.stringify(reason ? { reason } : {}),
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     throw new Error('Could not reject PYQ. Please try again.');
   }
 
@@ -757,6 +829,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
         semester: formData.get('semester'),
         subject: formData.get('subject'),
         year: formData.get('year'),
+        ...(formData.get('replacesId') ? { replacesId: formData.get('replacesId') } : {}),
         storageKey,
       }),
     });
@@ -1080,6 +1153,31 @@ export const toggleBookmark = async (id) => {
   return response.json();
 };
 
+export const getMyPYQBookmarks = async () => {
+  const response = await fetch(`${API_URL}/students/me/pyq-bookmarks`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    throw new Error('Unable to load saved PYQs.');
+  }
+  return response.json();
+};
+
+export const togglePYQBookmark = async (id) => {
+  const response = await fetch(`${API_URL}/pyq/${id}/bookmark`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    throw new Error('Could not update PYQ bookmark.');
+  }
+  return response.json();
+};
+
 export const getMyUploads = async () => {
   const response = await fetch(`${API_URL}/resources/me/uploads`, {
     method: 'GET',
@@ -1115,6 +1213,39 @@ export const updateMyProfile = async (payload) => {
     const message = await extractErrorMessage(response, 'Failed to update profile');
     throw new Error(message);
   }
+  return response.json();
+};
+
+export const revokeMySessions = async () => {
+  const response = await fetch(`${API_URL}/students/me/revoke-sessions`, {
+    method: 'POST',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({}),
+  });
+  if (!response.ok) {
+    const message = await extractErrorMessage(response, 'Failed to sign out of all devices.');
+    throw new Error(message);
+  }
+  return response.json();
+};
+
+export const deleteMyAccount = async ({ uploadAction = 'anonymize', confirmation = 'DELETE' }) => {
+  const response = await fetch(`${API_URL}/students/me`, {
+    method: 'DELETE',
+    headers: await jsonHeaders({ csrf: true, auth: true }),
+    credentials: 'include',
+    body: JSON.stringify({ uploadAction, confirmation }),
+  });
+  if (!response.ok) {
+    const data = await response.clone().json().catch(() => ({}));
+    const err = new Error(data?.message || 'Failed to delete account.');
+    err.status = response.status;
+    err.code = data?.code;
+    throw err;
+  }
+  invalidateCacheByPrefix(`${API_URL}/resources`);
+  invalidateCacheByPrefix(`${API_URL}/pyq`);
   return response.json();
 };
 
@@ -1172,6 +1303,7 @@ export const getAdminStorageStats = async ({ refresh = false } = {}) => {
   });
 
   if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
     const message = await extractErrorMessage(response, 'Failed to load storage statistics.');
     throw new Error(message);
   }

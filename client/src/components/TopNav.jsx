@@ -1,9 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
-import { FileQuestion, FileText, Loader2, LogIn, LogOut, Menu, Moon, Search, ShieldAlert, Sun, X, User } from 'lucide-react';
+import {
+  ChevronDown,
+  FileQuestion,
+  FileText,
+  FolderHeart,
+  Loader2,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sun,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getPYQs, getResources } from '../lib/api';
+import Avatar from './Avatar';
 import NotificationBell from './NotificationBell';
 import PDFPreviewModal from './PDFPreviewModal';
 import PYQViewerModal from './PYQViewerModal';
@@ -18,19 +36,32 @@ export default function TopNav({ onMenuClick }) {
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [previewTarget, setPreviewTarget] = useState(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const mobileSearchRef = useRef(null);
+  const accountMenuRef = useRef(null);
   const debounceTimerRef = useRef(null);
   const {
     firebaseUser,
     firebaseLoading,
     isFirebaseConfigured,
     isSignedIn,
+    isAdmin,
     openSignInPrompt,
     logout,
     user,
     studentData,
   } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+
+  const accountName =
+    studentData?.displayName ||
+    firebaseUser?.displayName ||
+    user?.email?.split('@')[0] ||
+    'Account';
+  const accountEmail = studentData?.email || firebaseUser?.email || user?.email || '';
+  const accountPhoto = studentData?.photoURL || firebaseUser?.photoURL || '';
+  const useAvatarPhoto = studentData?.useAvatarPhoto !== false;
+  const emailVerified = Boolean(firebaseUser?.emailVerified || studentData?.sessionInfo?.emailVerified);
 
   useEffect(() => {
     setInputValue(searchValue);
@@ -47,12 +78,22 @@ export default function TopNav({ onMenuClick }) {
       if (mobileSearchRef.current && !mobileSearchRef.current.contains(event.target)) {
         setMobileSuggestionsOpen(false);
       }
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
+    window.addEventListener('keydown', handleEscape);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
     };
   }, []);
 
@@ -214,28 +255,140 @@ export default function TopNav({ onMenuClick }) {
           {/* Notifications */}
           <NotificationBell />
 
-          {isSignedIn && (
-            <button
-              type="button"
-              onClick={() => navigate('/account')}
-              className="flex items-center gap-2 rounded-lg bg-canvas border border-border px-2.5 sm:px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surfaceElevated"
-              title="My Account"
-            >
-              <User size={15} />
-              <span className="hidden sm:inline max-w-[100px] truncate">{studentData?.displayName || user?.email?.split('@')[0] || 'Account'}</span>
-            </button>
-          )}
-
           {isSignedIn ? (
-            <button
-              type="button"
-              onClick={logout}
-              className="flex items-center gap-2 rounded-lg bg-red-500/10 px-2.5 sm:px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/15"
-              title={firebaseUser?.email || user?.email || 'Signed in'}
-            >
-              <LogOut size={15} />
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Open account menu"
+                className="flex items-center gap-2 rounded-xl bg-canvas border border-border pl-1.5 pr-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-surfaceElevated hover:border-borderStrong"
+              >
+                <Avatar
+                  src={accountPhoto}
+                  name={accountName}
+                  email={accountEmail}
+                  usePhoto={useAvatarPhoto}
+                  size="sm"
+                />
+                <span className="hidden sm:inline max-w-[110px] truncate">{accountName}</span>
+                {studentData?.currentSemester && (
+                  <span className="hidden md:inline-flex px-1.5 py-0.5 rounded bg-primary/10 text-primaryText text-[10px] font-bold">
+                    {studentData.currentSemester}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  className={`text-textMuted transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-border bg-surface shadow-2xl z-50 overflow-hidden animate-[fadeInScale_0.15s_ease]"
+                >
+                  <div className="px-4 py-3.5 border-b border-border bg-canvas/60">
+                    <div className="flex items-center gap-3">
+                      <Avatar
+                        src={accountPhoto}
+                        name={accountName}
+                        email={accountEmail}
+                        usePhoto={useAvatarPhoto}
+                        size="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-foreground truncate">{accountName}</p>
+                        <p className="text-[11px] text-textMuted truncate">{accountEmail}</p>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          {emailVerified && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                              <ShieldCheck size={11} /> Verified
+                            </span>
+                          )}
+                          {isAdmin && (
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded bg-primary/15 text-primaryText text-[10px] font-semibold">
+                              Admin
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-1.5 space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        navigate('/account');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-surfaceElevated transition-colors text-left"
+                    >
+                      <Settings size={15} className="text-primaryText" />
+                      Account Settings
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        navigate('/library');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-surfaceElevated transition-colors text-left"
+                    >
+                      <FolderHeart size={15} className="text-primaryText" />
+                      My Library
+                    </button>
+                    {firebaseUser && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          navigate('/account?tab=contributions');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-surfaceElevated transition-colors text-left"
+                      >
+                        <UploadCloud size={15} className="text-primaryText" />
+                        My Contributions
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          navigate('/admin');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-primaryText hover:bg-primary/10 transition-colors text-left"
+                      >
+                        <ShieldCheck size={15} />
+                        Admin Control Center
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-1.5 border-t border-border">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        logout();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors text-left"
+                    >
+                      <LogOut size={15} />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : !isFirebaseConfigured ? (
             <span
               className="hidden items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300 sm:flex"

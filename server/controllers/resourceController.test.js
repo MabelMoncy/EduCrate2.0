@@ -13,6 +13,7 @@ import {
   getMyBookmarks,
   getMyUploads,
   createPresignedUploadBatch,
+  registerDirectResource,
   registerDirectResourcesBatch,
 } from './resourceController.js';
 
@@ -494,5 +495,26 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     );
     assert.equal(resDup.statusCode, 400);
     assert.match(errDup.message, /Duplicate storage keys/);
+  });
+
+  it('registerDirectResource rejects storageKey whose prefix does not match semester/type/subject', async () => {
+    const res = makeRes();
+    let err;
+    await registerDirectResource(
+      {
+        body: {
+          title: 'OS Module 1',
+          semester: 'S4',
+          subject: 'PCCST403 - Operating Systems (PCC)',
+          type: 'notes',
+          storageKey: 'educrate/S2/notes/Programming_in_C/wrong_folder.pdf',
+        },
+        firebaseUser: { uid: 'u1' },
+      },
+      res,
+      (e) => { err = e; }
+    );
+    assert.equal(res.statusCode, 400);
+    assert.match(err.message, /Invalid storage key/);
   });
 });

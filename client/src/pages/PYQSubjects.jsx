@@ -1,18 +1,24 @@
 import React, { useState, useEffect, useCallback, useMemo, useDeferredValue } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { ArrowRight, Loader2, FileText, Plus, Eye, X, Pin } from 'lucide-react';
+import NotFound from './NotFound';
+import { ArrowRight, Loader2, FileText, Plus, Eye, X, Pin, Bookmark } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PYQViewerModal from '../components/PYQViewerModal';
 import PYQUploadModal from '../components/PYQUploadModal';
-import { getPYQs } from '../lib/api';
+import { getAllPYQs, getMyPYQBookmarks, togglePYQBookmark } from '../lib/api';
+import { VALID_SEMESTERS } from '../lib/semesterData';
 import usePageMeta from '../hooks/usePageMeta';
 import Fuse from 'fuse.js';
 
 export default function PYQSubjects() {
   const { semId, year } = useParams();
+  const normalizedSemId = typeof semId === 'string' ? semId.toUpperCase() : '';
+  const isValidSem = VALID_SEMESTERS.includes(normalizedSemId);
+  const parsedYear = /^\d+$/.test(String(year || '')) ? Number.parseInt(year, 10) : NaN;
+  const isValidYear = Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100;
   const navigate = useNavigate();
-  const { isSignedIn, openSignInPrompt } = useAuth();
+  const { isSignedIn, firebaseUser, openSignInPrompt } = useAuth();
 
   const breadcrumbSchema = useMemo(
     () => ({
@@ -36,30 +42,79 @@ export default function PYQSubjects() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   
   const [pyqs, setPyqs] = useState([]);
+  const [savedPyqIds, setSavedPyqIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All Subjects');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewPYQ, setPreviewPYQ] = useState(null);
 
   const fetchPYQs = useCallback(async () => {
+    if (!isValidSem || !isValidYear) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const data = await getPYQs({ semester: semId, year });
-      // Fallback for pagination vs array
-      setPyqs(data.pyqs || data);
+      const data = await getAllPYQs({ semester: normalizedSemId, year: parsedYear });
+      setPyqs(Array.isArray(data) ? data : (data?.pyqs || []));
     } catch {
       setPyqs([]);
     } finally {
       setLoading(false);
     }
-  }, [semId, year]);
+  }, [normalizedSemId, parsedYear, isValidSem, isValidYear]);
 
   useEffect(() => {
     fetchPYQs();
   }, [fetchPYQs]);
 
+  useEffect(() => {
+    if (!isSignedIn || !firebaseUser) {
+      setSavedPyqIds(new Set());
+      return;
+    }
+    let active = true;
+    getMyPYQBookmarks()
+      .then((list) => {
+        if (!active) return;
+        setSavedPyqIds(new Set((Array.isArray(list) ? list : []).map((p) => p._id)));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isSignedIn, firebaseUser]);
+
+  const handleTogglePYQBookmark = useCallback(async (pyq) => {
+    if (!isSignedIn) {
+      openSignInPrompt({ reason: 'bookmark' });
+      return;
+    }
+    const wasBookmarked = savedPyqIds.has(pyq._id);
+    setSavedPyqIds((prev) => {
+      const next = new Set(prev);
+      if (wasBookmarked) next.delete(pyq._id);
+      else next.add(pyq._id);
+      return next;
+    });
+    try {
+      const res = await togglePYQBookmark(pyq._id);
+      setSavedPyqIds((prev) => {
+        const next = new Set(prev);
+        if (res.isBookmarked) next.add(pyq._id);
+        else next.delete(pyq._id);
+        return next;
+      });
+    } catch {
+      setSavedPyqIds((prev) => {
+        const next = new Set(prev);
+        if (wasBookmarked) next.add(pyq._id);
+        else next.delete(pyq._id);
+        return next;
+      });
+    }
+  }, [isSignedIn, openSignInPrompt, savedPyqIds]);
+
   const categories = useMemo(
-    () => ['All Subjects', ...new Set(pyqs.map(p => p.subject))].slice(0, 5),
+    () => ['All Subjects', ...new Set(pyqs.map((p) => p.subject).filter(Boolean))],
     [pyqs]
   );
 
@@ -88,6 +143,14 @@ export default function PYQSubjects() {
     }
     setPreviewPYQ(pyq);
   };
+
+  if (isValidSem && semId !== normalizedSemId) {
+    return <Navigate to={`/pyqs/${normalizedSemId}/${year}`} replace />;
+  }
+
+  if (!isValidSem || !isValidYear) {
+    return <NotFound />;
+  }
 
   return (
     <Layout>
@@ -198,6 +261,19 @@ export default function PYQSubjects() {
                   >
                     <Eye size={16} />
                     View Paper
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePYQBookmark(pyq)}
+                    title={savedPyqIds.has(pyq._id) ? 'Remove from Saved PYQs' : 'Save PYQ'}
+                    aria-label={savedPyqIds.has(pyq._id) ? `Remove bookmark for ${pyq.title}` : `Save ${pyq.title}`}
+                    className={`p-2 rounded-xl border transition-colors ${
+                      savedPyqIds.has(pyq._id)
+                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                        : 'bg-canvas border-border text-textMuted hover:text-foreground hover:bg-surfaceElevated'
+                    }`}
+                  >
+                    <Bookmark size={16} className={savedPyqIds.has(pyq._id) ? 'fill-current' : ''} />
                   </button>
                 </div>
               </div>

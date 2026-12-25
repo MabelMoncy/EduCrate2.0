@@ -2,12 +2,18 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import {
   getRedirectResult,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   sendEmailVerification,
   signInWithPopup,
   signInWithRedirect,
   signOut,
 } from 'firebase/auth';
-import { logoutAdmin as logoutApi, setAuthTokenProvider } from '../lib/api.js';
+import {
+  getAdminSession,
+  logoutAdmin as logoutApi,
+  setAdminUnauthorizedHandler,
+  setAuthTokenProvider,
+} from '../lib/api.js';
 import { firebaseAuth, googleProvider, isFirebaseConfigured } from '../lib/firebase.js';
 
 const AUTH_STORAGE_KEY = 'educrate_admin_auth';
@@ -39,6 +45,36 @@ export const AuthProvider = ({ children }) => {
     reason: 'default',
     afterSignIn: null,
   });
+
+  useEffect(() => {
+    const clearStaleAdminAuth = () => {
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      setAuth(null);
+    };
+    setAdminUnauthorizedHandler(clearStaleAdminAuth);
+    return () => setAdminUnauthorizedHandler(null);
+  }, []);
+
+  const adminUserId = auth?.user?.id;
+
+  useEffect(() => {
+    if (!adminUserId) return undefined;
+    let active = true;
+    getAdminSession()
+      .then((data) => {
+        if (!active || !data?.user) return;
+        const nextAuth = { user: data.user };
+        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
+      })
+      .catch(() => {
+        if (!active) return;
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        setAuth(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [adminUserId]);
 
   useEffect(() => {
     if (!firebaseAuth) {
@@ -164,6 +200,15 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const reauthenticateWithGoogle = useCallback(async () => {
+    if (!firebaseAuth?.currentUser || !googleProvider) {
+      throw new Error('Authentication is not available.');
+    }
+    const result = await reauthenticateWithPopup(firebaseAuth.currentUser, googleProvider);
+    await result.user.getIdToken(true);
+    return result;
+  }, []);
+
   const refreshSession = useCallback(async () => {
     if (!firebaseAuth?.currentUser) return null;
     await firebaseAuth.currentUser.reload();
@@ -196,6 +241,7 @@ export const AuthProvider = ({ children }) => {
     login,
     logout,
     signInWithGoogle,
+    reauthenticateWithGoogle,
     sendVerificationEmail,
     refreshSession,
   }), [
@@ -210,6 +256,7 @@ export const AuthProvider = ({ children }) => {
     studentData,
     signInPrompt,
     signInWithGoogle,
+    reauthenticateWithGoogle,
     sendVerificationEmail,
     refreshSession,
   ]);

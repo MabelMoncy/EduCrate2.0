@@ -15,6 +15,15 @@ export const requireJsonContentType = (req, res, next) => {
   const BODY_METHODS = ['POST', 'PUT', 'PATCH'];
   if (!BODY_METHODS.includes(req.method)) return next();
 
+  // Bodyless POST endpoints (HMAC cron trigger, cookie logout) — skip check
+  const BODYLESS_PATHS = new Set([
+    '/cron/cleanup',
+    '/api/cron/cleanup',
+    '/auth/logout',
+    '/api/auth/logout',
+  ]);
+  if (req.path && BODYLESS_PATHS.has(req.path)) return next();
+
   // Multipart uploads are handled by multer — skip
   const contentType = req.headers['content-type'] || '';
   if (contentType.startsWith('multipart/form-data')) return next();

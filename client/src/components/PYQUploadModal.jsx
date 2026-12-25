@@ -257,6 +257,9 @@ export default function PYQUploadModal({
         data.append('year', String(Number.parseInt(String(single.year), 10)));
         data.append('title', single.title.trim());
         data.append('description', (single.description || '').trim());
+        if (initialData?._id) {
+          data.append('replacesId', initialData._id);
+        }
         data.append('file', single.file);
 
         await uploadPYQ(data, { adminUpload: isAdmin });

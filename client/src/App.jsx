@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useAuth } from './context/AuthContext';
@@ -48,15 +48,6 @@ function PageFallback() {
 }
 
 function App() {
-  const { isSignedIn, firebaseLoading, openSignInPrompt } = useAuth();
-
-  useEffect(() => {
-    if (!firebaseLoading && !isSignedIn && !sessionStorage.getItem('welcomePromptShown')) {
-      sessionStorage.setItem('welcomePromptShown', 'true');
-      openSignInPrompt({ reason: 'welcome' });
-    }
-  }, [firebaseLoading, isSignedIn, openSignInPrompt]);
-
   return (
     <ErrorBoundary>
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

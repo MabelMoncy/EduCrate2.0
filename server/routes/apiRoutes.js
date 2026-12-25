@@ -17,7 +17,7 @@ import {
   getMyBookmarks,
   getMyUploads,
 } from '../controllers/resourceController.js';
-import { loginAdmin, loginAdminWithGoogle, logoutAdmin } from '../controllers/authController.js';
+import { loginAdmin, loginAdminWithGoogle, logoutAdmin, getAdminSession } from '../controllers/authController.js';
 import { protectAdmin } from '../middlewares/authMiddleware.js';
 import { protectAdminOrUser, protectUser } from '../middlewares/protectUser.js';
 import { protectStudent } from '../middlewares/protectStudent.js';
@@ -39,11 +39,18 @@ import {
   approvePYQ,
   rejectPYQ,
   updatePYQPin,
+  togglePYQBookmark,
+  getMyPYQBookmarks,
 } from '../controllers/pyqController.js';
 import { getMyNotifications, markNotificationRead } from '../controllers/notificationController.js';
 import { triggerCleanup } from '../controllers/cronController.js';
 import { submitFeedback } from '../controllers/feedbackController.js';
-import { updateMyProfile } from '../controllers/studentController.js';
+import {
+  getMyProfile,
+  updateMyProfile,
+  revokeMySessions,
+  deleteMyAccount,
+} from '../controllers/studentController.js';
 import { getAdminStorageStats } from '../controllers/adminController.js';
 
 const router = express.Router();
@@ -57,21 +64,19 @@ router.param('id', (req, res, next, id) => {
   return next();
 });
 
-// ── Student Auth Route ─────────────────────────────────────────────────────
-router.get('/students/me', protectStudent, (req, res) => {
-  const s = req.student;
-  res.json({
-    _id: s._id,
-    firebaseUid: s.firebaseUid,
-    email: s.email,
-    displayName: s.displayName,
-    institution: s.institution,
-    photoURL: s.photoURL,
-    createdAt: s.createdAt,
-  });
+const accountActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  message: { message: 'Too many account requests. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
-router.patch('/students/me', protectStudent, updateMyProfile);
+// ── Student Auth & Account Settings Routes ─────────────────────────────────
+router.get('/students/me', protectStudent, getMyProfile);
+router.patch('/students/me', accountActionLimiter, protectStudent, updateMyProfile);
+router.post('/students/me/revoke-sessions', accountActionLimiter, protectStudent, revokeMySessions);
+router.delete('/students/me', accountActionLimiter, protectStudent, deleteMyAccount);
 
 const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
@@ -100,6 +105,7 @@ const feedbackLimiter = rateLimit({
 router.post('/auth/login', loginLimiter, loginAdmin);
 router.post('/auth/google-admin', loginLimiter, loginAdminWithGoogle);
 router.post('/auth/logout', logoutAdmin);
+router.get('/auth/me', protectAdmin, getAdminSession);
 router.post('/feedback', feedbackLimiter, submitFeedback);
 
 const resourcesCache = cacheMiddleware(300);
@@ -143,7 +149,9 @@ router.get('/pyq/:id/stream', protectAdminOrUser, streamPYQFile);
 
 // ── Library Routes (Bookmarks / Uploads / PYQs) ────────────────────────────
 router.post('/resources/:id/bookmark', protectStudent, toggleBookmark);
+router.post('/pyq/:id/bookmark', protectStudent, togglePYQBookmark);
 router.get('/students/me/bookmarks', protectStudent, getMyBookmarks);
+router.get('/students/me/pyq-bookmarks', protectStudent, getMyPYQBookmarks);
 router.get('/resources/me/uploads', protectUser, getMyUploads); // Firebase user only
 router.get('/pyqs/me/uploads', protectUser, getMyPYQUploads);
 

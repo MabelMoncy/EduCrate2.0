@@ -76,4 +76,15 @@ describe('requireJsonContentType middleware', () => {
     assert.ok(nextError instanceof Error);
     assert.match(nextError.message, /Content-Type must be application\/json/i);
   });
+
+  it('should skip Content-Type check for bodyless POST /cron/cleanup and POST /auth/logout', () => {
+    for (const path of ['/cron/cleanup', '/api/cron/cleanup', '/auth/logout', '/api/auth/logout']) {
+      const req = { method: 'POST', path, headers: {} };
+      let nextCalled = false;
+      let nextError = null;
+      requireJsonContentType(req, {}, (err) => { nextCalled = true; nextError = err; });
+      assert.ok(nextCalled);
+      assert.equal(nextError, undefined);
+    }
+  });
 });

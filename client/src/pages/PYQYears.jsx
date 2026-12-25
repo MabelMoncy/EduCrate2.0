@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
+import NotFound from './NotFound';
 import { ArrowRight, Calendar, Loader2, Plus } from 'lucide-react';
-import { getPYQs } from '../lib/api';
+import { getAllPYQs } from '../lib/api';
+import { VALID_SEMESTERS } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
 import PYQUploadModal from '../components/PYQUploadModal';
 import usePageMeta from '../hooks/usePageMeta';
 
 export default function PYQYears() {
   const { semId } = useParams();
+  const normalizedSemId = typeof semId === 'string' ? semId.toUpperCase() : '';
+  const isValidSem = VALID_SEMESTERS.includes(normalizedSemId);
   const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt } = useAuth();
 
@@ -22,9 +26,13 @@ export default function PYQYears() {
   const [showUploadModal, setShowUploadModal] = useState(false);
 
   const fetchYears = useCallback(async (signal) => {
+    if (!isValidSem) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const data = await getPYQs({ semester: semId }, signal ? { signal } : undefined);
+      const data = await getAllPYQs({ semester: normalizedSemId }, signal ? { signal } : undefined);
       if (signal?.aborted) return;
       const list = Array.isArray(data) ? data : (data?.pyqs || []);
       // Extract unique years
@@ -39,13 +47,21 @@ export default function PYQYears() {
         setLoading(false);
       }
     }
-  }, [semId]);
+  }, [normalizedSemId, isValidSem]);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchYears(controller.signal);
     return () => controller.abort();
   }, [fetchYears]);
+
+  if (isValidSem && semId !== normalizedSemId) {
+    return <Navigate to={`/pyqs/${normalizedSemId}`} replace />;
+  }
+
+  if (!isValidSem) {
+    return <NotFound />;
+  }
 
   return (
     <Layout>
