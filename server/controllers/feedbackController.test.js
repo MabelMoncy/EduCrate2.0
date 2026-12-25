@@ -177,4 +177,31 @@ describe('feedbackController — submitFeedback', () => {
     assert.equal(res.statusCode, 502);
     assert.match(caughtErr.message, /Invalid Access Key/);
   });
+
+  it('should return HTTP 502 instead of 500 when upstream returns non-JSON (e.g. Cloudflare HTML)', async () => {
+    globalThis.fetch = async () => ({
+      status: 403,
+      text: async () => '<!DOCTYPE html><html><body>Cloudflare Forbidden</body></html>',
+    });
+
+    const res = makeRes();
+    let caughtErr = null;
+    await submitFeedback({ body: { message: 'Feedback test' } }, res, (err) => { caughtErr = err; });
+
+    assert.equal(res.statusCode, 502);
+    assert.match(caughtErr.message, /invalid response/i);
+  });
+
+  it('should return HTTP 502 instead of 500 when upstream fetch throws', async () => {
+    globalThis.fetch = async () => {
+      throw new Error('network timeout');
+    };
+
+    const res = makeRes();
+    let caughtErr = null;
+    await submitFeedback({ body: { message: 'Feedback test' } }, res, (err) => { caughtErr = err; });
+
+    assert.equal(res.statusCode, 502);
+    assert.match(caughtErr.message, /Unable to reach feedback service/i);
+  });
 });
