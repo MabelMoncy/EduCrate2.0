@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Files, LogOut, Moon, Settings, ShieldCheck, Sun, FileQuestion } from 'lucide-react';
+import { BarChart3, Files, LogOut, Moon, Settings, ShieldCheck, Sun, FileQuestion, ExternalLink } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getPendingPYQs } from '../../lib/api';
@@ -84,7 +84,16 @@ export default function AdminLayout() {
           ))}
         </nav>
 
-        <div className="border-t border-border p-4">
+        <div className="border-t border-border p-4 space-y-2">
+          <a
+            href="https://educrate.live"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-foreground bg-surface border border-border transition-colors hover:bg-surfaceElevated"
+          >
+            <ExternalLink size={18} className="text-primaryText" />
+            View Original Site
+          </a>
           <button
             type="button"
             onClick={handleLogout}
@@ -105,6 +114,17 @@ export default function AdminLayout() {
                 <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">Resource Control Center</h1>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href="https://educrate.live"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-2 text-xs font-semibold text-foreground hover:bg-surfaceElevated transition-colors"
+                  title="Open educrate.live"
+                >
+                  <ExternalLink size={14} className="text-primaryText" />
+                  <span className="hidden sm:inline">View Original Site</span>
+                  <span className="sm:hidden">Live Site</span>
+                </a>
                 <button
                   type="button"
                   onClick={toggleTheme}

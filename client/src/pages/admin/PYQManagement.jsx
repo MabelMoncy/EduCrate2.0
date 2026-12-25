@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useOutletContext } from 'react-router-dom';
-import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle } from 'lucide-react';
+import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle, Pin, PinOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ } from '../../lib/api';
+import { getPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ, updatePYQPin } from '../../lib/api';
 import PYQUploadModal from '../../components/PYQUploadModal';
 import PYQViewerModal from '../../components/PYQViewerModal';
 
@@ -87,6 +87,22 @@ export default function PYQManagement() {
       await fetchData();
     } catch (err) {
       alert(err.message || 'Failed to reject PYQ');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handlePinToggle = async (pyq) => {
+    try {
+      setBusyId(pyq._id);
+      const updated = await updatePYQPin(pyq._id, !pyq.isPinned);
+      setPyqs(prev =>
+        prev
+          .map(item => (item._id === updated._id ? updated : item))
+          .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0))
+      );
+    } catch (err) {
+      alert(err.message || 'Could not update PYQ. Please try again.');
     } finally {
       setBusyId(null);
     }
@@ -198,6 +214,15 @@ export default function PYQManagement() {
                           <Eye size={16} />
                         </button>
                         <button
+                          type="button"
+                          disabled={busyId === p._id}
+                          onClick={() => handlePinToggle(p)}
+                          className="p-2 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
+                          title={p.isPinned ? 'Unpin' : 'Pin'}
+                        >
+                          {busyId === p._id ? <Loader2 className="animate-spin" size={16} /> : p.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
+                        </button>
+                        <button
                           disabled={busyId === p._id}
                           onClick={() => handleDelete(p._id)}
                           className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors disabled:opacity-50"
@@ -277,6 +302,15 @@ export default function PYQManagement() {
                               title="Preview PDF"
                             >
                               <Eye size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === p._id}
+                              onClick={() => handlePinToggle(p)}
+                              className="p-2 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
+                              title={p.isPinned ? 'Unpin' : 'Pin'}
+                            >
+                              {busyId === p._id ? <Loader2 className="animate-spin" size={16} /> : p.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
                             </button>
                             <button
                               disabled={busyId === p._id}

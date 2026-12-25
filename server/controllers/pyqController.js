@@ -505,12 +505,13 @@ export const registerAdminDirectPYQBatch = async (req, res, next) =>
 // @access  Public (Metadata only)
 export const listPYQs = async (req, res, next) => {
   try {
-    const { semester, year, subject, search, sort, limit, page } = req.query;
+    const { semester, year, subject, search, sort, limit, page, isPinned } = req.query;
     const query = { isDeleted: false, status: 'published' }; // Only published PYQs
     if (semester && VALID_SEMESTERS.includes(semester)) query.semester = { $eq: semester };
     const parsedYear = parseInt(year, 10);
     if (year && !isNaN(parsedYear)) query.year = { $eq: parsedYear };
     if (subject) query.subject = { $eq: subject };
+    if (isPinned === 'true' || isPinned === true) query.isPinned = true;
 
     if (typeof search === 'string' && search.trim()) {
       const raw = search.trim().substring(0, SEARCH_MAX_LENGTH);
@@ -530,7 +531,9 @@ export const listPYQs = async (req, res, next) => {
       query.$or = orClauses;
     }
 
-    const sortOrder = sort === 'recent' ? { createdAt: -1 } : { year: -1, semester: 1 };
+    const sortOrder = sort === 'recent'
+      ? { isPinned: -1, createdAt: -1 }
+      : { isPinned: -1, year: -1, semester: 1 };
 
     const parsedLimit = Math.min(parseInt(limit, 10) || 100, 100);
     const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
@@ -783,6 +786,47 @@ export const rejectPYQ = async (req, res, next) => {
 
     clearCache('/pyq');
     res.json({ message: 'PYQ rejected successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Pin or unpin a published PYQ
+// @route   PATCH /api/pyq/:id/pin
+// @access  Admin
+export const updatePYQPin = async (req, res, next) => {
+  try {
+    const { isPinned } = req.body;
+
+    if (typeof isPinned !== 'boolean') {
+      res.status(400);
+      throw new Error('isPinned must be a boolean');
+    }
+
+    const existing = await PYQ.findById(req.params.id);
+    if (!existing || existing.isDeleted) {
+      res.status(404);
+      throw new Error('PYQ not found');
+    }
+
+    if (existing.status !== 'published') {
+      res.status(400);
+      throw new Error('Only published PYQs can be pinned');
+    }
+
+    const pyq = await PYQ.findByIdAndUpdate(
+      req.params.id,
+      { isPinned },
+      { new: true, runValidators: true }
+    );
+
+    if (!pyq || pyq.isDeleted) {
+      res.status(404);
+      throw new Error('PYQ not found');
+    }
+
+    clearCache('/pyq');
+    res.json(pyq);
   } catch (error) {
     next(error);
   }
