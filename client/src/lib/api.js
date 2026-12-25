@@ -199,9 +199,9 @@ export const getAllResources = async (params = {}, { signal } = {}) => {
   return [first.resources, ...rest.map((r) => r.resources)].flat();
 };
 // Route PDFs > 3.2 MB directly to Backblaze B2 via presigned PUT URLs so files > 3.4 MB
-// (up to 30 MB) bypass Vercel's serverless body payload limit in production.
+// (up to 50 MB) bypass Vercel's serverless body payload limit in production.
 const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.2 * 1024 * 1024;
-const MAX_UPLOAD_SIZE_BYTES = (Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 30) * 1024 * 1024;
+const MAX_UPLOAD_SIZE_BYTES = (Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 50) * 1024 * 1024;
 const BULK_UPLOAD_CONCURRENCY = 2;
 
 const directUploadToB2 = async (file, meta) => {
@@ -876,7 +876,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
  * Uploads a batch of 1–5 PYQ PDFs for a single semester and subject, allowing a
  * per-file exam year. Watermarks each PDF, routes files <= 3.2 MB through
  * multipart upload (preserving server thumbnail generation), and batches files
- * > 3.2 MB (up to 30 MB) through presigned direct-to-B2 upload + batch registration.
+ * > 3.2 MB (up to 50 MB) through presigned direct-to-B2 upload + batch registration.
  *
  * @param {object} params
  * @param {string} params.semester - Selected semester (e.g. 'S4')
@@ -991,7 +991,7 @@ export const uploadPYQBatch = async ({
     });
   }
 
-  // 2b. Batch-presign, direct-PUT to B2, and batch-register large PDFs (> 3.2 MB up to 30 MB)
+  // 2b. Batch-presign, direct-PUT to B2, and batch-register large PDFs (> 3.2 MB up to 50 MB)
   if (largeItems.length > 0) {
     let presignedUploads = null;
     try {

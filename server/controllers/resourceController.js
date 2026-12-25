@@ -402,7 +402,7 @@ const assertValidDirectResourceKey = (storageKey, { semester, type, subject }) =
   }
 };
 
-// ── @desc    Register a direct-to-B2 uploaded resource (up to 30 MB) ───────
+// ── @desc    Register a direct-to-B2 uploaded resource (up to 50 MB) ───────
 // ── @route   POST /api/resources/direct                                    ────
 // ── @access  Authenticated admin or Firebase user                           ────
 const registerDirectResource = async (req, res, next) => {
@@ -668,7 +668,7 @@ const getThumbnail = async (req, res, next) => {
   }
 };
 
-// ── @desc    Generate a presigned Backblaze B2 upload URL (up to 30 MB) ──────
+// ── @desc    Generate a presigned Backblaze B2 upload URL (up to 50 MB) ──────
 // ── @route   POST /api/storage/presign-upload                              ────
 // ── @access  Authenticated admin or Firebase user                           ────
 const createPresignedUpload = async (req, res, next) => {
@@ -692,7 +692,7 @@ const createPresignedUpload = async (req, res, next) => {
     const sizeNum = Number(fileSize);
     if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_DIRECT_UPLOAD_BYTES) {
       res.status(400);
-      throw new Error('File size must be between 1 byte and 30 MB');
+      throw new Error('File size must be between 1 byte and 50 MB');
     }
 
     if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
@@ -839,7 +839,7 @@ const validatePresignBatchPayload = (body) => {
 
     const sizeNum = Number(fileSize);
     if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_DIRECT_UPLOAD_BYTES) {
-      throw makeBadRequestError('File size must be between 1 byte and 30 MB');
+      throw makeBadRequestError('File size must be between 1 byte and 50 MB');
     }
 
     if (!fileName || typeof fileName !== 'string' || !fileName.trim()) {

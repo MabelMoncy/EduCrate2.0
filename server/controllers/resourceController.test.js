@@ -304,7 +304,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     );
   });
 
-  it('createPresignedUploadBatch supports kind=pyq with per-file years and large (>3.4 MB up to 30 MB) PDFs', async () => {
+  it('createPresignedUploadBatch supports kind=pyq with per-file years and large (>3.4 MB up to 50 MB) PDFs', async () => {
     const validSubject = 'PCCST403 - Operating Systems (PCC)';
     const resPyqBatch = makeRes();
     await createPresignedUploadBatch(
@@ -322,7 +322,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
             },
             {
               fileName: 'OS_May_2024.pdf',
-              fileSize: 25 * 1024 * 1024, // 25 MB (up to 30 MB)
+              fileSize: 45 * 1024 * 1024, // 45 MB (up to 50 MB)
               contentType: 'application/pdf',
               year: 2024,
             },
@@ -391,9 +391,9 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     assert.equal(resBadYear.statusCode, 400);
     assert.match(errBadYear.message, /Valid year/);
 
-    // Rejects file > 30 MB
-    const resOver30 = makeRes();
-    let errOver30;
+    // Rejects file > 50 MB
+    const resOver50 = makeRes();
+    let errOver50;
     await createPresignedUploadBatch(
       {
         body: {
@@ -403,18 +403,18 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
           files: [
             {
               fileName: 'OS_2024.pdf',
-              fileSize: 31 * 1024 * 1024,
+              fileSize: 51 * 1024 * 1024,
               contentType: 'application/pdf',
               year: 2024,
             },
           ],
         },
       },
-      resOver30,
-      (e) => { errOver30 = e; }
+      resOver50,
+      (e) => { errOver50 = e; }
     );
-    assert.equal(resOver30.statusCode, 400);
-    assert.match(errOver30.message, /between 1 byte and 30 MB/);
+    assert.equal(resOver50.statusCode, 400);
+    assert.match(errOver50.message, /between 1 byte and 50 MB/);
   });
 
   it('registerDirectResourcesBatch rejects PYQ type, > 5 items, cross-subject storageKeys, and duplicate keys', async () => {

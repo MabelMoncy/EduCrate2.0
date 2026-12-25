@@ -8,7 +8,7 @@ export const MAX_FLATTEN_PAGES = 100;
 
 const CENTER_OPACITY = 0.15;
 const FOOTER_OPACITY = 0.45;
-const DEFAULT_MAX_OUTPUT_BYTES = 28 * 1024 * 1024; // Safety headroom under 30 MB B2 upload limit
+const DEFAULT_MAX_OUTPUT_BYTES = 48 * 1024 * 1024; // Safety headroom under 50 MB B2 upload limit
 
 let cachedLogoBytesPromise = null;
 let pdfjsModulePromise = null;
