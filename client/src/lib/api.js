@@ -1092,7 +1092,39 @@ export const updateMyProfile = async (payload) => {
   return response.json();
 };
 
+const FEEDBACK_CATEGORIES = {
+  feature: 'Suggest a new feature',
+  improve: 'Improve an existing feature',
+  bug: 'Report a mistake / bug',
+  other: 'General enquiry',
+};
+
 export const submitFeedback = async (payload) => {
+  const web3formsKey = import.meta.env.VITE_WEB3FORMS_KEY;
+
+  // Web3Forms free tier blocks server-side cloud IPs via Cloudflare; submit
+  // directly from the browser when the public VITE_WEB3FORMS_KEY is configured.
+  if (web3formsKey) {
+    const categoryLabel = FEEDBACK_CATEGORIES[payload?.category] || FEEDBACK_CATEGORIES.other;
+    const response = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        access_key: web3formsKey,
+        subject: `[EduCrate Feedback] ${categoryLabel}`,
+        name: payload?.name || 'Anonymous',
+        email: payload?.email || 'no-reply@educrate.live',
+        message: payload?.message || '',
+        botcheck: false,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Something went wrong. Please try again later.');
+    }
+    return data;
+  }
+
   const response = await fetch(`${API_URL}/feedback`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

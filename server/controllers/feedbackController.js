@@ -87,17 +87,45 @@ export const submitFeedback = async (req, res, next) => {
       botcheck: '',
     };
 
-    const upstreamRes = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await upstreamRes.json();
-
-    if (!data.success) {
+    let upstreamRes;
+    try {
+      upstreamRes = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': 'EduCrate/2.0 (https://www.educrate.live)',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (fetchErr) {
+      console.error('[feedback] Upstream fetch failed:', fetchErr?.message || fetchErr);
       res.status(502);
-      throw new Error(data.message || 'Failed to submit feedback upstream');
+      throw new Error('Unable to reach feedback service. Please try again later.');
+    }
+
+    let data;
+    try {
+      if (typeof upstreamRes.text === 'function') {
+        const rawText = await upstreamRes.text();
+        data = rawText ? JSON.parse(rawText) : {};
+      } else {
+        data = await upstreamRes.json();
+      }
+    } catch (parseErr) {
+      console.error(
+        '[feedback] Upstream returned non-JSON response (status %s): %s',
+        upstreamRes.status,
+        parseErr?.message || parseErr
+      );
+      res.status(502);
+      throw new Error('Feedback service returned an invalid response. Please try again later.');
+    }
+
+    if (!data?.success) {
+      res.status(502);
+      throw new Error(data?.message || 'Failed to submit feedback upstream');
     }
 
     res.status(200).json({ success: true, message: 'Feedback submitted successfully' });
