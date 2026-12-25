@@ -178,7 +178,7 @@ const streamResourceFile = async (req, res, next) => {
 };
 
 const validateResourceMetadata = ({ title, description, semester, subject, rawType }) => {
-  const type = (rawType || 'notes').toLowerCase().trim();
+  const rawTypeNormalized = (rawType || 'notes').toLowerCase().trim();
   if (!title || typeof title !== 'string' || !title.trim()) {
     const err = new Error('Title is required');
     err.statusCode = 400;
@@ -194,12 +194,17 @@ const validateResourceMetadata = ({ title, description, semester, subject, rawTy
     ? stripHtml(description.trim()).substring(0, 1000)
     : '';
 
-  if (!semester || typeof semester !== 'string' || !VALID_SEMESTERS.includes(semester)) {
+  const matchedSemester =
+    typeof semester === 'string'
+      ? VALID_SEMESTERS.find((s) => s === semester)
+      : undefined;
+  if (!matchedSemester) {
     const err = new Error(`Invalid semester. Must be one of: ${VALID_SEMESTERS.join(', ')}`);
     err.statusCode = 400;
     throw err;
   }
-  if (!VALID_TYPES.includes(type)) {
+  const matchedType = VALID_TYPES.find((t) => t === rawTypeNormalized);
+  if (!matchedType) {
     const err = new Error(`Invalid type. Must be one of: ${VALID_TYPES.join(', ')}`);
     err.statusCode = 400;
     throw err;
@@ -209,13 +214,25 @@ const validateResourceMetadata = ({ title, description, semester, subject, rawTy
     err.statusCode = 400;
     throw err;
   }
-  if (SEMESTER_SUBJECTS[semester]?.length > 0 && !SEMESTER_SUBJECTS[semester].includes(subject)) {
-    const err = new Error(`Invalid subject for ${semester}. Must be one of the predefined subjects.`);
-    err.statusCode = 400;
-    throw err;
+  const configuredSubjects = SEMESTER_SUBJECTS[matchedSemester];
+  let matchedSubject = subject.trim();
+  if (Array.isArray(configuredSubjects) && configuredSubjects.length > 0) {
+    const foundSubject = configuredSubjects.find((s) => s === subject);
+    if (!foundSubject) {
+      const err = new Error(`Invalid subject for ${matchedSemester}. Must be one of the predefined subjects.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    matchedSubject = foundSubject;
   }
 
-  return { cleanTitle, cleanDescription, semester, subject, type };
+  return {
+    cleanTitle,
+    cleanDescription,
+    semester: matchedSemester,
+    subject: matchedSubject,
+    type: matchedType,
+  };
 };
 
 const assertNotStudentPYQ = async (buffer, isAdmin) => {
@@ -370,6 +387,21 @@ const uploadResource = async (req, res, next) => {
   }
 };
 
+const assertValidDirectResourceKey = (storageKey, { semester, type, subject }) => {
+  const safeSubject = sanitise(subject);
+  const expectedPrefix = `educrate/${semester}/${type}/${safeSubject}/`;
+  const isValid =
+    typeof storageKey === 'string' &&
+    !storageKey.includes('..') &&
+    storageKey.startsWith(expectedPrefix) &&
+    storageKey.endsWith('.pdf');
+  if (!isValid) {
+    const err = new Error('Invalid storage key for selected semester, type, and subject');
+    err.statusCode = 400;
+    throw err;
+  }
+};
+
 // ── @desc    Register a direct-to-B2 uploaded resource (up to 30 MB) ───────
 // ── @route   POST /api/resources/direct                                    ────
 // ── @access  Authenticated admin or Firebase user                           ────
@@ -378,18 +410,7 @@ const registerDirectResource = async (req, res, next) => {
     const { title, description, semester, subject, type: rawType, storageKey } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
 
-    const safeSubject = sanitise(meta.subject);
-    const expectedPrefix = `educrate/${meta.semester}/${meta.type}/${safeSubject}/`;
-    if (
-      !storageKey ||
-      typeof storageKey !== 'string' ||
-      storageKey.includes('..') ||
-      !storageKey.startsWith(expectedPrefix) ||
-      !storageKey.endsWith('.pdf')
-    ) {
-      res.status(400);
-      throw new Error('Invalid storage key for selected semester, type, and subject');
-    }
+    assertValidDirectResourceKey(storageKey, meta);
 
     const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
@@ -436,6 +457,9 @@ const registerDirectResource = async (req, res, next) => {
     clearCache('/resources');
     res.status(201).json(resource);
   } catch (error) {
+    if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
+      res.status(error.statusCode);
+    }
     next(error);
   }
 };
