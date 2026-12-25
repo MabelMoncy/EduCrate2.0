@@ -229,12 +229,8 @@ export default function AdminOverview() {
             subtitle="Authentication Only (No Firestore/Storage)"
             Icon={Flame}
             usedLabel="0 B"
-            limitLabel="1 GiB Firestore / 50k MAUs"
-            percent={
-              storageStats?.firebase?.authLimitMau
-                ? ((storageStats.firebase.authUsersCount || 0) / storageStats.firebase.authLimitMau) * 100
-                : 0
-            }
+            limitLabel="1 GiB Firestore"
+            percent={0}
             error={storageStats?.firebase?.error}
             details={[
               `Auth users: ${storageStats?.firebase?.authUsersCount ?? 0} / ${(storageStats?.firebase?.authLimitMau ?? 50000).toLocaleString()} MAUs`,
