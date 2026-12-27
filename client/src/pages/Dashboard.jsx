@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import PYQViewerModal from '../components/PYQViewerModal';
-import { FileText, Eye, ArrowRight, Pin, BookOpen, FileQuestion } from 'lucide-react';
+import { FileText, Eye, ArrowRight, Pin, BookOpen, FileQuestion, ScrollText } from 'lucide-react';
 import { getResources, getResourcesPaginated, getPYQs } from '../lib/api';
 import { getSubjectsForSemester } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
@@ -144,6 +144,10 @@ export default function Dashboard() {
     import('./PYQHub');
   };
 
+  const preloadSyllabus = () => {
+    import('./Syllabus');
+  };
+
   const handleSemesterClick = (s) => {
     navigate(semesterMode === 'pyqs' ? `/pyqs/${s.id}` : `/semester/${s.id}`);
   };
@@ -177,7 +181,7 @@ export default function Dashboard() {
   return (
     <Layout>
       <header className="mb-6 flex flex-col lg:flex-row justify-between items-start lg:items-end gap-5 pb-5 border-b border-border">
-        <div className="space-y-3 max-w-2xl">
+        <div className="space-y-3 max-w-2xl w-full">
           <div className="space-y-1.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-primaryText">
               KTU B.Tech 2024 Scheme
@@ -192,13 +196,13 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center sm:justify-start gap-2.5 pt-1 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => navigate('/pyqs')}
               onMouseEnter={preloadPYQHub}
               onFocus={preloadPYQHub}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors shadow-sm"
             >
               <FileQuestion size={16} />
               Browse PYQ Hub
@@ -208,10 +212,21 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => document.getElementById('semesters')?.scrollIntoView({ behavior: 'smooth' })}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surfaceElevated border border-border text-foreground text-sm font-semibold transition-colors shadow-card"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surfaceElevated border border-border text-foreground text-sm font-semibold transition-colors shadow-card"
             >
               <BookOpen size={16} className="text-primaryText" />
               Browse Semesters
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/syllabus')}
+              onMouseEnter={preloadSyllabus}
+              onFocus={preloadSyllabus}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surfaceElevated border border-border text-foreground text-sm font-semibold transition-colors shadow-card"
+            >
+              <ScrollText size={16} className="text-textSecondary" />
+              Browse Syllabus
             </button>
           </div>
         </div>
