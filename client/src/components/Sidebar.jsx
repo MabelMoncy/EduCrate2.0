@@ -1,18 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, ScrollText, LogIn, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, ScrollText, LogIn, ShieldCheck, Files, User, Upload, PlusCircle, FileUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Avatar from './Avatar';
 import FeedbackModal from './FeedbackModal';
 
+const PYQUploadModal = lazy(() => import('./PYQUploadModal'));
+const SemesterUploadModal = lazy(() => import('./SemesterUploadModal'));
+
 export default function Sidebar({ isOpen, setIsOpen }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const isHome = location.pathname === '/';
+  const isHome = location.pathname === '/' && location.hash !== '#semesters';
+  const isLibrary = location.pathname.startsWith('/library');
+  const isNotes = location.pathname.startsWith('/semester') || (location.pathname === '/' && location.hash === '#semesters');
   const isPYQs = location.pathname.startsWith('/pyqs');
   const isSyllabus = location.pathname.startsWith('/syllabus');
   const isAbout = location.pathname === '/about';
+  const isContributions =
+    location.pathname === '/account' &&
+    new URLSearchParams(location.search).get('tab') === 'contributions';
+  const isAccount = location.pathname.startsWith('/account') && !isContributions;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [pyqUploadOpen, setPyqUploadOpen] = useState(false);
+  const [notesUploadOpen, setNotesUploadOpen] = useState(false);
   const { isSignedIn, isAdmin, firebaseUser, studentData, user, openSignInPrompt } = useAuth();
 
   const accountName =
@@ -36,6 +47,27 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const handleNav = (path) => {
     navigate(path);
     setIsOpen(false); // Close sidebar on mobile after navigation
+  };
+
+  const handleNotesNav = () => {
+    setIsOpen(false);
+    if (location.pathname === '/') {
+      document.getElementById('semesters')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    navigate('/#semesters');
+  };
+
+  const handleOpenUpload = (openModal) => {
+    setIsOpen(false);
+    if (!isSignedIn) {
+      openSignInPrompt({
+        reason: 'upload',
+        afterSignIn: () => openModal(true),
+      });
+      return;
+    }
+    openModal(true);
   };
 
   return (
@@ -86,14 +118,26 @@ export default function Sidebar({ isOpen, setIsOpen }) {
 
           <button
             type="button"
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${location.pathname.startsWith('/library')
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isLibrary
               ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
               : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
               }`}
             onClick={() => handleNav('/library')}
           >
-            <BookOpen size={18} className={location.pathname.startsWith('/library') ? 'text-primaryText' : ''} />
+            <BookOpen size={18} className={isLibrary ? 'text-primaryText' : ''} />
             Library
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNotesNav}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isNotes
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
+              }`}
+          >
+            <Files size={18} className={isNotes ? 'text-primaryText' : ''} />
+            Notes
           </button>
 
           <button
@@ -105,7 +149,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
               }`}
           >
             <FileText size={18} className={isPYQs ? 'text-primaryText' : ''} />
-            PYQ Hub
+            PYQ
           </button>
 
           <button
@@ -131,10 +175,50 @@ export default function Sidebar({ isOpen, setIsOpen }) {
             <Info size={18} className={isAbout ? 'text-primaryText' : ''} />
             About
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('/account?tab=contributions')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isContributions
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
+              }`}
+          >
+            <Upload size={18} className={isContributions ? 'text-primaryText' : ''} />
+            My Contributions
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('/account')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isAccount
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
+              }`}
+          >
+            <User size={18} className={isAccount ? 'text-primaryText' : ''} />
+            Account
+          </button>
         </nav>
 
-        {/* Support & Feedback */}
-        <div className="px-3 pb-4">
+        {/* Quick Actions: Upload Notes, Upload PYQ, Support & Feedback */}
+        <div className="px-3 pb-4 space-y-2">
+          <button
+            type="button"
+            onClick={() => handleOpenUpload(setNotesUploadOpen)}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-primary/10 border border-primary/20 text-primaryText hover:bg-primary/15 transition-colors text-sm font-semibold"
+          >
+            <FileUp size={18} />
+            Upload Notes
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenUpload(setPyqUploadOpen)}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-primary/10 border border-primary/20 text-primaryText hover:bg-primary/15 transition-colors text-sm font-semibold"
+          >
+            <PlusCircle size={18} />
+            Upload PYQ
+          </button>
           <button
             type="button"
             onClick={() => { setIsOpen(false); setFeedbackOpen(true); }}
@@ -184,6 +268,23 @@ export default function Sidebar({ isOpen, setIsOpen }) {
       </aside>
 
       <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {notesUploadOpen && (
+        <Suspense fallback={null}>
+          <SemesterUploadModal
+            isOpen={notesUploadOpen}
+            semester={studentData?.currentSemester || 'S1'}
+            uploadType="notes"
+            allowSemesterSelect={true}
+            isAdmin={isAdmin}
+            onClose={() => setNotesUploadOpen(false)}
+          />
+        </Suspense>
+      )}
+      {pyqUploadOpen && (
+        <Suspense fallback={null}>
+          <PYQUploadModal onClose={() => setPyqUploadOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

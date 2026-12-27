@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import PYQViewerModal from '../components/PYQViewerModal';
@@ -17,6 +17,7 @@ export default function Dashboard() {
     path: '/',
   });
   const navigate = useNavigate();
+  const location = useLocation();
   const { isSignedIn, openSignInPrompt } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchTerm = searchParams.get('q') || '';
@@ -31,6 +32,13 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [previewTarget, setPreviewTarget] = useState(null);
   const [semesterMode, setSemesterMode] = useState('notes');
+
+  useEffect(() => {
+    if (location.hash === '#semesters') {
+      setSemesterMode('notes');
+      document.getElementById('semesters')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [location.hash]);
 
   const semesters = [
     { id: 'S1', title: 'Semester 1' },
