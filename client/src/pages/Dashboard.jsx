@@ -11,9 +11,9 @@ import usePageMeta from '../hooks/usePageMeta';
 
 export default function Dashboard() {
   usePageMeta({
-    title: 'EduCrate — KTU B.Tech 2024 Scheme Notes, PYQs & Study Repository',
+    title: 'EduCrate — KTU B.Tech 2024 Scheme Notes, PYQs, Syllabus & Study Repository',
     description:
-      'Access centralized KTU B.Tech 2024 Scheme lecture notes, previous year question papers (PYQs), and study materials organized across Semesters S1–S8.',
+      'Access centralized KTU B.Tech 2024 Scheme lecture notes, official syllabus PDFs, previous year question papers (PYQs), and study materials organized across Semesters S1–S8.',
     path: '/',
   });
   const navigate = useNavigate();
