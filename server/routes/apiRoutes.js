@@ -52,6 +52,17 @@ import {
   deleteMyAccount,
 } from '../controllers/studentController.js';
 import { getAdminStorageStats } from '../controllers/adminController.js';
+import {
+  listSyllabi,
+  getSyllabusFileUrl,
+  streamSyllabusFile,
+  uploadSyllabus,
+  createSyllabusPresignedUpload,
+  createSyllabusPresignedUploadBatch,
+  registerDirectSyllabus,
+  registerDirectSyllabusBatch,
+  deleteSyllabus,
+} from '../controllers/syllabusController.js';
 
 const router = express.Router();
 
@@ -90,6 +101,14 @@ const uploadRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
   max: 25,                   // Supports multi-file bulk notes batches (up to 5 PDFs/batch) while preventing abuse
   message: { message: 'Too many upload attempts from this IP. Please try again in 10 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const syllabusUploadRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: 60,                   // Supports admin bulk syllabus uploads (up to 10 PDFs/batch)
+  message: { message: 'Too many syllabus upload attempts. Please try again in 10 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -146,6 +165,22 @@ router.patch('/pyq/:id/pin', protectAdmin, updatePYQPin);
 router.delete('/pyq/:id', protectAdminOrUser, deletePYQ);
 router.get('/pyq/:id/view-url', protectAdminOrUser, getPYQViewUrl);
 router.get('/pyq/:id/stream', protectAdminOrUser, streamPYQFile);
+
+// ── Syllabus Routes (admin-only uploads, per semester S1–S8) ───────────────
+const syllabusCache = cacheMiddleware(300);
+
+router.route('/syllabus')
+  .get(syllabusCache, listSyllabi)
+  .post(syllabusUploadRateLimit, protectAdmin, upload.single('file'), uploadSyllabus);
+
+router.post('/syllabus/presign-upload', syllabusUploadRateLimit, protectAdmin, createSyllabusPresignedUpload);
+router.post('/syllabus/presign-upload-batch', syllabusUploadRateLimit, protectAdmin, createSyllabusPresignedUploadBatch);
+router.post('/syllabus/direct', syllabusUploadRateLimit, protectAdmin, registerDirectSyllabus);
+router.post('/syllabus/direct-batch', syllabusUploadRateLimit, protectAdmin, registerDirectSyllabusBatch);
+
+router.delete('/syllabus/:id', protectAdmin, deleteSyllabus);
+router.get('/syllabus/:id/file-url', protectAdminOrUser, getSyllabusFileUrl);
+router.get('/syllabus/:id/stream', protectAdminOrUser, streamSyllabusFile);
 
 // ── Library Routes (Bookmarks / Uploads / PYQs) ────────────────────────────
 router.post('/resources/:id/bookmark', protectStudent, toggleBookmark);

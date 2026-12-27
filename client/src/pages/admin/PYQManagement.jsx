@@ -206,7 +206,7 @@ export default function PYQManagement() {
               {filteredPyqs.map(p => (
                 <div key={p._id} className="p-4 space-y-3">
                   <div className="flex items-start gap-3">
-                    <div className="p-2 rounded-lg bg-primary/10 text-primaryText shrink-0">
+                    <div className="p-2 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 shrink-0">
                       <FileQuestion size={16} />
                     </div>
                     <div className="min-w-0 flex-1">

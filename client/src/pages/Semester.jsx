@@ -19,12 +19,14 @@ import {
   ChevronDown,
   Trash2,
   Pin,
+  ScrollText,
 } from 'lucide-react';
 import {
   deleteResource,
   getAllResources,
   getMyBookmarks,
   getResourceFileUrl,
+  getSyllabi,
   toggleBookmark,
 } from '../lib/api';
 import { getSubjectsForSemester, VALID_SEMESTERS } from '../lib/semesterData';
@@ -68,6 +70,7 @@ export default function Semester() {
   const [loadingNotes, setLoadingNotes] = useState(false);
   const [openFolders, setOpenFolders] = useState({});   // { [subject]: bool }
   const [previewResource, setPreviewResource] = useState(null);
+  const [hasSyllabus, setHasSyllabus] = useState(false);
   const [uploadModal, setUploadModal] = useState({
     isOpen: false,
     type: TAB_NOTES,
@@ -110,6 +113,27 @@ export default function Semester() {
   useEffect(() => {
     fetchAllNotes();
   }, [fetchAllNotes]);
+
+  useEffect(() => {
+    if (!isValidSem) return;
+    const controller = new AbortController();
+    setHasSyllabus(false);
+    getSyllabi({ semester: normalizedId }, { signal: controller.signal })
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setHasSyllabus(Array.isArray(list) && list.length > 0);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHasSyllabus(false);
+      });
+    return () => controller.abort();
+  }, [normalizedId, isValidSem]);
+
+  const handleViewSyllabus = useCallback(() => {
+    if (!hasSyllabus) return;
+    navigate(`/syllabus/${normalizedId}`);
+  }, [hasSyllabus, navigate, normalizedId]);
 
   // ── Folder toggle ──────────────────────────────────────────────────────────
   const toggleFolder = useCallback((subject) => {
@@ -274,6 +298,17 @@ export default function Semester() {
         </div>
         {/* Summary badges */}
         <div className="flex items-center gap-2 flex-wrap">
+          {hasSyllabus && (
+            <button
+              type="button"
+              onClick={handleViewSyllabus}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors bg-primary/10 text-primaryText border-primary/25 hover:bg-primary/20 cursor-pointer"
+              title={`Open SEM ${semesterNumber} Syllabus folder`}
+            >
+              <ScrollText size={14} />
+              View Syllabus
+            </button>
+          )}
           <span className="bg-primary/10 text-primaryText text-xs font-semibold px-3 py-1.5 rounded-full border border-primary/20">
             {totalNotes} note{totalNotes !== 1 ? 's' : ''}
           </span>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, LogIn, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, ScrollText, LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Avatar from './Avatar';
 import FeedbackModal from './FeedbackModal';
@@ -10,6 +10,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const location = useLocation();
   const isHome = location.pathname === '/';
   const isPYQs = location.pathname.startsWith('/pyqs');
+  const isSyllabus = location.pathname.startsWith('/syllabus');
   const isAbout = location.pathname === '/about';
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { isSignedIn, isAdmin, firebaseUser, studentData, user, openSignInPrompt } = useAuth();
@@ -105,6 +106,18 @@ export default function Sidebar({ isOpen, setIsOpen }) {
           >
             <FileText size={18} className={isPYQs ? 'text-primaryText' : ''} />
             PYQ Hub
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav('/syllabus')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isSyllabus
+              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
+              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
+              }`}
+          >
+            <ScrollText size={18} className={isSyllabus ? 'text-primaryText' : ''} />
+            Syllabus
           </button>
 
           <button

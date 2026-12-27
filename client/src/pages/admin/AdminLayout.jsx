@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Files, LogOut, Moon, Settings, ShieldCheck, Sun, FileQuestion, ExternalLink } from 'lucide-react';
+import { BarChart3, Files, LogOut, Moon, ScrollText, Settings, ShieldCheck, Sun, FileQuestion, ExternalLink } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getPendingPYQs } from '../../lib/api';
@@ -10,6 +10,7 @@ const navItems = [
   { to: '/admin/resources', label: 'Manage Notes', Icon: Files },
   { to: '/admin/subjects', label: 'Subject Config', Icon: Settings },
   { to: '/admin/pyqs', label: 'PYQ Management', Icon: FileQuestion },
+  { to: '/admin/syllabus', label: 'Syllabus', Icon: ScrollText },
 ];
 
 export default function AdminLayout() {

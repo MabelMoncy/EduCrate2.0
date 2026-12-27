@@ -3,15 +3,17 @@ import test from 'node:test';
 import {
   MAX_BULK_NOTES_FILES,
   MAX_BULK_PYQ_FILES,
+  MAX_BULK_SYLLABUS_FILES,
   deriveTitleFromFilename,
   extractYearFromFilename,
   getFileFingerprint,
   runWithConcurrency,
 } from './bulkNotesUtils.js';
 
-test('MAX_BULK_NOTES_FILES and MAX_BULK_PYQ_FILES are capped at 5', () => {
+test('MAX_BULK_NOTES_FILES, MAX_BULK_PYQ_FILES, and MAX_BULK_SYLLABUS_FILES limits', () => {
   assert.equal(MAX_BULK_NOTES_FILES, 5);
   assert.equal(MAX_BULK_PYQ_FILES, 5);
+  assert.equal(MAX_BULK_SYLLABUS_FILES, 10);
 });
 
 test('deriveTitleFromFilename formats PDF filenames cleanly', () => {
