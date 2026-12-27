@@ -1,6 +1,6 @@
 # EduCrate (EduCrate 2.0)
 
-> A centralized, free digital repository of lecture notes, previous year question papers (PYQs), and study materials for APJ Abdul Kalam Technological University (KTU) B.Tech 2024 Scheme students.
+> A centralized, free digital repository of lecture notes, previous year question papers (PYQs), official 2024 Scheme syllabus PDFs, and study materials for APJ Abdul Kalam Technological University (KTU) B.Tech 2024 Scheme students.
 
 EduCrate 2.0 organizes KTU B.Tech 2024 Scheme academic materials by semester (S1 through S8) and subject, eliminating scattered links across messaging groups. Students can browse curated study notes, view and download PDFs, bookmark resources into their personal library, and contribute verified PYQs and study materials.
 
@@ -10,6 +10,7 @@ All uploaded PYQs and community contributions pass through moderation before bec
 
 - [EduCrate Home](https://educrate.live/): Main dashboard with semester-wise navigation (S1–S8), quick search, and recently pinned study resources.
 - [PYQ Hub](https://educrate.live/pyqs): Browse KTU B.Tech 2024 Scheme Previous Year Question Papers organized by semester, exam year, and subject.
+- [2024 Scheme Syllabus](https://educrate.live/syllabus): Browse semester-wise KTU B.Tech 2024 Scheme syllabus PDFs from Semester 1 to Semester 8.
 - [Resource Library](https://educrate.live/library): Searchable catalog of notes, PYQs, and study guides across semesters.
 - [About EduCrate & FAQ](https://educrate.live/about): Overview of EduCrate's mission, supported KTU 2024 Scheme coverage, and answers to common student questions.
 
@@ -34,4 +35,15 @@ All uploaded PYQs and community contributions pass through moderation before bec
 - [S6 PYQs](https://educrate.live/pyqs/S6): KTU 2024 Scheme Semester 6 question papers by year and subject.
 - [S7 PYQs](https://educrate.live/pyqs/S7): KTU 2024 Scheme Semester 7 question papers by year and subject.
 - [S8 PYQs](https://educrate.live/pyqs/S8): KTU 2024 Scheme Semester 8 question papers by year and subject.
+
+## Syllabus (KTU B.Tech 2024 Scheme)
+
+- [S1 Syllabus](https://educrate.live/syllabus/S1): KTU B.Tech 2024 Scheme Semester 1 subject syllabus PDFs.
+- [S2 Syllabus](https://educrate.live/syllabus/S2): KTU B.Tech 2024 Scheme Semester 2 subject syllabus PDFs.
+- [S3 Syllabus](https://educrate.live/syllabus/S3): KTU B.Tech 2024 Scheme Semester 3 subject syllabus PDFs.
+- [S4 Syllabus](https://educrate.live/syllabus/S4): KTU B.Tech 2024 Scheme Semester 4 subject syllabus PDFs.
+- [S5 Syllabus](https://educrate.live/syllabus/S5): KTU B.Tech 2024 Scheme Semester 5 subject syllabus PDFs.
+- [S6 Syllabus](https://educrate.live/syllabus/S6): KTU B.Tech 2024 Scheme Semester 6 subject syllabus PDFs.
+- [S7 Syllabus](https://educrate.live/syllabus/S7): KTU B.Tech 2024 Scheme Semester 7 subject syllabus PDFs.
+- [S8 Syllabus](https://educrate.live/syllabus/S8): KTU B.Tech 2024 Scheme Semester 8 subject syllabus PDFs.
 

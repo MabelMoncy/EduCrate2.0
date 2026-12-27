@@ -12,7 +12,7 @@ const FAQS = [
   {
     question: 'Which KTU syllabus and semesters does EduCrate cover?',
     answer:
-      'EduCrate covers the KTU B.Tech 2024 Scheme across all semesters S1 through S8, with subject-wise notes and PYQ folders unlocked for student browsing and contributions.',
+      'EduCrate covers the KTU B.Tech 2024 Scheme across all semesters S1 through S8, including official semester-wise syllabus PDFs, subject-wise notes, and PYQ folders unlocked for student browsing and contributions.',
   },
   {
     question: 'How are uploaded notes and PYQs verified on EduCrate?',

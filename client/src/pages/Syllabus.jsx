@@ -10,10 +10,22 @@ export default function Syllabus() {
   const syllabusSchema = useMemo(
     () => ({
       '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate.live/' },
-        { '@type': 'ListItem', position: 2, name: 'Syllabus', item: 'https://educrate.live/syllabus' },
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate.live/' },
+            { '@type': 'ListItem', position: 2, name: 'Syllabus', item: 'https://educrate.live/syllabus' },
+          ],
+        },
+        {
+          '@type': 'CollectionPage',
+          name: 'KTU B.Tech 2024 Scheme Syllabus (S1–S8)',
+          url: 'https://educrate.live/syllabus',
+          description:
+            'Semester-wise KTU B.Tech 2024 Scheme Computer Science syllabus folders from SEM 1 to SEM 8 on EduCrate.',
+          isPartOf: { '@id': 'https://educrate.live/#website' },
+        },
       ],
     }),
     []
@@ -85,9 +97,9 @@ export default function Syllabus() {
           <span className="text-foreground font-medium">2024 Scheme</span>
         </div>
 
-        <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+        <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
           2024 Scheme Syllabus
-        </h2>
+        </h1>
         <p className="text-textMuted max-w-2xl text-sm md:text-base">
           Access semester-wise syllabus PDFs for the 2024 academic scheme. Select your semester to view available subject files.
         </p>

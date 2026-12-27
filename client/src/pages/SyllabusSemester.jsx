@@ -23,38 +23,72 @@ export default function SyllabusSemester() {
   const isValidSem = VALID_SEMESTERS.includes(normalizedSemId);
   const semNumber = normalizedSemId ? normalizedSemId.replace('S', '') : '';
 
-  const syllabusSchema = useMemo(
-    () => ({
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate.live/' },
-        { '@type': 'ListItem', position: 2, name: 'Syllabus', item: 'https://educrate.live/syllabus' },
-        {
-          '@type': 'ListItem',
-          position: 3,
-          name: `SEM ${semNumber} Syllabus`,
-          item: `https://educrate.live/syllabus/${normalizedSemId}`,
-        },
-      ],
-    }),
-    [normalizedSemId, semNumber]
-  );
-
-  usePageMeta({
-    title: `KTU SEM ${semNumber} Syllabus (2024 Scheme) | EduCrate`,
-    description: `View and download all subject syllabus PDFs for KTU B.Tech 2024 Scheme Semester ${semNumber} (${normalizedSemId}).`,
-    path: `/syllabus/${normalizedSemId || semId}`,
-    schema: syllabusSchema,
-  });
-
-  const navigate = useNavigate();
-  const { isSignedIn, openSignInPrompt } = useAuth();
   const [files, setFiles] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [previewTarget, setPreviewTarget] = useState(null);
+
+  const syllabusSchema = useMemo(() => {
+    if (!isValidSem) return null;
+
+    const pageUrl = `https://educrate.live/syllabus/${normalizedSemId}`;
+    const graph = [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://educrate.live/' },
+          { '@type': 'ListItem', position: 2, name: 'Syllabus', item: 'https://educrate.live/syllabus' },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: `SEM ${semNumber} Syllabus`,
+            item: pageUrl,
+          },
+        ],
+      },
+      {
+        '@type': 'CollectionPage',
+        name: `KTU SEM ${semNumber} Syllabus (2024 Scheme)`,
+        url: pageUrl,
+        description: `Official KTU B.Tech 2024 Scheme syllabus PDFs for Semester ${semNumber} (${normalizedSemId}).`,
+        isPartOf: { '@id': 'https://educrate.live/#website' },
+      },
+    ];
+
+    if (files.length > 0) {
+      graph.push({
+        '@type': 'ItemList',
+        name: `SEM ${semNumber} Syllabus Files`,
+        numberOfItems: files.length,
+        itemListElement: files.map((item, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.title,
+        })),
+      });
+    }
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': graph,
+    };
+  }, [isValidSem, normalizedSemId, semNumber, files]);
+
+  usePageMeta({
+    title: isValidSem
+      ? `KTU SEM ${semNumber} Syllabus (2024 Scheme) | EduCrate`
+      : 'Page Not Found | EduCrate',
+    description: isValidSem
+      ? `View and download all subject syllabus PDFs for KTU B.Tech 2024 Scheme Semester ${semNumber} (${normalizedSemId}).`
+      : 'The requested syllabus page could not be found on EduCrate.',
+    path: isValidSem ? `/syllabus/${normalizedSemId}` : `/syllabus/${semId}`,
+    robots: isValidSem ? 'index, follow' : 'noindex, nofollow',
+    schema: syllabusSchema,
+  });
+
+  const navigate = useNavigate();
+  const { isSignedIn, openSignInPrompt } = useAuth();
 
   useEffect(() => {
     if (!isValidSem) {
@@ -172,9 +206,9 @@ export default function SyllabusSemester() {
         </div>
 
         <div className="mb-6">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
             SEM {semNumber} Syllabus
-          </h2>
+          </h1>
           <p className="text-textMuted max-w-2xl text-sm md:text-base">
             Official KTU 2024 Scheme syllabus PDFs for Semester {semNumber} ({normalizedSemId}). Select any subject file below to view or download.
           </p>
@@ -225,9 +259,9 @@ export default function SyllabusSemester() {
                   <FileText size={20} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
+                  <h2 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
                     {item.title}
-                  </h4>
+                  </h2>
                   <span className="inline-block text-[11px] font-medium text-primaryText mt-1 tabular-nums">
                     {normalizedSemId} &bull; {item.fileSize || 'PDF'}
                   </span>
