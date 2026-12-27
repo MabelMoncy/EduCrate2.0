@@ -230,7 +230,7 @@ export default function PYQSubjects() {
             return (
               <div key={pyq._id} className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover hover:border-primary/40 transition-all p-5 flex flex-col group">
                 <div className="flex items-start gap-3 mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primaryText flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <FileText size={20} />
                   </div>
                   <div className="min-w-0 flex-1">

@@ -1,12 +1,13 @@
 import {
   MAX_BULK_NOTES_FILES,
   MAX_BULK_PYQ_FILES,
+  MAX_BULK_SYLLABUS_FILES,
   MIN_PYQ_YEAR,
   MAX_PYQ_YEAR,
   runWithConcurrency,
 } from './bulkNotesUtils';
 
-export { MAX_BULK_NOTES_FILES, MAX_BULK_PYQ_FILES };
+export { MAX_BULK_NOTES_FILES, MAX_BULK_PYQ_FILES, MAX_BULK_SYLLABUS_FILES };
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -63,7 +64,9 @@ const cachedGetJson = async (url, { headers, signal, cachePrefix } = {}) => {
       const err = new Error(
         cachePrefix === 'pyq'
           ? 'Unable to load question papers. Please try again.'
-          : 'Unable to load resources. Please try again.'
+          : cachePrefix === 'syllabus'
+            ? 'Unable to load syllabus. Please try again.'
+            : 'Unable to load resources. Please try again.'
       );
       err.status = response.status;
       throw err;
@@ -628,8 +631,13 @@ export const getPYQFileUrl = async (id, { attachment = false } = {}) => {
   return response.json();
 };
 
-export const fetchPDFBlob = async (id, isPYQ = false) => {
-  const endpoint = isPYQ ? `${API_URL}/pyq/${id}/stream` : `${API_URL}/resources/${id}/stream`;
+export const fetchPDFBlob = async (id, kindOrIsPYQ = false) => {
+  const endpoint =
+    kindOrIsPYQ === 'syllabus'
+      ? `${API_URL}/syllabus/${id}/stream`
+      : kindOrIsPYQ === true || kindOrIsPYQ === 'pyq'
+        ? `${API_URL}/pyq/${id}/stream`
+        : `${API_URL}/resources/${id}/stream`;
   const response = await fetch(endpoint, {
     method: 'GET',
     headers: await jsonHeaders(),
@@ -1293,6 +1301,341 @@ export const submitFeedback = async (payload) => {
     throw new Error(data.message || data.error || 'Something went wrong. Please try again later.');
   }
   return data;
+};
+
+// ── Syllabus API Helpers (admin-only uploads, per semester S1–S8) ────────────
+export const getSyllabi = async (params = {}, { signal } = {}) => {
+  const queryParams = new URLSearchParams(params).toString();
+  const url = `${API_URL}/syllabus${queryParams ? `?${queryParams}` : ''}`;
+
+  const data = await cachedGetJson(url, {
+    headers: await jsonHeaders(),
+    signal,
+    cachePrefix: 'syllabus',
+  });
+
+  return Array.isArray(data) ? data : [];
+};
+
+export const getSyllabusFileUrl = async (id, { attachment = false } = {}) => {
+  const queryParams = new URLSearchParams();
+  if (attachment) queryParams.set('attachment', 'true');
+
+  const response = await fetch(`${API_URL}/syllabus/${id}/file-url?${queryParams.toString()}`, {
+    method: 'GET',
+    headers: await jsonHeaders(),
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error('Could not open syllabus file. Please try again.');
+  }
+
+  return response.json();
+};
+
+export const uploadSyllabus = async (formData) => {
+  const file = formData.get('file');
+  if (!file) {
+    throw new Error('Please select a PDF file.');
+  }
+  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+    throw new Error(
+      `PDF exceeds the ${Math.round(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024))} MB size limit.`
+    );
+  }
+
+  if (file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
+    const presignRes = await fetch(`${API_URL}/syllabus/presign-upload`, {
+      method: 'POST',
+      headers: await jsonHeaders({ csrf: true, auth: false }),
+      credentials: 'include',
+      body: JSON.stringify({
+        semester: formData.get('semester'),
+        fileName: file.name,
+        fileSize: file.size,
+        contentType: file.type || 'application/pdf',
+      }),
+    });
+
+    if (!presignRes.ok) {
+      notifyIfAdminUnauthorized(presignRes);
+      const detail = await readErrorDetail(presignRes, 'Failed to prepare syllabus upload');
+      throw new Error(detail);
+    }
+
+    const { uploadUrl, storageKey } = await presignRes.json();
+
+    const putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: file,
+    });
+
+    if (!putRes.ok) {
+      throw new Error('Direct file upload to storage failed. Please try again.');
+    }
+
+    const regRes = await fetch(`${API_URL}/syllabus/direct`, {
+      method: 'POST',
+      headers: await jsonHeaders({ csrf: true, auth: false }),
+      credentials: 'include',
+      body: JSON.stringify({
+        semester: formData.get('semester'),
+        title: formData.get('title'),
+        description: formData.get('description'),
+        storageKey,
+      }),
+    });
+
+    if (!regRes.ok) {
+      notifyIfAdminUnauthorized(regRes);
+      const detail = await readErrorDetail(regRes, 'Failed to save syllabus');
+      throw new Error(detail || 'Upload failed. Please try again.');
+    }
+
+    invalidateCacheByPrefix(`${API_URL}/syllabus`);
+    return regRes.json();
+  }
+
+  const response = await fetch(`${API_URL}/syllabus`, {
+    method: 'POST',
+    headers: {
+      'X-CSRF-Token': getCsrfToken(),
+    },
+    credentials: 'include',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
+    const message = await extractErrorMessage(response, 'Syllabus upload failed. Please try again.');
+    throw new Error(message);
+  }
+
+  invalidateCacheByPrefix(`${API_URL}/syllabus`);
+  return response.json();
+};
+
+/**
+ * Bulk-uploads 1–10 syllabus PDFs into a single semester folder (admin-only).
+ */
+export const uploadSyllabusBatch = async ({ semester, items, onItemStatus }) => {
+  if (!semester) {
+    throw new Error('Semester is required.');
+  }
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BULK_SYLLABUS_FILES) {
+    throw new Error(`You can upload between 1 and ${MAX_BULK_SYLLABUS_FILES} syllabus PDFs at a time.`);
+  }
+
+  const summaryById = new Map();
+  const updateItem = (id, patch) => {
+    const next = { id, ...(summaryById.get(id) || {}), ...patch };
+    summaryById.set(id, next);
+    if (typeof onItemStatus === 'function') {
+      onItemStatus(id, patch);
+    }
+  };
+
+  const validItems = [];
+  for (const item of items) {
+    if (!item?.file) {
+      updateItem(item.id, { status: 'error', error: 'Missing PDF file.' });
+      continue;
+    }
+    if (item.file.size > MAX_UPLOAD_SIZE_BYTES) {
+      updateItem(item.id, {
+        status: 'error',
+        error: `File exceeds the ${Math.round(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024))} MB size limit.`,
+      });
+      continue;
+    }
+    validItems.push(item);
+  }
+
+  const smallItems = validItems.filter((it) => it.file.size <= DIRECT_UPLOAD_THRESHOLD_BYTES);
+  const largeItems = validItems.filter((it) => it.file.size > DIRECT_UPLOAD_THRESHOLD_BYTES);
+
+  if (smallItems.length > 0) {
+    await runWithConcurrency(smallItems, BULK_UPLOAD_CONCURRENCY, async (item) => {
+      updateItem(item.id, { status: 'uploading', error: null });
+      try {
+        const formData = new FormData();
+        formData.append('semester', semester);
+        formData.append('title', item.title.trim());
+        formData.append('description', (item.description || '').trim());
+        formData.append('file', item.file);
+
+        const response = await fetch(`${API_URL}/syllabus`, {
+          method: 'POST',
+          headers: {
+            'X-CSRF-Token': getCsrfToken(),
+          },
+          credentials: 'include',
+          body: formData,
+        });
+
+        if (!response.ok) {
+          notifyIfAdminUnauthorized(response);
+          const message = await extractErrorMessage(response, 'Syllabus upload failed. Please try again.');
+          throw new Error(message);
+        }
+
+        const syllabus = await response.json();
+        updateItem(item.id, { status: 'done', syllabus, error: null });
+      } catch (err) {
+        updateItem(item.id, {
+          status: 'error',
+          error: err.message || 'Syllabus upload failed. Please try again.',
+        });
+      }
+    });
+  }
+
+  if (largeItems.length > 0) {
+    let presignedUploads = null;
+    try {
+      const presignRes = await fetch(`${API_URL}/syllabus/presign-upload-batch`, {
+        method: 'POST',
+        headers: await jsonHeaders({ csrf: true, auth: false }),
+        credentials: 'include',
+        body: JSON.stringify({
+          semester,
+          files: largeItems.map((it) => ({
+            fileName: it.file.name,
+            fileSize: it.file.size,
+            contentType: 'application/pdf',
+          })),
+        }),
+      });
+
+      if (!presignRes.ok) {
+        notifyIfAdminUnauthorized(presignRes);
+        const message = await extractErrorMessage(presignRes, 'Failed to prepare bulk syllabus upload.');
+        throw new Error(message);
+      }
+
+      const presignData = await presignRes.json();
+      if (!Array.isArray(presignData?.uploads) || presignData.uploads.length !== largeItems.length) {
+        throw new Error('Unexpected storage response while preparing upload.');
+      }
+      presignedUploads = presignData.uploads;
+    } catch (err) {
+      const message = err.message || 'Failed to prepare bulk syllabus upload.';
+      largeItems.forEach((it) => {
+        updateItem(it.id, { status: 'error', error: message });
+      });
+    }
+
+    if (presignedUploads) {
+      const uploadedLargeItems = [];
+
+      await runWithConcurrency(largeItems, BULK_UPLOAD_CONCURRENCY, async (item, idx) => {
+        const { uploadUrl, storageKey } = presignedUploads[idx];
+        updateItem(item.id, { status: 'uploading', error: null });
+        try {
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/pdf' },
+            body: item.file,
+          });
+          if (!putRes.ok) {
+            throw new Error('Direct file upload to storage failed. Please try again.');
+          }
+          uploadedLargeItems.push({ ...item, storageKey });
+        } catch (err) {
+          updateItem(item.id, {
+            status: 'error',
+            error: err.message || 'Direct file upload to storage failed.',
+          });
+        }
+      });
+
+      if (uploadedLargeItems.length > 0) {
+        try {
+          const regRes = await fetch(`${API_URL}/syllabus/direct-batch`, {
+            method: 'POST',
+            headers: await jsonHeaders({ csrf: true, auth: false }),
+            credentials: 'include',
+            body: JSON.stringify({
+              semester,
+              items: uploadedLargeItems.map((it) => ({
+                title: it.title.trim(),
+                description: (it.description || '').trim(),
+                storageKey: it.storageKey,
+              })),
+            }),
+          });
+
+          if (!regRes.ok) notifyIfAdminUnauthorized(regRes);
+
+          let regData = null;
+          try {
+            regData = await regRes.json();
+          } catch {
+            regData = null;
+          }
+
+          if (Array.isArray(regData?.results) && regData.results.length === uploadedLargeItems.length) {
+            regData.results.forEach((resEntry, idx) => {
+              const targetItem = uploadedLargeItems[idx];
+              if (resEntry.status === 'fulfilled') {
+                updateItem(targetItem.id, {
+                  status: 'done',
+                  syllabus: resEntry.syllabus,
+                  error: null,
+                });
+              } else {
+                updateItem(targetItem.id, {
+                  status: 'error',
+                  error: resEntry.message || 'Failed to save uploaded syllabus.',
+                });
+              }
+            });
+          } else if (!regRes.ok) {
+            const fallbackMsg = regData?.message || regData?.error || 'Failed to save uploaded syllabi.';
+            uploadedLargeItems.forEach((it) => {
+              updateItem(it.id, { status: 'error', error: fallbackMsg });
+            });
+          }
+        } catch (err) {
+          const message = err.message || 'Failed to save uploaded syllabi.';
+          uploadedLargeItems.forEach((it) => {
+            updateItem(it.id, { status: 'error', error: message });
+          });
+        }
+      }
+    }
+  }
+
+  const results = items.map(
+    (it) => summaryById.get(it.id) || { id: it.id, status: 'error', error: 'Unknown error' }
+  );
+  const uploadedCount = results.filter((r) => r.status === 'done').length;
+  const failedCount = results.length - uploadedCount;
+
+  if (uploadedCount > 0) {
+    invalidateCacheByPrefix(`${API_URL}/syllabus`);
+  }
+
+  return { results, uploadedCount, failedCount };
+};
+
+export const deleteSyllabus = async (id) => {
+  const response = await fetch(`${API_URL}/syllabus/${id}`, {
+    method: 'DELETE',
+    headers: await jsonHeaders({ csrf: true, auth: false }),
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    notifyIfAdminUnauthorized(response);
+    const message = await extractErrorMessage(response, 'Could not delete syllabus. Please try again.');
+    throw new Error(message);
+  }
+
+  invalidateCacheByPrefix(`${API_URL}/syllabus`);
+  return response.json();
 };
 
 export const getAdminStorageStats = async ({ refresh = false } = {}) => {

@@ -12,6 +12,7 @@
 import cron from 'node-cron';
 import Resource from '../models/Resource.js';
 import PYQ from '../models/PYQ.js';
+import Syllabus from '../models/Syllabus.js';
 import Student from '../models/Student.js';
 import { deleteStorageAsset } from '../lib/storageService.js';
 
@@ -66,7 +67,23 @@ export const cleanupSoftDeletedRecords = async () => {
         { $pull: { savedPYQs: { $in: purgedPyqIds } } }
       );
     }
-    return { success: true, resourceCount, pyqCount };
+
+    // ── Syllabi ──────────────────────────────────────────────────────────────
+    const deletedSyllabi = await Syllabus.find({
+      isDeleted: true,
+      updatedAt: { $lte: cutoff },
+    });
+
+    let syllabusCount = 0;
+    for (const syllabus of deletedSyllabi) {
+      if (syllabus.storageKey) {
+        await deleteStorageAsset(syllabus.storageKey, syllabus.thumbnailKey);
+      }
+      await Syllabus.deleteOne({ _id: syllabus._id });
+      syllabusCount++;
+    }
+
+    return { success: true, resourceCount, pyqCount, syllabusCount };
 
   } catch (error) {
     console.error('[CRON] Cleanup job error:', error.message);

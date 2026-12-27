@@ -15,6 +15,8 @@ const Library = lazy(() => import('./pages/Library'));
 const PYQHub = lazy(() => import('./pages/PYQHub'));
 const PYQYears = lazy(() => import('./pages/PYQYears'));
 const PYQSubjects = lazy(() => import('./pages/PYQSubjects'));
+const Syllabus = lazy(() => import('./pages/Syllabus'));
+const SyllabusSemester = lazy(() => import('./pages/SyllabusSemester'));
 const Account = lazy(() => import('./pages/Account'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -24,6 +26,7 @@ const AdminOverview = lazy(() => import('./pages/admin/AdminOverview'));
 const ResourceManagement = lazy(() => import('./pages/admin/ResourceManagement'));
 const SubjectConfiguration = lazy(() => import('./pages/admin/SubjectConfiguration'));
 const PYQManagement = lazy(() => import('./pages/admin/PYQManagement'));
+const SyllabusManagement = lazy(() => import('./pages/admin/SyllabusManagement'));
 
 function AdminRoute({ children }) {
   const location = useLocation();
@@ -61,6 +64,8 @@ function App() {
             <Route path="/pyqs" element={<PYQHub />} />
             <Route path="/pyqs/:semId" element={<PYQYears />} />
             <Route path="/pyqs/:semId/:year" element={<PYQSubjects />} />
+            <Route path="/syllabus" element={<Syllabus />} />
+            <Route path="/syllabus/:semId" element={<SyllabusSemester />} />
             <Route path="/account" element={<Account />} />
             <Route
               path="/admin"
@@ -74,6 +79,7 @@ function App() {
               <Route path="resources" element={<ResourceManagement />} />
               <Route path="subjects" element={<SubjectConfiguration />} />
               <Route path="pyqs" element={<PYQManagement />} />
+              <Route path="syllabus" element={<SyllabusManagement />} />
             </Route>
             {/* Catch-all — must be last */}
             <Route path="*" element={<NotFound />} />

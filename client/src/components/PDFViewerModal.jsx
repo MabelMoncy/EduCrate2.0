@@ -6,12 +6,13 @@ import {
   ExternalLink,
   FileText,
   FileQuestion,
+  ScrollText,
   Loader2,
   AlertTriangle,
   Lock,
 } from 'lucide-react';
 
-import { getResourceFileUrl, getPYQFileUrl, fetchPDFBlob } from '../lib/api';
+import { getResourceFileUrl, getPYQFileUrl, getSyllabusFileUrl, fetchPDFBlob } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
 const googlePdfViewerUrl = (fileUrl) =>
@@ -28,11 +29,12 @@ const supportsInlinePdfEmbed = () => {
   return true;
 };
 
-export default function PDFViewerModal({ resource, pyq, item, onClose }) {
+export default function PDFViewerModal({ resource, pyq, syllabus, item, onClose }) {
   const { isSignedIn, openSignInPrompt } = useAuth();
-  const targetItem = item || resource || pyq;
+  const targetItem = item || syllabus || resource || pyq;
 
-  const isPYQ = Boolean(
+  const isSyllabus = Boolean(syllabus || targetItem?._kind === 'syllabus');
+  const isPYQ = !isSyllabus && Boolean(
     pyq ||
     targetItem?.year ||
     targetItem?.uploadedByRole ||
@@ -40,7 +42,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
   );
 
   const itemId = targetItem?._id;
-  const title = targetItem?.title || (isPYQ ? 'Question Paper' : 'Study Resource');
+  const title = targetItem?.title || (isSyllabus ? 'Syllabus' : isPYQ ? 'Question Paper' : 'Study Resource');
   const subject = targetItem?.subject || '';
   const semester = targetItem?.semester || '';
   const year = targetItem?.year || '';
@@ -87,9 +89,11 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           throw new Error('No document reference provided.');
         }
 
-        const urlResult = await (isPYQ
-          ? getPYQFileUrl(itemId, { attachment: false })
-          : getResourceFileUrl(itemId, { attachment: false })
+        const urlResult = await (isSyllabus
+          ? getSyllabusFileUrl(itemId, { attachment: false })
+          : isPYQ
+            ? getPYQFileUrl(itemId, { attachment: false })
+            : getResourceFileUrl(itemId, { attachment: false })
         ).catch(() => null);
 
         if (isMounted && urlResult?.url) {
@@ -98,7 +102,8 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
         }
 
         // Fallback to streamed blob when signed URL is unavailable
-        const nextBlobUrl = await fetchPDFBlob(itemId, isPYQ);
+        const blobKind = isSyllabus ? 'syllabus' : isPYQ ? 'pyq' : 'resource';
+        const nextBlobUrl = await fetchPDFBlob(itemId, blobKind);
         if (isMounted) {
           createdBlobUrl = nextBlobUrl;
           setBlobUrl(createdBlobUrl);
@@ -124,7 +129,7 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
         URL.revokeObjectURL(createdBlobUrl);
       }
     };
-  }, [itemId, isPYQ, isSignedIn]);
+  }, [itemId, isPYQ, isSyllabus, isSignedIn]);
 
   // Escape to close
   useEffect(() => {
@@ -175,9 +180,11 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
         if (nextTab) nextTab.opener = null;
 
         try {
-          const res = isPYQ
-            ? await getPYQFileUrl(itemId, { attachment: true })
-            : await getResourceFileUrl(itemId, { attachment: true });
+          const res = isSyllabus
+            ? await getSyllabusFileUrl(itemId, { attachment: true })
+            : isPYQ
+              ? await getPYQFileUrl(itemId, { attachment: true })
+              : await getResourceFileUrl(itemId, { attachment: true });
           if (res?.url && nextTab) {
             nextTab.location.href = res.url;
           } else if (nextTab) {
@@ -225,8 +232,14 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
       <header className="flex items-center justify-between gap-3 px-4 py-3 bg-surface border-b border-border shrink-0 z-10 shadow-sm">
         {/* Document info */}
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="p-2 rounded-xl bg-primary/10 text-primaryText shrink-0">
-            {isPYQ ? <FileQuestion size={20} /> : <FileText size={20} />}
+          <div className={`p-2 rounded-xl shrink-0 ${
+            isSyllabus
+              ? 'bg-canvas border border-border text-textSecondary'
+              : isPYQ
+                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                : 'bg-primary/10 text-primaryText'
+          }`}>
+            {isSyllabus ? <ScrollText size={20} /> : isPYQ ? <FileQuestion size={20} /> : <FileText size={20} />}
           </div>
           <div className="min-w-0">
             <h2 className="text-sm md:text-base font-semibold text-foreground truncate" title={title}>
@@ -326,8 +339,14 @@ export default function PDFViewerModal({ resource, pyq, item, onClose }) {
           /* Mobile-friendly or fallback viewer card */
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <div className="max-w-lg w-full bg-surface border border-border rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center mx-auto mb-4">
-                {isPYQ ? <FileQuestion size={28} /> : <FileText size={28} />}
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
+                isSyllabus
+                  ? 'bg-canvas border border-border text-textSecondary'
+                  : isPYQ
+                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                    : 'bg-primary/10 text-primaryText'
+              }`}>
+                {isSyllabus ? <ScrollText size={28} /> : isPYQ ? <FileQuestion size={28} /> : <FileText size={28} />}
               </div>
               <h3 className="text-xl font-bold text-foreground mb-2">
                 {canEmbedInline ? 'Preview Unavailable' : 'Open PDF Document'}

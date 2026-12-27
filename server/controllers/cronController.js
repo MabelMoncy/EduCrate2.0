@@ -55,6 +55,7 @@ export const triggerCleanup = async (req, res) => {
     purged: {
       resources: result.resourceCount,
       pyqs: result.pyqCount,
+      syllabi: result.syllabusCount,
     },
     timestamp: new Date().toISOString(),
   });
