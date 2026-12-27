@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, ScrollText, LogIn, ShieldCheck, Files, User, Upload, PlusCircle, FileUp } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Info, X, MessageSquarePlus, FileText, ScrollText, LogIn, ShieldCheck, Files, Upload, PlusCircle, FileUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Avatar from './Avatar';
 import FeedbackModal from './FeedbackModal';
@@ -20,7 +20,6 @@ export default function Sidebar({ isOpen, setIsOpen }) {
   const isContributions =
     location.pathname === '/account' &&
     new URLSearchParams(location.search).get('tab') === 'contributions';
-  const isAccount = location.pathname.startsWith('/account') && !isContributions;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [pyqUploadOpen, setPyqUploadOpen] = useState(false);
   const [notesUploadOpen, setNotesUploadOpen] = useState(false);
@@ -186,18 +185,6 @@ export default function Sidebar({ isOpen, setIsOpen }) {
           >
             <Upload size={18} className={isContributions ? 'text-primaryText' : ''} />
             My Contributions
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleNav('/account')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${isAccount
-              ? 'bg-primary/10 text-primaryText border-l-2 border-primary font-semibold'
-              : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
-              }`}
-          >
-            <User size={18} className={isAccount ? 'text-primaryText' : ''} />
-            Account
           </button>
         </nav>
 
