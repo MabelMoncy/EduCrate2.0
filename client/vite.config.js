@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => ({
       transformIndexHtml(html) {
         return html.replace(
           "connect-src 'self'",
-          "connect-src 'self' ws://localhost:3000"
+          "connect-src 'self' http://localhost:5000 ws://localhost:3000"
         )
       },
     },
