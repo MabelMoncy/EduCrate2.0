@@ -78,8 +78,11 @@ const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
 // ── @access  Public metadata                                                ────
 const getResources = async (req, res, next) => {
   try {
-    const { limit, page } = req.query;
+    const { limit, page, sort } = req.query;
     const query = buildResourceQuery(req.query);
+    const sortOrder = sort === 'recent'
+      ? { createdAt: -1 }
+      : { isPinned: -1, createdAt: -1 };
 
     const parsedLimit = Math.min(parseInt(limit, 10) || LIMIT_MAX, LIMIT_MAX);
     const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
@@ -88,7 +91,7 @@ const getResources = async (req, res, next) => {
     const [resources, total] = await Promise.all([
       Resource.find(query)
         .select(SAFE_FIELDS_OMISSION)
-        .sort({ isPinned: -1, createdAt: -1 })
+        .sort(sortOrder)
         .skip(skip)
         .limit(parsedLimit)
         .lean(),

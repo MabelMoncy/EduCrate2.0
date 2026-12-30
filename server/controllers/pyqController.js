@@ -580,7 +580,7 @@ export const listPYQs = async (req, res, next) => {
     }
 
     const sortOrder = sort === 'recent'
-      ? { isPinned: -1, createdAt: -1 }
+      ? { createdAt: -1 }
       : { isPinned: -1, year: -1, semester: 1 };
 
     const parsedLimit = Math.min(parseInt(limit, 10) || 100, 100);

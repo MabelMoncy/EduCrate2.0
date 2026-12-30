@@ -112,6 +112,7 @@ export default function Dashboard() {
       } else {
         const recentsData = await getResourcesPaginated(
           {
+            sort: 'recent',
             ...(showAll ? { limit: 100 } : { limit: 5 }),
             ...(searchTerm ? { search: searchTerm } : {}),
           },
