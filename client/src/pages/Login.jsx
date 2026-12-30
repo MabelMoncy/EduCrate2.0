@@ -15,7 +15,11 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [accessDeniedPopup, setAccessDeniedPopup] = useState(false);
 
-  const redirectTo = location.state?.from?.pathname || '/admin';
+  const rawFrom = location.state?.from?.pathname;
+  const redirectTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/admin';
 
   usePageMeta({
     title: 'Admin Login | EduCrate',

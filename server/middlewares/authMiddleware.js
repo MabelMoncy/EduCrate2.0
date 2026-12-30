@@ -5,7 +5,7 @@ import { tokenBlacklist } from '../lib/tokenBlacklist.js';
 const protectAdmin = async (req, res, next) => {
   try {
     const secret = process.env.JWT_SECRET;
-    if (!secret) {
+    if (!secret || (process.env.NODE_ENV === 'production' && secret.length < 32)) {
       res.status(500);
       throw new Error('JWT_SECRET is not configured on the server');
     }
@@ -14,7 +14,7 @@ const protectAdmin = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, secret);
+      decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
     } catch (_error) {
       res.status(401);
       throw new Error('Invalid or expired admin token');

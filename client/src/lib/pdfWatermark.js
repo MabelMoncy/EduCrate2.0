@@ -391,6 +391,7 @@ async function renderFlattenedPdfPass({
   const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(sourceBytes),
     useSystemFonts: true,
+    isEvalSupported: false,
   });
 
   let srcPdf;

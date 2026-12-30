@@ -207,10 +207,13 @@ const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.2 * 1024 * 1024;
 const MAX_UPLOAD_SIZE_BYTES = (Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 50) * 1024 * 1024;
 const BULK_UPLOAD_CONCURRENCY = 2;
 
-const directUploadToB2 = async (file, meta) => {
+const directUploadToB2 = async (file, meta, { adminUpload = false } = {}) => {
+  const presignHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+  if (adminUpload) presignHeaders['X-Admin-Upload'] = 'true';
+
   const presignRes = await fetch(`${API_URL}/storage/presign-upload`, {
     method: 'POST',
-    headers: await jsonHeaders({ csrf: true, auth: true }),
+    headers: presignHeaders,
     credentials: 'include',
     body: JSON.stringify({
       ...meta,
@@ -225,7 +228,7 @@ const directUploadToB2 = async (file, meta) => {
     throw new Error(detail);
   }
 
-  const { uploadUrl, storageKey } = await presignRes.json();
+  const { uploadUrl, storageKey, uploadToken } = await presignRes.json();
 
   const putRes = await fetch(uploadUrl, {
     method: 'PUT',
@@ -237,7 +240,7 @@ const directUploadToB2 = async (file, meta) => {
     throw new Error('Direct file upload to storage failed. Please try again.');
   }
 
-  return storageKey;
+  return { storageKey, uploadToken };
 };
 
 export const uploadResource = async (formData, { adminUpload = false } = {}) => {
@@ -255,12 +258,16 @@ export const uploadResource = async (formData, { adminUpload = false } = {}) => 
   }
 
   if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
-    const storageKey = await directUploadToB2(file, {
-      kind: 'resource',
-      semester: formData.get('semester'),
-      subject: formData.get('subject'),
-      type: formData.get('type') || 'notes',
-    });
+    const { storageKey, uploadToken } = await directUploadToB2(
+      file,
+      {
+        kind: 'resource',
+        semester: formData.get('semester'),
+        subject: formData.get('subject'),
+        type: formData.get('type') || 'notes',
+      },
+      { adminUpload }
+    );
 
     const directHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
     if (adminUpload) directHeaders['X-Admin-Upload'] = 'true';
@@ -276,6 +283,7 @@ export const uploadResource = async (formData, { adminUpload = false } = {}) => 
         subject: formData.get('subject'),
         type: formData.get('type') || 'notes',
         storageKey,
+        uploadToken,
       }),
     });
 
@@ -417,9 +425,12 @@ export const uploadNotesBatch = async ({ semester, subject, items, adminUpload =
   if (largeItems.length > 0) {
     let presignedUploads = null;
     try {
+      const presignBatchHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+      if (adminUpload) presignBatchHeaders['X-Admin-Upload'] = 'true';
+
       const presignRes = await fetch(`${API_URL}/storage/presign-upload-batch`, {
         method: 'POST',
-        headers: await jsonHeaders({ csrf: true, auth: true }),
+        headers: presignBatchHeaders,
         credentials: 'include',
         body: JSON.stringify({
           kind: 'resource',
@@ -455,7 +466,7 @@ export const uploadNotesBatch = async ({ semester, subject, items, adminUpload =
       const uploadedLargeItems = [];
 
       await runWithConcurrency(largeItems, BULK_UPLOAD_CONCURRENCY, async (item, idx) => {
-        const { uploadUrl, storageKey } = presignedUploads[idx];
+        const { uploadUrl, storageKey, uploadToken } = presignedUploads[idx];
         updateItem(item.id, { status: 'uploading', error: null });
         try {
           const putRes = await fetch(uploadUrl, {
@@ -466,7 +477,7 @@ export const uploadNotesBatch = async ({ semester, subject, items, adminUpload =
           if (!putRes.ok) {
             throw new Error('Direct file upload to storage failed. Please try again.');
           }
-          uploadedLargeItems.push({ ...item, storageKey });
+          uploadedLargeItems.push({ ...item, storageKey, uploadToken });
         } catch (err) {
           updateItem(item.id, {
             status: 'error',
@@ -492,6 +503,7 @@ export const uploadNotesBatch = async ({ semester, subject, items, adminUpload =
                 title: it.title.trim(),
                 description: (it.description || '').trim(),
                 storageKey: it.storageKey,
+                uploadToken: it.uploadToken,
               })),
             }),
           });
@@ -817,12 +829,16 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
   }
 
   if (file && file.size > DIRECT_UPLOAD_THRESHOLD_BYTES) {
-    const storageKey = await directUploadToB2(file, {
-      kind: 'pyq',
-      semester: formData.get('semester'),
-      subject: formData.get('subject'),
-      year: formData.get('year'),
-    });
+    const { storageKey, uploadToken } = await directUploadToB2(
+      file,
+      {
+        kind: 'pyq',
+        semester: formData.get('semester'),
+        subject: formData.get('subject'),
+        year: formData.get('year'),
+      },
+      { adminUpload }
+    );
 
     const headers = await jsonHeaders({ csrf: true, auth: !adminUpload });
     const endpoint = adminUpload ? `${API_URL}/pyq/admin/direct` : `${API_URL}/pyq/direct`;
@@ -839,6 +855,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
         year: formData.get('year'),
         ...(formData.get('replacesId') ? { replacesId: formData.get('replacesId') } : {}),
         storageKey,
+        uploadToken,
       }),
     });
 
@@ -1003,9 +1020,12 @@ export const uploadPYQBatch = async ({
   if (largeItems.length > 0) {
     let presignedUploads = null;
     try {
+      const presignPyqHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+      if (adminUpload) presignPyqHeaders['X-Admin-Upload'] = 'true';
+
       const presignRes = await fetch(`${API_URL}/storage/presign-upload-batch`, {
         method: 'POST',
-        headers: await jsonHeaders({ csrf: true, auth: true }),
+        headers: presignPyqHeaders,
         credentials: 'include',
         body: JSON.stringify({
           kind: 'pyq',
@@ -1041,7 +1061,7 @@ export const uploadPYQBatch = async ({
       const uploadedLargeItems = [];
 
       await runWithConcurrency(largeItems, BULK_UPLOAD_CONCURRENCY, async (item, idx) => {
-        const { uploadUrl, storageKey } = presignedUploads[idx];
+        const { uploadUrl, storageKey, uploadToken } = presignedUploads[idx];
         updateItem(item.id, { status: 'uploading', error: null });
         try {
           const putRes = await fetch(uploadUrl, {
@@ -1052,7 +1072,7 @@ export const uploadPYQBatch = async ({
           if (!putRes.ok) {
             throw new Error('Direct file upload to storage failed. Please try again.');
           }
-          uploadedLargeItems.push({ ...item, storageKey });
+          uploadedLargeItems.push({ ...item, storageKey, uploadToken });
         } catch (err) {
           updateItem(item.id, {
             status: 'error',
@@ -1079,6 +1099,7 @@ export const uploadPYQBatch = async ({
                 description: (it.description || '').trim(),
                 year: it.parsedYear,
                 storageKey: it.storageKey,
+                uploadToken: it.uploadToken,
               })),
             }),
           });
@@ -1364,7 +1385,7 @@ export const uploadSyllabus = async (formData) => {
       throw new Error(detail);
     }
 
-    const { uploadUrl, storageKey } = await presignRes.json();
+    const { uploadUrl, storageKey, uploadToken } = await presignRes.json();
 
     const putRes = await fetch(uploadUrl, {
       method: 'PUT',
@@ -1385,6 +1406,7 @@ export const uploadSyllabus = async (formData) => {
         title: formData.get('title'),
         description: formData.get('description'),
         storageKey,
+        uploadToken,
       }),
     });
 
@@ -1531,7 +1553,7 @@ export const uploadSyllabusBatch = async ({ semester, items, onItemStatus }) => 
       const uploadedLargeItems = [];
 
       await runWithConcurrency(largeItems, BULK_UPLOAD_CONCURRENCY, async (item, idx) => {
-        const { uploadUrl, storageKey } = presignedUploads[idx];
+        const { uploadUrl, storageKey, uploadToken } = presignedUploads[idx];
         updateItem(item.id, { status: 'uploading', error: null });
         try {
           const putRes = await fetch(uploadUrl, {
@@ -1542,7 +1564,7 @@ export const uploadSyllabusBatch = async ({ semester, items, onItemStatus }) => 
           if (!putRes.ok) {
             throw new Error('Direct file upload to storage failed. Please try again.');
           }
-          uploadedLargeItems.push({ ...item, storageKey });
+          uploadedLargeItems.push({ ...item, storageKey, uploadToken });
         } catch (err) {
           updateItem(item.id, {
             status: 'error',
@@ -1563,6 +1585,7 @@ export const uploadSyllabusBatch = async ({ semester, items, onItemStatus }) => 
                 title: it.title.trim(),
                 description: (it.description || '').trim(),
                 storageKey: it.storageKey,
+                uploadToken: it.uploadToken,
               })),
             }),
           });

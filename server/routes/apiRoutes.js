@@ -105,6 +105,16 @@ const uploadRateLimit = rateLimit({
   legacyHeaders: false,
 });
 
+const perUserUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30,
+  skip: (req) => !req.firebaseUser?.uid || Boolean(req.user && req.headers?.['x-admin-upload'] === 'true'),
+  keyGenerator: (req) => `uid:${req.firebaseUser?.uid || 'anon'}`,
+  message: { message: 'Too many uploads for your account. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const syllabusUploadRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
   max: 60,                   // Supports admin bulk syllabus uploads (up to 10 PDFs/batch)
@@ -131,10 +141,10 @@ const resourcesCache = cacheMiddleware(300);
 
 router.route('/resources')
   .get(resourcesCache, getResources)                                                          // public catalogue metadata; files still require auth
-  .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadResource);
+  .post(uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, upload.single('file'), uploadResource);
 
-router.post('/resources/direct', uploadRateLimit, protectAdminOrUser, registerDirectResource);
-router.post('/resources/direct-batch', uploadRateLimit, protectAdminOrUser, registerDirectResourcesBatch);
+router.post('/resources/direct', uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, registerDirectResource);
+router.post('/resources/direct-batch', uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, registerDirectResourcesBatch);
 
 router.route('/resources/:id')
   .delete(protectAdminOrUser, deleteResource);
@@ -142,8 +152,8 @@ router.route('/resources/:id')
 router.patch('/resources/:id/pin', protectAdmin, updateResourcePin);
 router.get('/resources/:id/file-url', protectAdminOrUser, getResourceFileUrl); // signed file URLs require authentication
 router.get('/resources/:id/stream', protectAdminOrUser, streamResourceFile);
-router.post('/storage/presign-upload', uploadRateLimit, protectAdminOrUser, createPresignedUpload);
-router.post('/storage/presign-upload-batch', uploadRateLimit, protectAdminOrUser, createPresignedUploadBatch);
+router.post('/storage/presign-upload', uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, createPresignedUpload);
+router.post('/storage/presign-upload-batch', uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, createPresignedUploadBatch);
 router.get('/storage/thumbnail', getThumbnail); // cached public thumbnails
 
 const pyqCache = cacheMiddleware(300);
@@ -151,11 +161,11 @@ const pyqCache = cacheMiddleware(300);
 // ── PYQ Routes ─────────────────────────────────────────────────────────────
 router.route('/pyq')
   .get(pyqCache, listPYQs)
-  .post(uploadRateLimit, protectAdminOrUser, upload.single('file'), uploadPYQ);
+  .post(uploadRateLimit, protectAdminOrUser, perUserUploadLimiter, upload.single('file'), uploadPYQ);
 
-router.post('/pyq/direct', uploadRateLimit, protectUser, registerStudentDirectPYQ);
+router.post('/pyq/direct', uploadRateLimit, protectUser, perUserUploadLimiter, registerStudentDirectPYQ);
 router.post('/pyq/admin/direct', uploadRateLimit, protectAdmin, registerAdminDirectPYQ);
-router.post('/pyq/direct-batch', uploadRateLimit, protectUser, registerStudentDirectPYQBatch);
+router.post('/pyq/direct-batch', uploadRateLimit, protectUser, perUserUploadLimiter, registerStudentDirectPYQBatch);
 router.post('/pyq/admin/direct-batch', uploadRateLimit, protectAdmin, registerAdminDirectPYQBatch);
 
 router.get('/pyq/pending', protectAdmin, getPendingPYQs);

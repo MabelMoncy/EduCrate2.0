@@ -10,10 +10,12 @@
                    style-src 'self' 'unsafe-inline';
                    font-src 'self';
                    img-src 'self' data: https://*.backblazeb2.com https://*.googleusercontent.com;
-                   connect-src 'self' http://localhost:* http://127.0.0.1:* ws: wss: https://*.googleapis.com https://*.firebaseio.com https://*.backblazeb2.com https://api.web3forms.com https://educrate.live https://www.educrate.live;
+                   connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.backblazeb2.com https://api.web3forms.com https://educrate.live https://www.educrate.live;
                    worker-src 'self' blob:;
                    frame-src 'self' blob: https://*.backblazeb2.com https://*.firebaseapp.com https://accounts.google.com;
-                   object-src 'none';" />
+                   object-src 'none';
+                   base-uri 'self';
+                   form-action 'self';" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

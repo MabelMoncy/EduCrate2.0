@@ -16,8 +16,16 @@ import {
   deleteStorageAsset,
   getPresignedUploadUrl,
   verifyUploadedPdfObject,
+  isAllowedStorageRedirectUrl,
   MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
+import {
+  getUploadActorId,
+  signUploadToken,
+  verifyUploadToken,
+  toSafeClientDocument,
+  SAFE_FIELDS_OMISSION,
+} from '../lib/uploadToken.js';
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse');
 import { clearCache } from '../lib/cache.js';
@@ -28,6 +36,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SEARCH_MAX_LENGTH = 200; // Prevent catastrophic-backtracking regex via long inputs
 const LIMIT_MAX = 100;         // Prevent full-table dumps via large limits
 const MAX_BULK_NOTES_COUNT = 5; // Maximum PDFs allowed in a single bulk notes upload
+const MAX_BOOKMARKS_PER_USER = 500; // Prevent unbounded Student document array growth
 
 const buildResourceQuery = ({ semester, isPinned, subject, type, search } = {}) => {
   const query = {};
@@ -78,7 +87,7 @@ const getResources = async (req, res, next) => {
 
     const [resources, total] = await Promise.all([
       Resource.find(query)
-        .select('-fileUrl')
+        .select(SAFE_FIELDS_OMISSION)
         .sort({ isPinned: -1, createdAt: -1 })
         .skip(skip)
         .limit(parsedLimit)
@@ -145,22 +154,24 @@ const streamResourceFile = async (req, res, next) => {
     }
 
     if (!resource.storageKey) {
-      if (resource.fileUrl) {
+      if (resource.fileUrl && isAllowedStorageRedirectUrl(resource.fileUrl)) {
         return res.redirect(resource.fileUrl);
       }
       res.status(400);
       throw new Error('Missing file reference');
     }
 
-    const { stream, contentType, contentLength } = await getFileObject(resource.storageKey);
+    const { stream, contentLength } = await getFileObject(resource.storageKey);
 
     if (res.destroyed || res.writableEnded) {
       if (typeof stream?.destroy === 'function') stream.destroy();
       return;
     }
 
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     if (contentLength) res.setHeader('Content-Length', contentLength);
 
     pipeline(stream, res, (err) => {
@@ -381,7 +392,7 @@ const uploadResource = async (req, res, next) => {
     // Clear cache to reflect new upload
     clearCache('/resources');
 
-    res.status(201).json(resource);
+    res.status(201).json(toSafeClientDocument(resource));
   } catch (error) {
     next(error);
   }
@@ -407,18 +418,23 @@ const assertValidDirectResourceKey = (storageKey, { semester, type, subject }) =
 // ── @access  Authenticated admin or Firebase user                           ────
 const registerDirectResource = async (req, res, next) => {
   try {
-    const { title, description, semester, subject, type: rawType, storageKey } = req.body;
+    const { title, description, semester, subject, type: rawType, storageKey, uploadToken } = req.body;
     const meta = validateResourceMetadata({ title, description, semester, subject, rawType });
 
     assertValidDirectResourceKey(storageKey, meta);
 
-    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+    const actorId = getUploadActorId(req);
+    verifyUploadToken(uploadToken, { storageKey, actorId });
 
     const existing = await Resource.exists({ storageKey: { $eq: String(storageKey) } });
     if (existing) {
-      res.status(409);
-      throw new Error('This file has already been registered');
+      const err = new Error('This file has already been registered');
+      err.statusCode = 409;
+      err.preserveStorage = true;
+      throw err;
     }
+
+    const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
     const isVerifiedAdmin = Boolean(req.user);
     const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isVerifiedAdmin;
@@ -428,7 +444,9 @@ const registerDirectResource = async (req, res, next) => {
         await scanBuffer(buffer);
         await assertNotStudentPYQ(buffer, isVerifiedAdmin);
       } catch (checkErr) {
-        await deleteStorageAsset(storageKey, null);
+        if (!(await Resource.exists({ storageKey: { $eq: String(storageKey) } }))) {
+          await deleteStorageAsset(storageKey, null);
+        }
         res.status(checkErr.statusCode || 400);
         throw new Error(checkErr.message);
       }
@@ -455,7 +473,7 @@ const registerDirectResource = async (req, res, next) => {
     });
 
     clearCache('/resources');
-    res.status(201).json(resource);
+    res.status(201).json(toSafeClientDocument(resource));
   } catch (error) {
     if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
       res.status(error.statusCode);
@@ -571,6 +589,10 @@ const toggleBookmark = async (req, res, next) => {
         { $pull: { savedResources: resource._id } }
       );
     } else {
+      if (savedList.length >= MAX_BOOKMARKS_PER_USER) {
+        res.status(400);
+        throw new Error(`Bookmark limit reached (${MAX_BOOKMARKS_PER_USER}). Please remove some bookmarks first.`);
+      }
       await Student.updateOne(
         { firebaseUid: req.student.firebaseUid },
         { $addToSet: { savedResources: resource._id } }
@@ -592,7 +614,7 @@ const getMyBookmarks = async (req, res, next) => {
       .populate({
         path: 'savedResources',
         match: { isDeleted: false },
-        select: '-fileUrl',
+        select: SAFE_FIELDS_OMISSION,
       });
     if (!student) {
       res.status(404);
@@ -613,7 +635,7 @@ const getMyUploads = async (req, res, next) => {
       uploadedBy: req.firebaseUser.uid,
       isDeleted: false,
     })
-      .select('-fileUrl')
+      .select(SAFE_FIELDS_OMISSION)
       .sort({ createdAt: -1 });
     res.json(resources);
   } catch (error) {
@@ -640,7 +662,7 @@ const getThumbnail = async (req, res, next) => {
       throw new Error('Invalid thumbnail key');
     }
 
-    const { stream, contentType } = await getThumbnailObject(key);
+    const { stream } = await getThumbnailObject(key);
 
     // Client may have disconnected while we fetched from storage
     if (res.destroyed || res.writableEnded) {
@@ -648,7 +670,8 @@ const getThumbnail = async (req, res, next) => {
       return;
     }
 
-    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
 
     pipeline(stream, res, (err) => {
@@ -735,9 +758,15 @@ const createPresignedUpload = async (req, res, next) => {
     }
 
     const storageKey = `${folder}/${Date.now()}_${safeName}.pdf`;
+    const actorId = getUploadActorId(req);
+    if (!actorId) {
+      res.status(401);
+      throw new Error('Authentication required');
+    }
     const presigned = await getPresignedUploadUrl(storageKey, 'application/pdf', 300);
+    const uploadToken = signUploadToken({ storageKey, actorId });
 
-    res.json(presigned);
+    res.json({ ...presigned, uploadToken });
   } catch (error) {
     next(error);
   }
@@ -862,9 +891,20 @@ const validatePresignBatchPayload = (body) => {
 // ── @access  Authenticated admin or Firebase user                           ────
 const createPresignedUploadBatch = async (req, res, next) => {
   try {
+    const actorId = getUploadActorId(req);
+    if (!actorId) {
+      res.status(401);
+      throw new Error('Authentication required');
+    }
     const storageKeys = validatePresignBatchPayload(req.body);
     const uploads = await Promise.all(
-      storageKeys.map((key) => getPresignedUploadUrl(key, 'application/pdf', 300))
+      storageKeys.map(async (key) => {
+        const presigned = await getPresignedUploadUrl(key, 'application/pdf', 300);
+        return {
+          ...presigned,
+          uploadToken: signUploadToken({ storageKey: key, actorId }),
+        };
+      })
     );
 
     res.json({ uploads });
@@ -918,6 +958,8 @@ const validateDirectBatchPayload = (body) => {
       title: entry.title,
       description: entry.description,
       storageKey: key,
+      uploadToken: entry.uploadToken,
+      tokenVerified: false,
     });
   }
 
@@ -928,7 +970,18 @@ const validateDirectBatchPayload = (body) => {
   };
 };
 
-const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedBy }) => {
+const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, actorId, uploadedBy }) => {
+  verifyUploadToken(item.uploadToken, { storageKey: item.storageKey, actorId });
+  item.tokenVerified = true;
+
+  const existing = await Resource.exists({ storageKey: { $eq: String(item.storageKey) } });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    err.preserveStorage = true;
+    throw err;
+  }
+
   const meta = validateResourceMetadata({
     title: item.title,
     description: item.description,
@@ -938,13 +991,6 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, uploadedB
   });
 
   const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
-
-  const existing = await Resource.exists({ storageKey: { $eq: String(item.storageKey) } });
-  if (existing) {
-    const err = new Error('This file has already been registered');
-    err.statusCode = 409;
-    throw err;
-  }
 
   const needsBufferCheck = process.env.NODE_CLAMSCAN_ENABLED === 'true' || !isAdmin;
   if (needsBufferCheck) {
@@ -976,6 +1022,7 @@ const registerDirectResourcesBatch = async (req, res, next) => {
   try {
     const { semester, subject, normalizedItems } = validateDirectBatchPayload(req.body);
     const isVerifiedAdmin = Boolean(req.user);
+    const actorId = getUploadActorId(req);
     const requestedAdminMode = req.headers?.['x-admin-upload'] === 'true' || !req.firebaseUser;
     const uploadedBy = isVerifiedAdmin && requestedAdminMode
       ? 'admin'
@@ -993,12 +1040,21 @@ const registerDirectResourcesBatch = async (req, res, next) => {
           semester,
           subject,
           isAdmin: isVerifiedAdmin,
+          actorId,
           uploadedBy,
         });
-        resources.push(resource);
-        results.push({ index: idx, status: 'fulfilled', resource });
+        const safeResource = toSafeClientDocument(resource);
+        resources.push(safeResource);
+        results.push({ index: idx, status: 'fulfilled', resource: safeResource });
       } catch (itemErr) {
-        await deleteStorageAsset(item.storageKey, null);
+        if (
+          item.tokenVerified &&
+          !itemErr.preserveStorage &&
+          itemErr.statusCode !== 409 &&
+          !(await Resource.exists({ storageKey: { $eq: String(item.storageKey) } }))
+        ) {
+          await deleteStorageAsset(item.storageKey, null);
+        }
         results.push({
           index: idx,
           status: 'rejected',

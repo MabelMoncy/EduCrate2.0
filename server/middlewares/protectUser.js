@@ -50,7 +50,7 @@ const verifyAdminCookie = async (req) => {
     if (!token) return null;
 
     const secret = process.env.JWT_SECRET;
-    if (!secret) {
+    if (!secret || (process.env.NODE_ENV === 'production' && secret.length < 32)) {
         const error = new Error('JWT_SECRET is not configured on the server');
         error.statusCode = 500;
         throw error;
@@ -58,7 +58,7 @@ const verifyAdminCookie = async (req) => {
 
     let decoded;
     try {
-        decoded = jwt.verify(token, secret);
+        decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
     } catch (_error) {
         return null;
     }

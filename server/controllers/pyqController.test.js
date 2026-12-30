@@ -4,6 +4,7 @@ import PYQ from '../models/PYQ.js';
 import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { s3 } from '../config/s3.js';
+import { signUploadToken } from '../lib/uploadToken.js';
 import {
   MAX_BULK_PYQ_COUNT,
   uploadPYQ,
@@ -860,15 +861,20 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
 
     describe('Bulk Direct PYQ Batch Registration (Student & Admin, >3.4 MB up to 30 MB)', () => {
       let originalPYQExists;
+      let originalJwtSecret;
       const validSubject = 'PCCST403 - Operating Systems (PCC)';
       const safeSubj = 'PCCST403_-_Operating_Systems__PCC_';
 
       beforeEach(() => {
         originalPYQExists = PYQ.exists;
+        originalJwtSecret = process.env.JWT_SECRET;
+        process.env.JWT_SECRET = 'test-jwt-secret-minimum-32-characters-long';
       });
 
       afterEach(() => {
         PYQ.exists = originalPYQExists;
+        if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalJwtSecret;
       });
 
       const makeRes = () => {
@@ -926,12 +932,20 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
                   description: '<script>x</script>Regular exam',
                   year: 2023,
                   storageKey: `educrate/pyq/S4/2023/${safeSubj}/1_os_2023.pdf`,
+                  uploadToken: signUploadToken({
+                    storageKey: `educrate/pyq/S4/2023/${safeSubj}/1_os_2023.pdf`,
+                    actorId: 'student:student-uid-42',
+                  }),
                 },
                 {
                   title: 'OS May 2024',
                   description: '',
                   year: 2024,
                   storageKey: `educrate/pyq/S4/2024/${safeSubj}/2_os_2024.pdf`,
+                  uploadToken: signUploadToken({
+                    storageKey: `educrate/pyq/S4/2024/${safeSubj}/2_os_2024.pdf`,
+                    actorId: 'student:student-uid-42',
+                  }),
                 },
               ],
             },
@@ -978,6 +992,10 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
                   title: 'OS Supply 2024',
                   year: 2024,
                   storageKey: `educrate/pyq/S4/2024/${safeSubj}/1_os_supply.pdf`,
+                  uploadToken: signUploadToken({
+                    storageKey: `educrate/pyq/S4/2024/${safeSubj}/1_os_supply.pdf`,
+                    actorId: 'admin:admin-1',
+                  }),
                 },
               ],
             },
@@ -1087,6 +1105,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         };
         PYQ.exists = async () => ({ _id: 'existing-pyq' });
 
+        const existingKey = `educrate/pyq/S4/2024/${safeSubj}/existing.pdf`;
         const res = makeRes();
         await registerStudentDirectPYQBatch(
           {
@@ -1096,9 +1115,10 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
               subject: validSubject,
               items: [
                 {
-                  title: 'Already Registered',
+                  title: '',
                   year: 2024,
-                  storageKey: `educrate/pyq/S4/2024/${safeSubj}/existing.pdf`,
+                  storageKey: existingKey,
+                  uploadToken: signUploadToken({ storageKey: existingKey, actorId: 'student:u1' }),
                 },
               ],
             },

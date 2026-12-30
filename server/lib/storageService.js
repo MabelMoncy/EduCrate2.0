@@ -27,6 +27,7 @@ export async function generatePdfThumbnail(pdfBuffer, maxWidth = 400) {
       data: new Uint8Array(pdfBuffer),
       useSystemFonts: true,
       disableFontFace: true,
+      isEvalSupported: false,
     });
 
     const pdfDoc = await loadingTask.promise;
@@ -34,12 +35,18 @@ export async function generatePdfThumbnail(pdfBuffer, maxWidth = 400) {
 
     const page = await pdfDoc.getPage(1);
     const unscaledViewport = page.getViewport({ scale: 1.0 });
+    if (unscaledViewport.width <= 0 || unscaledViewport.height <= 0) return null;
 
-    const scale = maxWidth / unscaledViewport.width;
-    const viewport = page.getViewport({ scale: Math.min(scale, 1.5) });
+    const maxHeight = 1200;
+    const scale = Math.min(
+      maxWidth / unscaledViewport.width,
+      maxHeight / unscaledViewport.height,
+      1.5
+    );
+    const viewport = page.getViewport({ scale });
 
-    const canvasWidth = Math.floor(viewport.width);
-    const canvasHeight = Math.floor(viewport.height);
+    const canvasWidth = Math.max(1, Math.min(1200, Math.floor(viewport.width)));
+    const canvasHeight = Math.max(1, Math.min(1600, Math.floor(viewport.height)));
 
     const canvas = createCanvas(canvasWidth, canvasHeight);
     const context = canvas.getContext('2d');
@@ -179,6 +186,13 @@ export async function verifyUploadedPdfObject(storageKey, maxBytes = MAX_DIRECT_
     })
   );
 
+  const contentType = String(head.ContentType || '').toLowerCase();
+  if (contentType && !contentType.startsWith('application/pdf')) {
+    const err = new Error('Uploaded file Content-Type must be application/pdf');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const contentLength = Number(head.ContentLength || 0);
   if (contentLength <= 0) {
     const err = new Error('Uploaded file is empty');
@@ -214,6 +228,24 @@ export async function verifyUploadedPdfObject(storageKey, maxBytes = MAX_DIRECT_
   const fileUrl = `${endpoint}/${B2_BUCKET}/${storageKey}`;
 
   return { contentLength, fileUrl };
+}
+
+/**
+ * Validates that a legacy fallback fileUrl uses HTTPS and points to the configured
+ * Backblaze B2 host (or *.backblazeb2.com) before issuing a redirect.
+ */
+export function isAllowedStorageRedirectUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    const configuredEndpoint = process.env.B2_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com';
+    const configuredHost = new URL(configuredEndpoint).hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase();
+    return host === configuredHost || host.endsWith('.backblazeb2.com');
+  } catch {
+    return false;
+  }
 }
 
 /**

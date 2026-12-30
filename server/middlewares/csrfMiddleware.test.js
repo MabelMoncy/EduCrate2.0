@@ -188,4 +188,38 @@ describe('csrfMiddleware', () => {
     assert.ok(nextCalled, 'next() must be called');
     assert.equal(nextError, undefined, 'No error when CSRF tokens match on DELETE');
   });
+
+  it('HIGH-02: should reject Bearer request without X-CSRF-Token when admin educrate_token cookie is present', () => {
+    const req = {
+      method: 'DELETE',
+      path: '/api/resources/abc123',
+      headers: { authorization: 'Bearer forged-token' },
+      cookies: { educrate_token: 'admin-session-cookie' },
+    };
+    const res = mockRes();
+    let nextError = null;
+
+    csrfMiddleware(req, res, (err) => { nextError = err; });
+
+    assert.equal(res.statusCode, 403);
+    assert.ok(nextError instanceof Error);
+    assert.match(nextError.message, /CSRF token mismatch/i);
+  });
+
+  it('HIGH-02: should exempt POST /api/auth/google-admin from CSRF check', () => {
+    const req = {
+      method: 'POST',
+      path: '/api/auth/google-admin',
+      headers: { authorization: 'Bearer google-id-token' },
+      cookies: {},
+    };
+    const res = mockRes();
+    let nextCalled = false;
+    let nextError = null;
+
+    csrfMiddleware(req, res, (err) => { nextCalled = true; nextError = err; });
+
+    assert.ok(nextCalled);
+    assert.equal(nextError, undefined);
+  });
 });
