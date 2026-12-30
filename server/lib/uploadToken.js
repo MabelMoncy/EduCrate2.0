@@ -1,6 +1,7 @@
-import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
 
 const DEFAULT_UPLOAD_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes (exceeds 5-min presign + upload)
+const UPLOAD_TOKEN_PURPOSE = 'direct-upload';
 const SAFE_FIELDS_OMISSION = '-fileUrl -storageKey -thumbnailKey';
 
 const getUploadTokenSecret = () => {
@@ -32,17 +33,19 @@ export const getUploadActorId = (req) => {
 };
 
 /**
- * Signs an HMAC-SHA256 token binding a presigned storageKey to the uploader actorId and expiry.
+ * Signs an HS256 JWT binding a presigned storageKey to the uploader actorId and expiry.
  */
 export const signUploadToken = ({ storageKey, actorId, ttlMs = DEFAULT_UPLOAD_TOKEN_TTL_MS }) => {
   if (!storageKey || !actorId) {
     throw new Error('storageKey and actorId are required to sign upload token');
   }
   const secret = getUploadTokenSecret();
-  const exp = Date.now() + ttlMs;
-  const payload = Buffer.from(JSON.stringify({ k: storageKey, a: actorId, e: exp })).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  return `${payload}.${sig}`;
+  const exp = Math.floor((Date.now() + ttlMs) / 1000);
+  return jwt.sign(
+    { k: storageKey, a: actorId, p: UPLOAD_TOKEN_PURPOSE, exp },
+    secret,
+    { algorithm: 'HS256' }
+  );
 };
 
 /**
@@ -61,39 +64,19 @@ export const verifyUploadToken = (token, { storageKey, actorId }) => {
     reject();
   }
 
-  const dotIdx = token.indexOf('.');
-  if (dotIdx <= 0 || dotIdx !== token.lastIndexOf('.')) {
-    reject();
-  }
-
-  const payload = token.slice(0, dotIdx);
-  const sig = token.slice(dotIdx + 1);
-  if (!payload || !sig) {
-    reject();
-  }
-
   const secret = getUploadTokenSecret();
-  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-
-  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
-    reject();
-  }
-
   let parsed;
   try {
-    parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    parsed = jwt.verify(token, secret, { algorithms: ['HS256'] });
   } catch {
     reject();
   }
 
   if (
     !parsed ||
+    parsed.p !== UPLOAD_TOKEN_PURPOSE ||
     parsed.k !== storageKey ||
-    parsed.a !== actorId ||
-    typeof parsed.e !== 'number' ||
-    Date.now() > parsed.e
+    parsed.a !== actorId
   ) {
     reject();
   }
@@ -114,4 +97,3 @@ export const toSafeClientDocument = (doc) => {
 };
 
 export { SAFE_FIELDS_OMISSION };
-

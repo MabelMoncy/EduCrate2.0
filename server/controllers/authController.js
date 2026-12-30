@@ -179,19 +179,18 @@ const loginAdminWithGoogle = async (req, res, next) => {
 
 const logoutAdmin = async (req, res, next) => {
   try {
-    const token = req.cookies?.educrate_token;
     const secret = process.env.JWT_SECRET;
-    if (token && secret) {
+    if (secret) {
       try {
         // Verify signature before adding JTI to prevent unauthenticated blacklist poisoning
-        const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+        const decoded = jwt.verify(req.cookies?.educrate_token || '', secret, { algorithms: ['HS256'] });
         if (decoded?.jti) {
           const maxExpMs = Date.now() + MAX_JWT_TTL_MS;
           const expMs = decoded.exp ? Math.min(decoded.exp * 1000, maxExpMs) : maxExpMs;
           await tokenBlacklist.add(decoded.jti, new Date(expMs));
         }
       } catch (_verifyErr) {
-        // Invalid, forged, or already-expired token: do not pollute blacklist, still clear cookies
+        // Missing, invalid, or already-expired token: do not pollute blacklist, still clear cookies
       }
     }
 

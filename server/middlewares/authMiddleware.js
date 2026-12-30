@@ -26,7 +26,7 @@ const protectAdmin = async (req, res, next) => {
       throw new Error('Token has been revoked');
     }
 
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('_id email role');
     if (!user) {
       res.status(401);
       throw new Error('Admin account no longer exists');

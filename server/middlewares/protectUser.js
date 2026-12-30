@@ -65,7 +65,7 @@ const verifyAdminCookie = async (req) => {
 
     if (decoded.jti && (await tokenBlacklist.has(decoded.jti))) return null;
 
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('_id email role');
     if (!user || user.role !== 'admin') return null;
 
     return user;
