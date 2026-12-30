@@ -6,14 +6,23 @@ import { admin, isFirebaseAdminReady } from '../lib/firebaseAdmin.js';
 import { tokenBlacklist } from '../lib/tokenBlacklist.js';
 import { isLockedOut, recordFailedAttempt, clearFailedAttempts } from '../lib/loginAttempts.js';
 
-const signToken = (userId, role) => {
+const MAX_JWT_TTL_MS = 4 * 60 * 60 * 1000;
+
+const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new Error('JWT_SECRET is not configured on the server');
   }
+  if (process.env.NODE_ENV === 'production' && secret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters in production');
+  }
+  return secret;
+};
 
+const signToken = (userId, role) => {
+  const secret = getJwtSecret();
   const jti = crypto.randomUUID();
-  const token = jwt.sign({ id: userId, role, jti }, secret, { expiresIn: '4h' });
+  const token = jwt.sign({ id: userId, role, jti }, secret, { algorithm: 'HS256', expiresIn: '4h' });
   return { token, jti };
 };
 
@@ -49,6 +58,11 @@ const issueAdminCookies = (res, user) => {
 
 const loginAdmin = async (req, res, next) => {
   try {
+    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_PASSWORD_ADMIN_LOGIN !== 'true') {
+      res.status(403);
+      throw new Error('Password login is disabled. Please sign in with Google.');
+    }
+
     const email = req.body.email?.trim().toLowerCase();
     const { password } = req.body;
 
@@ -102,12 +116,6 @@ const loginAdminWithGoogle = async (req, res, next) => {
     }
 
     const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
-    const lockStatus = await isLockedOut(clientIp);
-    if (lockStatus.locked) {
-      res.status(429);
-      throw new Error(`Too many failed login attempts. Please try again in ${lockStatus.remainingMinutes} minutes.`);
-    }
-
     const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
     const idToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.substring(7).trim() : '';
 
@@ -117,12 +125,22 @@ const loginAdminWithGoogle = async (req, res, next) => {
       // Passing idToken directly ensures empty/missing tokens are also rejected and rate-tracked.
       decoded = await admin.auth().verifyIdToken(idToken, true);
     } catch (_error) {
+      const lockStatus = await isLockedOut(clientIp);
+      if (lockStatus.locked) {
+        res.status(429);
+        throw new Error(`Too many failed login attempts. Please try again in ${lockStatus.remainingMinutes} minutes.`);
+      }
       await recordFailedAttempt(clientIp);
       res.status(401);
       throw new Error('Invalid or expired Google sign-in token');
     }
 
     if (decoded.firebase?.sign_in_provider !== 'google.com') {
+      const lockStatus = await isLockedOut(clientIp);
+      if (lockStatus.locked) {
+        res.status(429);
+        throw new Error(`Too many failed login attempts. Please try again in ${lockStatus.remainingMinutes} minutes.`);
+      }
       await recordFailedAttempt(clientIp);
       res.status(403);
       throw new Error('Only Google sign-in is allowed for admin access');
@@ -130,6 +148,11 @@ const loginAdminWithGoogle = async (req, res, next) => {
 
     const email = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
     if (!email || decoded.email_verified !== true) {
+      const lockStatus = await isLockedOut(clientIp);
+      if (lockStatus.locked) {
+        res.status(429);
+        throw new Error(`Too many failed login attempts. Please try again in ${lockStatus.remainingMinutes} minutes.`);
+      }
       await recordFailedAttempt(clientIp);
       res.status(403);
       throw new Error('A verified Google email is required for admin access');
@@ -137,6 +160,11 @@ const loginAdminWithGoogle = async (req, res, next) => {
 
     const user = await User.findOne({ email, role: 'admin' });
     if (!user) {
+      const lockStatus = await isLockedOut(clientIp);
+      if (lockStatus.locked) {
+        res.status(429);
+        throw new Error(`Too many failed login attempts. Please try again in ${lockStatus.remainingMinutes} minutes.`);
+      }
       await recordFailedAttempt(clientIp);
       res.status(403);
       throw new Error('Access denied. This Google account is not authorized as an admin.');
@@ -151,17 +179,18 @@ const loginAdminWithGoogle = async (req, res, next) => {
 
 const logoutAdmin = async (req, res, next) => {
   try {
-    const token = req.cookies?.educrate_token;
-    if (token) {
+    const secret = process.env.JWT_SECRET;
+    if (secret) {
       try {
-        // Decode without verify — we're logging out, token may be expired
-        const decoded = jwt.decode(token);
+        // Verify signature before adding JTI to prevent unauthenticated blacklist poisoning
+        const decoded = jwt.verify(req.cookies?.educrate_token || '', secret, { algorithms: ['HS256'] });
         if (decoded?.jti) {
-          const expiresAt = decoded.exp ? new Date(decoded.exp * 1000) : undefined;
-          await tokenBlacklist.add(decoded.jti, expiresAt);
+          const maxExpMs = Date.now() + MAX_JWT_TTL_MS;
+          const expMs = decoded.exp ? Math.min(decoded.exp * 1000, maxExpMs) : maxExpMs;
+          await tokenBlacklist.add(decoded.jti, new Date(expMs));
         }
-      } catch (_decodeErr) {
-        // If decode fails, still clear cookies
+      } catch (_verifyErr) {
+        // Missing, invalid, or already-expired token: do not pollute blacklist, still clear cookies
       }
     }
 

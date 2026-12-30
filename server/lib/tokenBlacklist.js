@@ -6,13 +6,20 @@ const DEFAULT_EXPIRY_MS = 4 * 60 * 60 * 1000; // 4 hours in ms
 /**
  * In-memory token store adapter (L1 cache / local single-instance).
  */
+const DEFAULT_MAX_MEMORY_ENTRIES = 5000;
+
 export class InMemoryTokenStore {
-  constructor() {
+  constructor(maxSize = DEFAULT_MAX_MEMORY_ENTRIES) {
     this._store = new Set();
+    this._maxSize = maxSize;
   }
 
   add(jti) {
-    if (!jti) return;
+    if (!jti || typeof jti !== 'string' || jti.length > 128) return;
+    if (!this._store.has(jti) && this._store.size >= this._maxSize) {
+      const oldest = this._store.values().next().value;
+      if (oldest !== undefined) this._store.delete(oldest);
+    }
     this._store.add(jti);
   }
 
@@ -56,7 +63,7 @@ export class DistributedTokenBlacklist {
    * @returns {Promise<void>}
    */
   async add(jti, expiresAt) {
-    if (!jti || typeof jti !== 'string') return;
+    if (!jti || typeof jti !== 'string' || jti.length > 128) return;
 
     // Always update L1 memory cache immediately
     this.memoryStore.add(jti);
@@ -64,9 +71,14 @@ export class DistributedTokenBlacklist {
     // Persist to MongoDB if connected
     if (this._isConnected()) {
       try {
-        const expDate = expiresAt instanceof Date
-          ? expiresAt
-          : (typeof expiresAt === 'number' ? new Date(expiresAt) : new Date(Date.now() + this.defaultExpiryMs));
+        const maxExpMs = Date.now() + this.defaultExpiryMs;
+        let expMs = maxExpMs;
+        if (expiresAt instanceof Date && Number.isFinite(expiresAt.getTime())) {
+          expMs = Math.min(Math.max(expiresAt.getTime(), Date.now()), maxExpMs);
+        } else if (typeof expiresAt === 'number' && Number.isFinite(expiresAt)) {
+          expMs = Math.min(Math.max(expiresAt, Date.now()), maxExpMs);
+        }
+        const expDate = new Date(expMs);
 
         await this.Model.updateOne(
           { jti },

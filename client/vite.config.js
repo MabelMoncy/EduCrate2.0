@@ -20,6 +20,16 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    {
+      name: 'dev-csp-hmr',
+      apply: 'serve',
+      transformIndexHtml(html) {
+        return html.replace(
+          "connect-src 'self'",
+          "connect-src 'self' http://localhost:5000 ws://localhost:3000"
+        )
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -54,6 +64,7 @@ export default defineConfig(({ mode }) => ({
     headers: {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
     },
     proxy: {
       '/api': {

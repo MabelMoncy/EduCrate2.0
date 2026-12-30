@@ -217,6 +217,7 @@ export async function inspectExistingWatermark(pdfBytes) {
         data: new Uint8Array(pdfBytes),
         useSystemFonts: true,
         disableFontFace: true,
+        isEvalSupported: false,
         standardFontDataUrl: STANDARD_FONTS_URL,
       });
       const pdfDoc = await loadingTask.promise;
@@ -252,6 +253,7 @@ async function renderPass({
     data: new Uint8Array(pdfBytes),
     useSystemFonts: true,
     disableFontFace: true,
+    isEvalSupported: false,
     standardFontDataUrl: STANDARD_FONTS_URL,
   });
 

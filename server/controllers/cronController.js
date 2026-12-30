@@ -45,7 +45,7 @@ export const triggerCleanup = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Cleanup job encountered an error.',
-      error: result.error,
+      ...(process.env.NODE_ENV === 'production' ? {} : { error: result.error }),
     });
   }
 

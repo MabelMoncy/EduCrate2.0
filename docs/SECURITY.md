@@ -19,27 +19,28 @@ If you discover a security vulnerability in EduCrate, please report it responsib
 ## Security Measures
 
 ### Authentication & Authorization
-- **Admin:** JWT tokens in httpOnly/Secure/SameSite=Strict cookies with 4-hour expiry
-- **Students:** Firebase Authentication with email verification requirement
-- **CSRF:** Double-submit cookie pattern on all state-changing endpoints
-- **Token revocation:** JTI-based blacklist checked on every admin request
-- **Account lockout:** Progressive IP-based lockout after 10 failed login attempts (30-min cooldown)
+- **Admin:** Google OAuth via Firebase Admin verification (`POST /api/auth/google-admin`), issuing JWT tokens in `httpOnly`/`Secure`/`SameSite=Strict` cookies with 4-hour expiry (`HS256`-pinned)
+- **Students:** Firebase Authentication with verified email enforcement (`protectStudent`, `protectUser`)
+- **CSRF:** Double-submit cookie pattern (`X-CSRF-Token` validated whenever `educrate_token` cookie or non-Bearer session is present)
+- **Token revocation:** Verified JTI-based L1/MongoDB blacklist checked on every admin request
+- **Account lockout:** Progressive IP-based lockout after 10 failed login attempts (30-min cooldown) without locking out verified Google admins on shared campus NATs
 
 ### File Upload Security
-- MIME type validation (application/pdf only)
-- Magic byte verification (%PDF- header check)
+- MIME type validation (`application/pdf` only) on both multipart and direct Backblaze B2 objects
+- Magic byte verification (`%PDF-` header check)
 - ClamAV malware scanning (when `NODE_CLAMSCAN_ENABLED=true`)
-- 10 MB file size limit (multer + controller double-check)
-- Path traversal prevention via character sanitization
+- 10 MB multipart / 50 MB direct-to-B2 file size limit (double-checked server-side)
+- HMAC-SHA256 `uploadToken` binding presigned `storageKey` values to the authenticated uploader
+- Path traversal prevention via strict key allowlisting and character sanitization
 - NLP-based content analysis to prevent PYQ smuggling in notes uploads
-- Upload rate limiting: 10 uploads per 10-minute window per IP
+- Upload rate limiting: per-IP and per-user upload limits
 
 ### Data Protection
 - MongoDB query sanitization via `express-mongo-sanitize`
 - HTML stripping on all user inputs before database persistence
 - Regex DoS prevention with 200-char search limit + input escaping
-- Signed Cloudinary URLs with short TTL for file access
-- Internal Cloudinary fields (fileUrl, publicId) stripped from public API responses
+- Signed Backblaze B2 URLs with 10-minute TTL and sandboxed inline stream headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`)
+- Internal Backblaze B2 fields (`fileUrl`, `storageKey`, `thumbnailKey`) stripped from API responses
 - Production error messages never expose stack traces or internal details
 
 ### Infrastructure Security
@@ -86,15 +87,15 @@ After making the repository public, enable these GitHub settings:
 
 ### Secrets Management
 - Never commit `.env` files — use GitHub Secrets for CI and hosting provider's secret management for production
-- Rotate JWT_SECRET, Cloudinary API keys, and Firebase private key if they are ever exposed
+- Rotate `JWT_SECRET`, `UPLOAD_TOKEN_SECRET`, Backblaze B2 application keys, `CRON_SECRET`, `WEB3FORMS_KEY`, and Firebase private key if they are ever exposed
 - Use environment-specific secrets (dev/staging/production) — never share across environments
 
 ## Secret Rotation Checklist
 
 If secrets are compromised, rotate in this order:
 
-1. **JWT_SECRET** — Immediately invalidates all admin sessions
-2. **CLOUDINARY_API_SECRET** — Revoke in Cloudinary dashboard, update env
+1. **JWT_SECRET** (and **UPLOAD_TOKEN_SECRET**, if set separately) — Immediately invalidates all admin sessions and pending upload tokens
+2. **B2_KEY_ID / B2_APPLICATION_KEY** — Revoke in Backblaze B2 dashboard, update env
 3. **FIREBASE_PRIVATE_KEY** — Generate new service account key in Firebase Console
 4. **MONGODB_URI** — Change database password, update connection string
-5. **ADMIN_PASSWORD** — Re-run `npm run seed:admin` with new password
+5. **CRON_SECRET / WEB3FORMS_KEY** — Regenerate and update Vercel environment variables

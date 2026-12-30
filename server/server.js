@@ -54,6 +54,9 @@ app.use(helmet({
       workerSrc: ["'self'", 'blob:'],
       frameSrc: ["'self'", 'blob:', 'https://*.backblazeb2.com', 'https://*.firebaseapp.com', 'https://accounts.google.com'],
       objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
       upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
     },
   },
@@ -80,25 +83,48 @@ const defaultDevOrigins = [
   'http://127.0.0.1:3000',
 ];
 
+const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+  .filter(Boolean)
+  .map((host) => `https://${host.replace(/^https?:\/\//, '')}`);
+
 const allowedOrigins = [
   ...parseAllowedOrigins(process.env.CORS_ORIGINS),
+  ...vercelOrigins,
   ...(process.env.NODE_ENV === 'development' ? defaultDevOrigins : []),
 ];
+
+const isTrustedAppHost = (host) => {
+  if (!host || host.length > 253 || /[\s/@\\]/.test(host)) return false;
+  let hostname;
+  try {
+    const parsed = new URL(`https://${host}`);
+    if (parsed.host !== host) return false;
+    hostname = parsed.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    hostname === 'educrate.live' ||
+    hostname.endsWith('.educrate.live') ||
+    hostname.endsWith('.vercel.app') ||
+    (process.env.NODE_ENV !== 'production' && (hostname === 'localhost' || hostname === '127.0.0.1'))
+  );
+};
 
 app.use(
   cors((req, callback) => {
     const origin = req.header('Origin');
-    // Allow non-browser clients (curl/Postman/cron) that don't send an Origin header
-    if (!origin) return callback(null, { origin: true, credentials: true });
+    // Non-browser clients without an Origin header do not need CORS reflection
+    if (!origin) return callback(null, { origin: false });
 
     if (allowedOrigins.includes(origin)) {
       return callback(null, { origin: true, credentials: true });
     }
 
-    // Allow same-origin requests on Vercel / reverse-proxied deployments (e.g. educrate.vercel.app, *.vercel.app, educrate.live)
+    // Allow same-origin requests on trusted Vercel / custom deployment domains
     const host = (req.get('host') || '').trim();
     const proto = req.protocol || 'https';
-    if (host && (origin === `${proto}://${host}` || origin === `https://${host}`)) {
+    if (isTrustedAppHost(host) && (origin === `${proto}://${host}` || origin === `https://${host}`)) {
       return callback(null, { origin: true, credentials: true });
     }
 
@@ -111,6 +137,13 @@ app.use(express.urlencoded({ extended: true }));
 
 // Prevent NoSQL injection
 app.use(mongoSanitize());
+
+// Default non-cacheable headers for authenticated/dynamic API responses
+// (Public catalogue endpoints with cacheMiddleware and thumbnails override this on 2xx)
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 // Reject non-JSON Content-Type on state-changing endpoints (multipart uploads are exempt)
 app.use('/api', requireJsonContentType);

@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import Syllabus from '../models/Syllabus.js';
 import AuditLog from '../models/AuditLog.js';
 import { s3 } from '../config/s3.js';
+import { signUploadToken } from '../lib/uploadToken.js';
 import {
   MAX_BULK_SYLLABUS_COUNT,
   listSyllabi,
@@ -40,6 +41,7 @@ describe('syllabusController', () => {
   let originalExists;
   let originalAuditCreate;
   let originalS3Send;
+  let originalJwtSecret;
 
   beforeEach(() => {
     originalFind = Syllabus.find;
@@ -49,6 +51,8 @@ describe('syllabusController', () => {
     originalExists = Syllabus.exists;
     originalAuditCreate = AuditLog.create;
     originalS3Send = s3.send;
+    originalJwtSecret = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = 'test-jwt-secret-minimum-32-characters-long';
 
     AuditLog.create = async () => ({});
     Syllabus.updateMany = async () => {
@@ -66,6 +70,8 @@ describe('syllabusController', () => {
     Syllabus.exists = originalExists;
     AuditLog.create = originalAuditCreate;
     s3.send = originalS3Send;
+    if (originalJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalJwtSecret;
   });
 
   describe('listSyllabi', () => {
@@ -100,7 +106,7 @@ describe('syllabusController', () => {
 
       assert.equal(nextErr, null);
       assert.deepEqual(capturedQuery, { isDeleted: false, semester: 'S1' });
-      assert.equal(capturedSelect, '-fileUrl');
+      assert.equal(capturedSelect, '-fileUrl -storageKey -thumbnailKey');
       assert.equal(res.body.length, 2);
     });
 
@@ -310,13 +316,15 @@ describe('syllabusController', () => {
         return { ...doc, _id: 'direct-syl-id' };
       };
 
+      const key = 'educrate/syllabus/S2/123456_coa.pdf';
       const req = {
         user: { _id: 'admin-id' },
         body: {
           semester: 'S2',
           title: 'COA',
           description: 'Computer Organization',
-          storageKey: 'educrate/syllabus/S2/123456_coa.pdf',
+          storageKey: key,
+          uploadToken: signUploadToken({ storageKey: key, actorId: 'admin:admin-id' }),
         },
       };
       const res = createMockRes();
@@ -346,11 +354,15 @@ describe('syllabusController', () => {
         return created;
       };
 
-      const items = Array.from({ length: 10 }, (_, idx) => ({
-        title: `Subject ${idx + 1}`,
-        description: '',
-        storageKey: `educrate/syllabus/S1/12345_${idx}_subj.pdf`,
-      }));
+      const items = Array.from({ length: 10 }, (_, idx) => {
+        const key = `educrate/syllabus/S1/12345_${idx}_subj.pdf`;
+        return {
+          title: `Subject ${idx + 1}`,
+          description: '',
+          storageKey: key,
+          uploadToken: signUploadToken({ storageKey: key, actorId: 'admin:admin-id' }),
+        };
+      });
 
       const req = {
         user: { _id: 'admin-id' },

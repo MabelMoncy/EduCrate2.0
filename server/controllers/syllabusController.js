@@ -13,8 +13,16 @@ import {
   deleteStorageAsset,
   getPresignedUploadUrl,
   verifyUploadedPdfObject,
+  isAllowedStorageRedirectUrl,
   MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
+import {
+  getUploadActorId,
+  signUploadToken,
+  verifyUploadToken,
+  toSafeClientDocument,
+  SAFE_FIELDS_OMISSION,
+} from '../lib/uploadToken.js';
 import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
@@ -88,7 +96,7 @@ const listSyllabi = async (req, res, next) => {
     }
 
     const syllabi = await Syllabus.find(query)
-      .select('-fileUrl')
+      .select(SAFE_FIELDS_OMISSION)
       .sort({ semester: 1, title: 1, createdAt: 1 })
       .lean();
 
@@ -144,22 +152,24 @@ const streamSyllabusFile = async (req, res, next) => {
     }
 
     if (!syllabus.storageKey) {
-      if (syllabus.fileUrl) {
+      if (syllabus.fileUrl && isAllowedStorageRedirectUrl(syllabus.fileUrl)) {
         return res.redirect(syllabus.fileUrl);
       }
       res.status(400);
       throw new Error('Missing file reference');
     }
 
-    const { stream, contentType, contentLength } = await getFileObject(syllabus.storageKey);
+    const { stream, contentLength } = await getFileObject(syllabus.storageKey);
 
     if (res.destroyed || res.writableEnded) {
       if (typeof stream?.destroy === 'function') stream.destroy();
       return;
     }
 
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     if (contentLength) res.setHeader('Content-Length', contentLength);
 
     pipeline(stream, res, (err) => {
@@ -248,7 +258,7 @@ const uploadSyllabus = async (req, res, next) => {
     });
 
     clearCache('/syllabus');
-    res.status(201).json(syllabus);
+    res.status(201).json(toSafeClientDocument(syllabus));
   } catch (error) {
     if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
       res.status(error.statusCode);
@@ -285,8 +295,10 @@ const createSyllabusPresignedUpload = async (req, res, next) => {
     const safeName = sanitise(fileName.trim().replace(/\.pdf$/i, '')).substring(0, 100) || 'syllabus';
     const storageKey = `educrate/syllabus/${matchedSemester}/${Date.now()}_${safeName}.pdf`;
     const presigned = await getPresignedUploadUrl(storageKey, 'application/pdf', 300);
+    const actorId = getUploadActorId(req);
+    const uploadToken = signUploadToken({ storageKey, actorId });
 
-    res.json(presigned);
+    res.json({ ...presigned, uploadToken });
   } catch (error) {
     if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
       res.status(error.statusCode);
@@ -339,8 +351,15 @@ const createSyllabusPresignedUploadBatch = async (req, res, next) => {
       );
     }
 
+    const actorId = getUploadActorId(req);
     const uploads = await Promise.all(
-      storageKeys.map((key) => getPresignedUploadUrl(key, 'application/pdf', 300))
+      storageKeys.map(async (key) => {
+        const presigned = await getPresignedUploadUrl(key, 'application/pdf', 300);
+        return {
+          ...presigned,
+          uploadToken: signUploadToken({ storageKey: key, actorId }),
+        };
+      })
     );
 
     res.json({ uploads });
@@ -352,7 +371,18 @@ const createSyllabusPresignedUploadBatch = async (req, res, next) => {
   }
 };
 
-const saveDirectSyllabusItem = async ({ item, semester, adminUserId }) => {
+const saveDirectSyllabusItem = async ({ item, semester, actorId, adminUserId }) => {
+  verifyUploadToken(item.uploadToken, { storageKey: item.storageKey, actorId });
+  item.tokenVerified = true;
+
+  const existing = await Syllabus.exists({ storageKey: { $eq: String(item.storageKey) } });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    err.preserveStorage = true;
+    throw err;
+  }
+
   const meta = validateSyllabusMetadata({
     semester,
     title: item.title,
@@ -360,13 +390,6 @@ const saveDirectSyllabusItem = async ({ item, semester, adminUserId }) => {
   });
 
   const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
-
-  const existing = await Syllabus.exists({ storageKey: { $eq: String(item.storageKey) } });
-  if (existing) {
-    const err = new Error('This file has already been registered');
-    err.statusCode = 409;
-    throw err;
-  }
 
   if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
     const buffer = await getFileBuffer(item.storageKey);
@@ -400,20 +423,28 @@ const saveDirectSyllabusItem = async ({ item, semester, adminUserId }) => {
 // ── @access  Admin only                                                     ────
 const registerDirectSyllabus = async (req, res, next) => {
   try {
-    const { semester, title, description, storageKey } = req.body || {};
+    const { semester, title, description, storageKey, uploadToken } = req.body || {};
     const matchedSemester = resolveValidatedSemester(semester);
     assertValidSyllabusStorageKey(storageKey, matchedSemester);
 
+    const item = { title, description, storageKey, uploadToken, tokenVerified: false };
     try {
       const syllabus = await saveDirectSyllabusItem({
-        item: { title, description, storageKey },
+        item,
         semester: matchedSemester,
+        actorId: getUploadActorId(req),
         adminUserId: req.user._id,
       });
       clearCache('/syllabus');
-      res.status(201).json(syllabus);
+      res.status(201).json(toSafeClientDocument(syllabus));
     } catch (saveErr) {
-      if (saveErr.statusCode !== 409 && process.env.NODE_CLAMSCAN_ENABLED === 'true') {
+      if (
+        item.tokenVerified &&
+        !saveErr.preserveStorage &&
+        saveErr.statusCode !== 409 &&
+        process.env.NODE_CLAMSCAN_ENABLED === 'true' &&
+        !(await Syllabus.exists({ storageKey: { $eq: String(storageKey) } }))
+      ) {
         await deleteStorageAsset(storageKey, null);
       }
       throw saveErr;
@@ -457,9 +488,12 @@ const registerDirectSyllabusBatch = async (req, res, next) => {
         title: entry.title,
         description: entry.description,
         storageKey: entry.storageKey,
+        uploadToken: entry.uploadToken,
+        tokenVerified: false,
       });
     }
 
+    const actorId = getUploadActorId(req);
     const syllabi = [];
     const results = [];
 
@@ -469,12 +503,19 @@ const registerDirectSyllabusBatch = async (req, res, next) => {
         const syllabus = await saveDirectSyllabusItem({
           item,
           semester: matchedSemester,
+          actorId,
           adminUserId: req.user._id,
         });
-        syllabi.push(syllabus);
-        results.push({ index: idx, status: 'fulfilled', syllabus });
+        const safeSyllabus = toSafeClientDocument(syllabus);
+        syllabi.push(safeSyllabus);
+        results.push({ index: idx, status: 'fulfilled', syllabus: safeSyllabus });
       } catch (itemErr) {
-        if (itemErr.statusCode !== 409) {
+        if (
+          item.tokenVerified &&
+          !itemErr.preserveStorage &&
+          itemErr.statusCode !== 409 &&
+          !(await Syllabus.exists({ storageKey: { $eq: String(item.storageKey) } }))
+        ) {
           await deleteStorageAsset(item.storageKey, null);
         }
         results.push({

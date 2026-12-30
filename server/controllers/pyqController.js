@@ -14,8 +14,15 @@ import {
   getFileBuffer,
   deleteStorageAsset,
   verifyUploadedPdfObject,
+  isAllowedStorageRedirectUrl,
   MAX_DIRECT_UPLOAD_BYTES,
 } from '../lib/storageService.js';
+import {
+  getUploadActorId,
+  verifyUploadToken,
+  toSafeClientDocument,
+  SAFE_FIELDS_OMISSION,
+} from '../lib/uploadToken.js';
 import { clearCache } from '../lib/cache.js';
 import { stripHtml } from '../lib/sanitizer.js';
 
@@ -26,6 +33,7 @@ const SEARCH_MAX_LENGTH = 200;
 export const MAX_BULK_PYQ_COUNT = 5;
 const MIN_PYQ_YEAR = 2000;
 const MAX_PYQ_YEAR = 2100;
+const MAX_BOOKMARKS_PER_USER = 500;
 
 const makeBadRequestError = (message) => {
   const err = new Error(message);
@@ -182,7 +190,7 @@ export const uploadPYQ = async (req, res, next) => {
       clearCache('/pyq');
     }
 
-    res.status(201).json(pyq);
+    res.status(201).json(toSafeClientDocument(pyq));
   } catch (error) {
     if (error.statusCode && (!res.statusCode || res.statusCode === 200)) {
       res.status(error.statusCode);
@@ -191,8 +199,8 @@ export const uploadPYQ = async (req, res, next) => {
   }
 };
 
-const validateAndVerifyDirectPYQ = async (body) => {
-  const { title, description, semester, subject, year, storageKey } = body || {};
+const validateAndVerifyDirectPYQ = async (body, { actorId }) => {
+  const { title, description, semester, subject, year, storageKey, uploadToken } = body || {};
 
   if (
     !title ||
@@ -235,21 +243,26 @@ const validateAndVerifyDirectPYQ = async (body) => {
     throw err;
   }
 
-  const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
+  verifyUploadToken(uploadToken, { storageKey, actorId });
 
   const existing = await PYQ.exists({ storageKey: { $eq: String(storageKey) } });
   if (existing) {
     const err = new Error('This file has already been registered');
     err.statusCode = 409;
+    err.preserveStorage = true;
     throw err;
   }
+
+  const verified = await verifyUploadedPdfObject(storageKey, MAX_DIRECT_UPLOAD_BYTES);
 
   if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
     try {
       const buffer = await getFileBuffer(storageKey);
       await scanBuffer(buffer);
     } catch (scanErr) {
-      await deleteStorageAsset(storageKey, null);
+      if (!(await PYQ.exists({ storageKey: { $eq: String(storageKey) } }))) {
+        await deleteStorageAsset(storageKey, null);
+      }
       const err = new Error(scanErr.message);
       err.statusCode = 400;
       throw err;
@@ -273,7 +286,7 @@ const validateAndVerifyDirectPYQ = async (body) => {
 // @access  Authenticated Student (protectUser)
 export const registerStudentDirectPYQ = async (req, res, next) => {
   try {
-    const data = await validateAndVerifyDirectPYQ(req.body);
+    const data = await validateAndVerifyDirectPYQ(req.body, { actorId: getUploadActorId(req) });
     const pyq = await PYQ.create({
       title: data.cleanTitle,
       description: data.cleanDescription,
@@ -290,7 +303,7 @@ export const registerStudentDirectPYQ = async (req, res, next) => {
       status: 'pending',
     });
     await softDeleteReplacedRejectedPYQ(req.body?.replacesId, req.firebaseUser.uid);
-    res.status(201).json(pyq);
+    res.status(201).json(toSafeClientDocument(pyq));
   } catch (error) {
     if (error.statusCode) res.status(error.statusCode);
     next(error);
@@ -302,7 +315,7 @@ export const registerStudentDirectPYQ = async (req, res, next) => {
 // @access  Authenticated Admin (protectAdmin)
 export const registerAdminDirectPYQ = async (req, res, next) => {
   try {
-    const data = await validateAndVerifyDirectPYQ(req.body);
+    const data = await validateAndVerifyDirectPYQ(req.body, { actorId: getUploadActorId(req) });
     const pyq = await PYQ.create({
       title: data.cleanTitle,
       description: data.cleanDescription,
@@ -319,7 +332,7 @@ export const registerAdminDirectPYQ = async (req, res, next) => {
       status: 'published',
     });
     clearCache('/pyq');
-    res.status(201).json(pyq);
+    res.status(201).json(toSafeClientDocument(pyq));
   } catch (error) {
     if (error.statusCode) res.status(error.statusCode);
     next(error);
@@ -373,6 +386,8 @@ const validateDirectPYQBatchPayload = (body) => {
       description: entry.description,
       year: parsedYear,
       storageKey: key,
+      uploadToken: entry.uploadToken,
+      tokenVerified: false,
     });
   }
 
@@ -387,10 +402,22 @@ const saveDirectBatchPYQ = async ({
   item,
   semester,
   subject,
+  actorId,
   uploadedBy,
   uploadedByRole,
   status,
 }) => {
+  verifyUploadToken(item.uploadToken, { storageKey: item.storageKey, actorId });
+  item.tokenVerified = true;
+
+  const existing = await PYQ.exists({ storageKey: { $eq: String(item.storageKey) } });
+  if (existing) {
+    const err = new Error('This file has already been registered');
+    err.statusCode = 409;
+    err.preserveStorage = true;
+    throw err;
+  }
+
   if (!item.title || typeof item.title !== 'string' || !item.title.trim()) {
     throw makeBadRequestError('Title is required');
   }
@@ -404,13 +431,6 @@ const saveDirectBatchPYQ = async ({
       : '';
 
   const verified = await verifyUploadedPdfObject(item.storageKey, MAX_DIRECT_UPLOAD_BYTES);
-
-  const existing = await PYQ.exists({ storageKey: { $eq: String(item.storageKey) } });
-  if (existing) {
-    const err = new Error('This file has already been registered');
-    err.statusCode = 409;
-    throw err;
-  }
 
   if (process.env.NODE_CLAMSCAN_ENABLED === 'true') {
     const buffer = await getFileBuffer(item.storageKey);
@@ -442,6 +462,7 @@ const processDirectPYQBatch = async (
 ) => {
   try {
     const { semester, subject, normalizedItems } = validateDirectPYQBatchPayload(req.body);
+    const actorId = getUploadActorId(req);
     const pyqs = [];
     const results = [];
     const batchSize = Math.min(normalizedItems.length, MAX_BULK_PYQ_COUNT);
@@ -453,14 +474,21 @@ const processDirectPYQBatch = async (
           item,
           semester,
           subject,
+          actorId,
           uploadedBy,
           uploadedByRole,
           status,
         });
-        pyqs.push(pyq);
-        results.push({ index: idx, status: 'fulfilled', pyq });
+        const safePyq = toSafeClientDocument(pyq);
+        pyqs.push(safePyq);
+        results.push({ index: idx, status: 'fulfilled', pyq: safePyq });
       } catch (itemErr) {
-        if (itemErr.statusCode !== 409) {
+        if (
+          item.tokenVerified &&
+          !itemErr.preserveStorage &&
+          itemErr.statusCode !== 409 &&
+          !(await PYQ.exists({ storageKey: { $eq: String(item.storageKey) } }))
+        ) {
           await deleteStorageAsset(item.storageKey, null);
         }
         results.push({
@@ -560,7 +588,7 @@ export const listPYQs = async (req, res, next) => {
     const skip = (parsedPage - 1) * parsedLimit;
 
     const [pyqs, total] = await Promise.all([
-      PYQ.find(query).select('-fileUrl').sort(sortOrder).skip(skip).limit(parsedLimit).lean(),
+      PYQ.find(query).select(SAFE_FIELDS_OMISSION).sort(sortOrder).skip(skip).limit(parsedLimit).lean(),
       PYQ.countDocuments(query)
     ]);
 
@@ -681,22 +709,24 @@ export const streamPYQFile = async (req, res, next) => {
     }
 
     if (!pyq.storageKey) {
-      if (pyq.fileUrl) {
+      if (pyq.fileUrl && isAllowedStorageRedirectUrl(pyq.fileUrl)) {
         return res.redirect(pyq.fileUrl);
       }
       res.status(404);
       throw new Error('Missing file reference');
     }
 
-    const { stream, contentType, contentLength } = await getFileObject(pyq.storageKey);
+    const { stream, contentLength } = await getFileObject(pyq.storageKey);
 
     if (res.destroyed || res.writableEnded) {
       if (typeof stream?.destroy === 'function') stream.destroy();
       return;
     }
 
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     if (contentLength) res.setHeader('Content-Length', contentLength);
 
     pipeline(stream, res, (err) => {
@@ -722,7 +752,7 @@ export const getMyPYQUploads = async (req, res, next) => {
       uploadedBy: req.firebaseUser.uid,
       isDeleted: false,
     })
-      .select('-fileUrl')
+      .select(SAFE_FIELDS_OMISSION)
       .sort({ createdAt: -1 });
 
     res.json(pyqs);
@@ -737,7 +767,7 @@ export const getMyPYQUploads = async (req, res, next) => {
 export const getPendingPYQs = async (req, res, next) => {
   try {
     const pyqs = await PYQ.find({ status: 'pending', isDeleted: false })
-      .select('-fileUrl')
+      .select(SAFE_FIELDS_OMISSION)
       .sort({ createdAt: -1 });
     res.json(pyqs);
   } catch (error) {
@@ -910,6 +940,10 @@ export const togglePYQBookmark = async (req, res, next) => {
         { $pull: { savedPYQs: pyq._id } }
       );
     } else {
+      if (savedList.length >= MAX_BOOKMARKS_PER_USER) {
+        res.status(400);
+        throw new Error(`Bookmark limit reached (${MAX_BOOKMARKS_PER_USER}). Please remove some bookmarks first.`);
+      }
       await Student.updateOne(
         { firebaseUid: req.student.firebaseUid },
         { $addToSet: { savedPYQs: pyq._id } }
@@ -931,7 +965,7 @@ export const getMyPYQBookmarks = async (req, res, next) => {
       .populate({
         path: 'savedPYQs',
         match: { isDeleted: false, status: 'published' },
-        select: '-fileUrl',
+        select: SAFE_FIELDS_OMISSION,
       });
     if (!student) {
       res.status(404);

@@ -18,6 +18,7 @@ export const csrfMiddleware = (req, res, next) => {
     // Login, logout, cron cleanup (HMAC-authenticated), and public feedback submission are exempt
     const CSRF_EXEMPT_PATHS = [
         '/api/auth/login',
+        '/api/auth/google-admin',
         '/api/auth/logout',
         '/api/feedback',
         '/api/cron/cleanup',
@@ -34,9 +35,9 @@ export const csrfMiddleware = (req, res, next) => {
     }
 
     // Firebase users authenticate with an explicit bearer token header, not
-    // ambient browser cookies. CSRF targets ambient credentials, so bearer-token
-    // requests are handled by token verification at the protected route.
-    if (/^Bearer\s+.+/i.test(authHeader)) {
+    // ambient browser cookies. Only skip CSRF when no ambient admin session cookie
+    // is present on the request.
+    if (/^Bearer\s+.+/i.test(authHeader) && !req.cookies?.educrate_token) {
         return next();
     }
 
