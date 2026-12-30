@@ -1,9 +1,18 @@
+import path from 'path'
+import { fileURLToPath } from 'url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+    },
+  },
   esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : undefined,
   build: {
     rollupOptions: {
@@ -41,8 +50,8 @@ export default defineConfig(({ mode }) => ({
         name: 'EduCrate 2.0',
         short_name: 'EduCrate',
         description: 'Semester-wise academic resources and PYQs',
-        theme_color: '#FCFBFF',
-        background_color: '#FCFBFF',
+        theme_color: '#fcfcfa',
+        background_color: '#fcfcfa',
         display: 'standalone',
         icons: [
           {

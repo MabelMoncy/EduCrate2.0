@@ -2,14 +2,41 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useOutletContext } from 'react-router-dom';
 import { Loader2, Trash2, FileQuestion, Plus, CheckCircle2, XCircle, Eye, AlertCircle, Pin, PinOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { getAllPYQs, getPendingPYQs, approvePYQ, rejectPYQ, deletePYQ, updatePYQPin } from '../../lib/api';
 import { filterAdminItems, getAvailableSubjects, getAvailableYears } from '../../lib/adminFilters';
 import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
+import ConfirmModal from '../../components/ConfirmModal';
 import PYQUploadModal from '../../components/PYQUploadModal';
 import PYQViewerModal from '../../components/PYQViewerModal';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function PYQManagement() {
   const { user } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const outletContext = useOutletContext() || {};
   const { refreshPendingCount } = outletContext;
@@ -22,6 +49,7 @@ export default function PYQManagement() {
   const [previewPyq, setPreviewPyq] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [filters, setFilters] = useState(DEFAULT_ADMIN_FILTERS);
   const initialTab = searchParams.get('tab') === 'pending' ? 'pending' : 'published';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -74,16 +102,19 @@ export default function PYQManagement() {
     }
   }, [user, fetchData]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this PYQ?')) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget._id;
     try {
       setBusyId(id);
       await deletePYQ(id);
-      setPyqs(prev => prev.filter(p => p._id !== id));
-      setPendingPyqs(prev => prev.filter(p => p._id !== id));
+      setPyqs((prev) => prev.filter((p) => p._id !== id));
+      setPendingPyqs((prev) => prev.filter((p) => p._id !== id));
       if (refreshPendingCount) refreshPendingCount();
+      toast.success('PYQ deleted.');
+      setDeleteTarget(null);
     } catch (err) {
-      alert(err.message || 'Failed to delete PYQ');
+      toast.error(err.message || 'Failed to delete PYQ');
     } finally {
       setBusyId(null);
     }
@@ -93,9 +124,10 @@ export default function PYQManagement() {
     try {
       setBusyId(id);
       await approvePYQ(id);
+      toast.success('PYQ approved and published.');
       await fetchData();
     } catch (err) {
-      alert(err.message || 'Failed to approve PYQ');
+      toast.error(err.message || 'Failed to approve PYQ');
     } finally {
       setBusyId(null);
     }
@@ -114,9 +146,10 @@ export default function PYQManagement() {
       await rejectPYQ(rejectTarget._id, rejectReason.trim());
       setRejectTarget(null);
       setRejectReason('');
+      toast.info('PYQ submission rejected.');
       await fetchData();
     } catch (err) {
-      alert(err.message || 'Failed to reject PYQ');
+      toast.error(err.message || 'Failed to reject PYQ');
     } finally {
       setBusyId(null);
     }
@@ -126,303 +159,375 @@ export default function PYQManagement() {
     try {
       setBusyId(pyq._id);
       const updated = await updatePYQPin(pyq._id, !pyq.isPinned);
-      setPyqs(prev =>
+      setPyqs((prev) =>
         prev
-          .map(item => (item._id === updated._id ? updated : item))
+          .map((item) => (item._id === updated._id ? updated : item))
           .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0))
       );
+      toast.success(updated.isPinned ? 'PYQ pinned.' : 'PYQ unpinned.');
     } catch (err) {
-      alert(err.message || 'Could not update PYQ. Please try again.');
+      toast.error(err.message || 'Could not update PYQ. Please try again.');
     } finally {
       setBusyId(null);
     }
   };
 
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'pending' ? { tab: 'pending' } : {});
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-foreground">PYQ Management</h2>
-          <p className="text-textMuted text-xs sm:text-sm mt-1">Manage question papers and upload new ones.</p>
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+              PYQ Management
+            </h2>
+            <p className="text-textMuted text-xs sm:text-sm mt-0.5">
+              Moderate student PYQ submissions and manage published papers.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setShowUploadModal(true)}
+            className="gap-1.5 self-start sm:self-auto shrink-0"
+          >
+            <Plus size={14} />
+            Upload PYQ
+          </Button>
         </div>
-        <button
-          onClick={() => setShowUploadModal(true)}
-          className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primaryHover text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-primary/20 w-full sm:w-auto shrink-0"
-        >
-          <Plus size={16} />
-          Upload PYQ
-        </button>
-      </div>
 
-      <div className="flex items-center gap-4 border-b border-border mb-6 pb-2 overflow-x-auto">
-        <button
-          onClick={() => { setActiveTab('published'); setSearchParams({}); }}
-          className={`whitespace-nowrap pb-2 px-2 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'published' ? 'border-primary text-primaryText' : 'border-transparent text-textMuted hover:text-foreground'}`}
-        >
-          Published ({pyqs.length})
-        </button>
-        <button
-          onClick={() => { setActiveTab('pending'); setSearchParams({ tab: 'pending' }); }}
-          className={`whitespace-nowrap pb-2 px-2 text-sm font-semibold transition-colors border-b-2 flex items-center gap-2 ${activeTab === 'pending' ? 'border-primary text-primaryText' : 'border-transparent text-textMuted hover:text-foreground'}`}
-        >
-          Pending Approval 
-          {pendingPyqs.length > 0 && (
-            <span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{pendingPyqs.length}</span>
-          )}
-        </button>
-      </div>
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
+          <TabsList>
+            <TabsTrigger value="published" className="gap-2">
+              Published
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px] tabular-nums">
+                {pyqs.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="pending" className="gap-2">
+              Pending Approval
+              {pendingPyqs.length > 0 && (
+                <Badge variant="brass" className="px-1.5 py-0 text-[10px] tabular-nums">
+                  {pendingPyqs.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-      {error && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
-          <AlertCircle size={18} />
-          {error}
-        </div>
-      )}
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-      <AdminFilterBar
-        filters={filters}
-        onChange={setFilters}
-        onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
-        availableSubjects={availableSubjects}
-        availableYears={availableYears}
-        totalCount={currentTabItems.length}
-        filteredCount={filteredPyqs.length}
-        searchPlaceholder="Search PYQs by name, subject, year..."
-        yearLabel="Exam Year"
-        showPinFilter={activeTab === 'published'}
-        showUploaderFilter={true}
-        showYearSort={true}
-      />
+        <AdminFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
+          availableSubjects={availableSubjects}
+          availableYears={availableYears}
+          totalCount={currentTabItems.length}
+          filteredCount={filteredPyqs.length}
+          searchPlaceholder="Search PYQs by name, subject, year..."
+          yearLabel="Exam Year"
+          showPinFilter={activeTab === 'published'}
+          showUploaderFilter={true}
+          showYearSort={true}
+        />
 
-      <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
-        {loading ? (
-          <div className="p-12 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-        ) : filteredPyqs.length === 0 ? (
-          <div className="p-12 text-center text-textMuted">No PYQs found matching your filters.</div>
-        ) : (
-          <>
-            {/* Mobile Card View */}
-            <div className="divide-y divide-border md:hidden">
-              {filteredPyqs.map(p => (
-                <div key={p._id} className="p-4 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="p-2 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 shrink-0">
-                      <FileQuestion size={16} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground line-clamp-2">{p.title}</p>
-                      <p className="text-xs text-textMuted mt-0.5 truncate">{p.subject}</p>
-                    </div>
+        <Card className="overflow-hidden">
+          {loading ? (
+            <div className="divide-y divide-border">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="p-4 flex items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-1/3" />
+                    <Skeleton className="h-3 w-1/2" />
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-textMuted">
-                    <span className="bg-canvas border border-border px-2 py-0.5 rounded text-textSecondary">{p.semester}</span>
-                    <span className="bg-canvas border border-border px-2 py-0.5 rounded text-textSecondary">{p.year}</span>
-                    <span>• {p.fileSize}</span>
-                    <span className="capitalize">• {p.uploadedByRole}</span>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    {activeTab === 'pending' ? (
-                      <>
-                        <button
-                          onClick={() => setPreviewPyq(p)}
-                          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-                          title="Preview PDF"
-                        >
-                          <Eye size={17} />
-                        </button>
-                        <button
-                          disabled={busyId === p._id}
-                          onClick={() => handleApprove(p._id)}
-                          className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors disabled:opacity-50"
-                          title="Approve"
-                        >
-                          <CheckCircle2 size={17} />
-                        </button>
-                        <button
-                          disabled={busyId === p._id}
-                          onClick={() => handleReject(p)}
-                          className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors disabled:opacity-50"
-                          title="Reject"
-                        >
-                          <XCircle size={17} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          onClick={() => setPreviewPyq(p)}
-                          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-                          title="Preview PDF"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === p._id}
-                          onClick={() => handlePinToggle(p)}
-                          className="p-2 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
-                          title={p.isPinned ? 'Unpin' : 'Pin'}
-                        >
-                          {busyId === p._id ? <Loader2 className="animate-spin" size={16} /> : p.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
-                        </button>
-                        <button
-                          disabled={busyId === p._id}
-                          onClick={() => handleDelete(p._id)}
-                          className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors disabled:opacity-50"
-                          title="Delete"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  <Skeleton className="h-8 w-24" />
                 </div>
               ))}
             </div>
-
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-canvas border-b border-border text-sm text-textMuted">
-                    <th className="p-4 font-medium">Title</th>
-                    <th className="p-4 font-medium">Subject</th>
-                    <th className="p-4 font-medium">Sem/Year</th>
-                    <th className="p-4 font-medium">Uploaded By</th>
-                    <th className="p-4 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredPyqs.map(p => (
-                    <tr key={p._id} className="hover:bg-surfaceElevated/60 transition-colors">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded bg-primary/10 text-primaryText"><FileQuestion size={16} /></div>
-                          <div>
-                            <p className="text-sm font-medium text-foreground line-clamp-1">{p.title}</p>
-                            <p className="text-xs text-textMuted">{p.fileSize}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4 text-sm text-textSecondary">{p.subject}</td>
-                      <td className="p-4 text-sm text-textSecondary">
-                        <span className="bg-canvas border border-border px-2 py-1 rounded text-xs">{p.semester}</span>
-                        <span className="ml-2 bg-canvas border border-border px-2 py-1 rounded text-xs">{p.year}</span>
-                      </td>
-                      <td className="p-4 text-sm text-textMuted capitalize">{p.uploadedByRole}</td>
-                      <td className="p-4 text-right">
-                        {activeTab === 'pending' ? (
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => setPreviewPyq(p)}
-                              className="p-2 rounded-lg text-primaryText hover:bg-primary/10 transition-colors"
-                              title="Preview PDF"
-                            >
-                              <Eye size={18} />
-                            </button>
-                            <button
-                              disabled={busyId === p._id}
-                              onClick={() => handleApprove(p._id)}
-                              className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
-                              title="Approve"
-                            >
-                              <CheckCircle2 size={18} />
-                            </button>
-                            <button
-                              disabled={busyId === p._id}
-                              onClick={() => handleReject(p)}
-                              className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
-                              title="Reject"
-                            >
-                              <XCircle size={18} />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => setPreviewPyq(p)}
-                              className="p-2 rounded-lg text-primaryText hover:bg-primary/10 transition-colors"
-                              title="Preview PDF"
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === p._id}
-                              onClick={() => handlePinToggle(p)}
-                              className="p-2 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
-                              title={p.isPinned ? 'Unpin' : 'Pin'}
-                            >
-                              {busyId === p._id ? <Loader2 className="animate-spin" size={16} /> : p.isPinned ? <PinOff size={16} /> : <Pin size={16} />}
-                            </button>
-                            <button
-                              disabled={busyId === p._id}
-                              onClick={() => handleDelete(p._id)}
-                              className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
-                              title="Delete"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          ) : filteredPyqs.length === 0 ? (
+            <div className="p-12 text-center text-sm text-textMuted">
+              No PYQs found matching your filters.
             </div>
-          </>
+          ) : (
+            <>
+              {/* Mobile Card View */}
+              <div className="divide-y divide-border md:hidden">
+                {filteredPyqs.map((p) => (
+                  <div key={p._id} className="p-4 space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-lg bg-brass-muted text-brass-foreground shrink-0">
+                        <FileQuestion size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-foreground line-clamp-2">{p.title}</p>
+                        <p className="text-xs text-textMuted mt-0.5 truncate">{p.subject}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-textMuted tabular-nums">
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">{p.semester}</Badge>
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">{p.year}</Badge>
+                      <span>&bull; {p.fileSize}</span>
+                      <span className="capitalize">&bull; {p.uploadedByRole}</span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-1 pt-1">
+                      {activeTab === 'pending' ? (
+                        <>
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewPyq(p)} title="Preview PDF">
+                            <Eye size={16} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busyId === p._id}
+                            onClick={() => handleApprove(p._id)}
+                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                            title="Approve"
+                          >
+                            <CheckCircle2 size={16} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busyId === p._id}
+                            onClick={() => handleReject(p)}
+                            className="text-destructive hover:bg-destructive/10"
+                            title="Reject"
+                          >
+                            <XCircle size={16} />
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewPyq(p)} title="Preview PDF">
+                            <Eye size={15} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busyId === p._id}
+                            onClick={() => handlePinToggle(p)}
+                            className={p.isPinned ? 'text-brass-foreground bg-brass-muted' : 'text-textMuted'}
+                            title={p.isPinned ? 'Unpin' : 'Pin'}
+                          >
+                            {busyId === p._id ? <Loader2 className="animate-spin" size={15} /> : p.isPinned ? <PinOff size={15} /> : <Pin size={15} />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busyId === p._id}
+                            onClick={() => setDeleteTarget(p)}
+                            className="text-textMuted hover:text-destructive hover:bg-destructive/10"
+                            title="Delete"
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader className="bg-canvas">
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Sem / Year</TableHead>
+                      <TableHead>Uploaded By</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPyqs.map((p) => (
+                      <TableRow key={p._id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-md bg-brass-muted text-brass-foreground shrink-0">
+                              <FileQuestion size={15} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-foreground line-clamp-1">{p.title}</p>
+                              <p className="text-xs text-textMuted tabular-nums">{p.fileSize}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-textSecondary">{p.subject}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="text-[11px] tabular-nums">{p.semester}</Badge>
+                            <Badge variant="outline" className="text-[11px] tabular-nums">{p.year}</Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-textMuted capitalize">{p.uploadedByRole}</TableCell>
+                        <TableCell className="text-right">
+                          {activeTab === 'pending' ? (
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewPyq(p)}>
+                                    <Eye size={16} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Preview PDF</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busyId === p._id}
+                                    onClick={() => handleApprove(p._id)}
+                                    className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                                  >
+                                    <CheckCircle2 size={16} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Approve</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busyId === p._id}
+                                    onClick={() => handleReject(p)}
+                                    className="text-destructive hover:bg-destructive/10"
+                                  >
+                                    <XCircle size={16} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Reject</TooltipContent>
+                              </Tooltip>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewPyq(p)}>
+                                    <Eye size={15} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Preview PDF</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busyId === p._id}
+                                    onClick={() => handlePinToggle(p)}
+                                    className={p.isPinned ? 'text-brass-foreground bg-brass-muted' : 'text-textMuted hover:text-brass-foreground'}
+                                  >
+                                    {busyId === p._id ? <Loader2 className="animate-spin" size={15} /> : p.isPinned ? <PinOff size={15} /> : <Pin size={15} />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{p.isPinned ? 'Unpin' : 'Pin'}</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={busyId === p._id}
+                                    onClick={() => setDeleteTarget(p)}
+                                    className="text-textMuted hover:text-destructive hover:bg-destructive/10"
+                                  >
+                                    <Trash2 size={15} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Delete</TooltipContent>
+                              </Tooltip>
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
+        </Card>
+
+        {showUploadModal && (
+          <PYQUploadModal
+            isAdmin={true}
+            onClose={() => setShowUploadModal(false)}
+            onSuccess={fetchData}
+          />
         )}
-      </div>
 
-      {showUploadModal && (
-        <PYQUploadModal 
-          isAdmin={true}
-          onClose={() => setShowUploadModal(false)}
-          onSuccess={fetchData}
+        {previewPyq && (
+          <PYQViewerModal pyq={previewPyq} onClose={() => setPreviewPyq(null)} />
+        )}
+
+        <Dialog open={Boolean(rejectTarget)} onOpenChange={(open) => !open && setRejectTarget(null)}>
+          <DialogContent className="sm:max-w-md">
+            <form onSubmit={confirmReject} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Reject PYQ Submission</DialogTitle>
+                <DialogDescription className="text-xs">
+                  Provide an optional reason for rejecting{' '}
+                  <span className="font-semibold text-foreground">&quot;{rejectTarget?.title}&quot;</span> so the student knows what to fix before resubmitting.
+                </DialogDescription>
+              </DialogHeader>
+              <Textarea
+                rows={3}
+                maxLength={500}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Pages are blurry/illegible, or wrong exam year selected (optional)"
+                className="bg-canvas resize-none"
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRejectTarget(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="destructive" disabled={Boolean(rejectTarget && busyId === rejectTarget._id)}>
+                  {rejectTarget && busyId === rejectTarget._id ? 'Rejecting...' : 'Reject PYQ'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <ConfirmModal
+          isOpen={Boolean(deleteTarget)}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
+          busy={Boolean(deleteTarget && busyId === deleteTarget._id)}
+          title="Delete PYQ?"
+          description={
+            deleteTarget
+              ? `Are you sure you want to delete "${deleteTarget.title}"?`
+              : ''
+          }
+          confirmLabel="Delete"
         />
-      )}
-
-      {previewPyq && (
-        <PYQViewerModal pyq={previewPyq} onClose={() => setPreviewPyq(null)} />
-      )}
-
-      {rejectTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/60 backdrop-blur-sm p-4">
-          <form onSubmit={confirmReject} className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-foreground">Reject PYQ Submission</h3>
-            <p className="text-xs text-textMuted">
-              Provide an optional reason for rejecting <span className="font-semibold text-foreground">&quot;{rejectTarget.title}&quot;</span> so the student knows what to fix before resubmitting.
-            </p>
-            <textarea
-              rows={3}
-              maxLength={500}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Pages are blurry/illegible, or wrong exam year selected (optional)"
-              className="w-full rounded-xl border border-border bg-canvas px-3.5 py-2.5 text-sm text-foreground placeholder:text-textMuted focus:border-primary focus:bg-surface focus:outline-none"
-            />
-            <div className="flex justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setRejectTarget(null)}
-                className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-surfaceElevated transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyId === rejectTarget._id}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors disabled:opacity-50"
-              >
-                {busyId === rejectTarget._id ? 'Rejecting...' : 'Reject PYQ'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

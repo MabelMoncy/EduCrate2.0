@@ -12,7 +12,7 @@
     }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#0B0E17' : '#FCFBFF');
+      meta.setAttribute('content', theme === 'dark' ? '#0a0a09' : '#fcfcfa');
     }
   } catch (_e) {
     // Fallback to light mode silently if storage is unavailable

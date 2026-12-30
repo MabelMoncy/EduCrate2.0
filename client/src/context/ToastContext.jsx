@@ -52,22 +52,22 @@ export function ToastProvider({ children }) {
                   : Info;
               const style =
                 item.type === 'success'
-                  ? 'border-emerald-500/30 bg-surface text-foreground'
+                  ? 'border-emerald-500/30 bg-card text-card-foreground'
                   : item.type === 'error'
-                  ? 'border-red-500/30 bg-surface text-foreground'
-                  : 'border-primary/30 bg-surface text-foreground';
+                  ? 'border-destructive/35 bg-card text-card-foreground'
+                  : 'border-border bg-card text-card-foreground';
               const iconColor =
                 item.type === 'success'
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : item.type === 'error'
-                  ? 'text-red-600 dark:text-red-400'
+                  ? 'text-destructive'
                   : 'text-primaryText';
 
               return (
                 <div
                   key={item.id}
                   role="status"
-                  className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-xl animate-[fadeInScale_0.18s_ease] ${style}`}
+                  className={`pointer-events-auto flex items-start gap-3 rounded-lg border p-3.5 shadow-md animate-[fadeInScale_0.18s_ease] ${style}`}
                 >
                   <Icon size={18} className={`mt-0.5 shrink-0 ${iconColor}`} />
                   <div className="flex-1 min-w-0">

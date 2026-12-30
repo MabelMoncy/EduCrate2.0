@@ -10,7 +10,6 @@ import {
   FileQuestion,
   Eye,
   Download,
-  Loader2,
   Bookmark,
   ArrowRight,
   UploadCloud,
@@ -26,6 +25,12 @@ import {
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import PYQViewerModal from '../components/PYQViewerModal';
 import usePageMeta from '../hooks/usePageMeta';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const SavedItemRow = memo(function SavedItemRow({
   item,
@@ -35,64 +40,90 @@ const SavedItemRow = memo(function SavedItemRow({
   onRemoveBookmark,
 }) {
   return (
-    <div className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group">
+    <div className="flex items-center gap-3 p-4 bg-card hover:bg-accent/40 transition-colors">
       <div
-        className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+        className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
           isPyq
-            ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-            : 'bg-primary/10 text-primaryText'
+            ? 'bg-brass-muted text-brass-foreground'
+            : 'bg-secondary text-primaryText'
         }`}
       >
-        {isPyq ? <FileQuestion size={18} /> : <FileText size={18} />}
+        {isPyq ? <FileQuestion size={17} /> : <FileText size={17} />}
       </div>
-      <div className="flex-1 min-w-0">
+
+      <button
+        type="button"
+        onClick={() => onPreview(item)}
+        className="flex-1 min-w-0 text-left"
+      >
         <p className="font-semibold text-foreground text-sm truncate">{item.title}</p>
         {item.description && (
           <p className="text-xs text-textMuted truncate">{item.description}</p>
         )}
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-textMuted mt-1 tabular-nums">
           {item.semester && (
-            <span className="px-1.5 py-0.2 rounded bg-canvas border border-border text-textSecondary font-medium text-[10px]">
+            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
               {item.semester}
-            </span>
+            </Badge>
           )}
           {item.subject && (
-            <span className="text-primaryText font-medium truncate max-w-[200px]">
+            <span className="text-primaryText font-medium truncate max-w-[220px]">
               {item.subject}
             </span>
           )}
           {isPyq && item.year && <span>&bull; {item.year}</span>}
           <span>&bull; {item.fileSize || 'PDF'}</span>
         </div>
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          type="button"
-          onClick={() => onPreview(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Preview"
-          aria-label={`Preview ${item.title}`}
-        >
-          <Eye size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onDownload(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Download"
-          aria-label={`Download ${item.title}`}
-        >
-          <Download size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onRemoveBookmark(item._id)}
-          className="p-2 rounded-lg bg-canvas border border-border text-primaryText hover:bg-surfaceElevated transition-colors"
-          title="Remove Bookmark"
-          aria-label={`Remove bookmark for ${item.title}`}
-        >
-          <Bookmark size={15} className="fill-current" />
-        </button>
+      </button>
+
+      <div className="flex items-center gap-1 flex-shrink-0">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onPreview(item)}
+              className="text-textMuted hover:text-primaryText"
+              aria-label={`Preview ${item.title}`}
+            >
+              <Eye size={15} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Preview</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onDownload(item)}
+              className="text-textMuted hover:text-primaryText"
+              aria-label={`Download ${item.title}`}
+            >
+              <Download size={15} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Download</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onRemoveBookmark(item._id)}
+              className="text-primaryText bg-secondary/70 hover:bg-secondary"
+              aria-label={`Remove bookmark for ${item.title}`}
+            >
+              <Bookmark size={15} className="fill-current" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Remove Bookmark</TooltipContent>
+        </Tooltip>
       </div>
     </div>
   );
@@ -108,7 +139,7 @@ export default function Library() {
 
   const navigate = useNavigate();
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState('notes'); // 'notes' | 'pyqs'
+  const [activeTab, setActiveTab] = useState('notes');
   const { isSignedIn, firebaseUser, openSignInPrompt } = useAuth();
 
   const [savedNotes, setSavedNotes] = useState([]);
@@ -142,7 +173,7 @@ export default function Library() {
         const uniquePyqs = rawPyqs.filter((v, i, a) => a.findIndex((t) => t._id === v._id) === i);
         setSavedPyqs(uniquePyqs);
       } catch {
-        // Non-fatal: leave current state empty
+        // Non-fatal
       } finally {
         if (active) setLoading(false);
       }
@@ -218,150 +249,141 @@ export default function Library() {
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-1">My Library</h1>
-            <p className="text-textMuted text-sm">
-              Your personal study workspace for saved notes and question papers.
-            </p>
-          </div>
-          {isSignedIn && firebaseUser && (
-            <button
-              type="button"
-              onClick={() => navigate('/account?tab=contributions')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface border border-border hover:bg-surfaceElevated text-xs font-semibold text-foreground transition-colors self-start sm:self-auto"
-            >
-              <UploadCloud size={15} className="text-primaryText" />
-              Manage My Uploads
-              <ArrowRight size={14} className="text-textMuted" />
-            </button>
+      <TooltipProvider delayDuration={200}>
+        <div className="max-w-5xl mx-auto">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-5 border-b border-border">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mb-1">
+                My Library
+              </h1>
+              <p className="text-textMuted text-sm">
+                Your personal study workspace for saved notes and question papers.
+              </p>
+            </div>
+            {isSignedIn && firebaseUser && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/account?tab=contributions')}
+                className="gap-2 self-start sm:self-auto"
+              >
+                <UploadCloud size={14} className="text-primaryText" />
+                Manage My Uploads
+                <ArrowRight size={13} className="text-textMuted" />
+              </Button>
+            )}
+          </header>
+
+          {!isSignedIn ? (
+            <Card className="p-10 sm:p-14 text-center flex flex-col items-center justify-center">
+              <div className="w-12 h-12 bg-secondary text-primaryText flex items-center justify-center rounded-xl mb-4">
+                <BookOpen size={22} />
+              </div>
+              <h2 className="text-lg font-semibold text-foreground mb-1.5">Sign In Required</h2>
+              <p className="text-textMuted mb-6 max-w-sm text-sm">
+                Sign in to access your saved study notes and bookmarked question papers across devices.
+              </p>
+              <Button type="button" onClick={() => openSignInPrompt({ reason: 'library' })}>
+                Sign in to EduCrate
+              </Button>
+            </Card>
+          ) : (
+            <>
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-5">
+                <TabsList>
+                  <TabsTrigger value="notes" className="gap-2">
+                    <FolderHeart size={14} />
+                    Saved Notes
+                    <Badge variant="outline" className="px-1.5 py-0 text-[10px] tabular-nums">
+                      {savedNotes.length}
+                    </Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="pyqs" className="gap-2">
+                    <FileQuestion size={14} />
+                    Saved PYQs
+                    <Badge variant="outline" className="px-1.5 py-0 text-[10px] tabular-nums">
+                      {savedPyqs.length}
+                    </Badge>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              {loading ? (
+                <Card className="divide-y divide-border overflow-hidden">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div key={idx} className="flex items-center gap-3 p-4">
+                      <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-4 w-2/3" />
+                        <Skeleton className="h-3 w-1/3" />
+                      </div>
+                    </div>
+                  ))}
+                </Card>
+              ) : (
+                <>
+                  {activeTab === 'notes' && (
+                    savedNotes.length === 0 ? (
+                      <Card className="text-center text-textMuted py-16 px-4">
+                        <FolderHeart className="mx-auto h-9 w-9 opacity-30 mb-3" />
+                        <p className="font-semibold text-foreground text-sm">No saved notes yet</p>
+                        <p className="text-xs mt-1 mb-4">
+                          Bookmark any lecture note in a semester to access it quickly here.
+                        </p>
+                        <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/')}>
+                          Browse Semesters
+                        </Button>
+                      </Card>
+                    ) : (
+                      <Card className="divide-y divide-border overflow-hidden">
+                        {savedNotes.map((resource) => (
+                          <SavedItemRow
+                            key={resource._id}
+                            item={resource}
+                            isPyq={false}
+                            onPreview={setPreviewResource}
+                            onDownload={handleDownloadNote}
+                            onRemoveBookmark={handleRemoveNoteBookmark}
+                          />
+                        ))}
+                      </Card>
+                    )
+                  )}
+
+                  {activeTab === 'pyqs' && (
+                    savedPyqs.length === 0 ? (
+                      <Card className="text-center text-textMuted py-16 px-4">
+                        <FileQuestion className="mx-auto h-9 w-9 opacity-30 mb-3" />
+                        <p className="font-semibold text-foreground text-sm">No saved PYQs yet</p>
+                        <p className="text-xs mt-1 mb-4">
+                          Bookmark question papers in the PYQ Hub for quick exam revision.
+                        </p>
+                        <Button type="button" variant="brass" size="sm" onClick={() => navigate('/pyqs')}>
+                          Open PYQ Hub
+                        </Button>
+                      </Card>
+                    ) : (
+                      <Card className="divide-y divide-border overflow-hidden">
+                        {savedPyqs.map((pyq) => (
+                          <SavedItemRow
+                            key={pyq._id}
+                            item={pyq}
+                            isPyq={true}
+                            onPreview={setPreviewPyq}
+                            onDownload={handleDownloadPyq}
+                            onRemoveBookmark={handleRemovePyqBookmark}
+                          />
+                        ))}
+                      </Card>
+                    )
+                  )}
+                </>
+              )}
+            </>
           )}
         </div>
-
-        {!isSignedIn ? (
-          <div className="bg-surface border border-border shadow-card p-8 rounded-2xl text-center flex flex-col items-center justify-center py-16">
-            <div className="w-16 h-16 bg-canvas border border-border flex items-center justify-center rounded-2xl mb-4">
-              <BookOpen className="h-8 w-8 text-primaryText" />
-            </div>
-            <h2 className="text-xl font-semibold text-foreground mb-2">Sign In Required</h2>
-            <p className="text-textMuted mb-6 max-w-sm text-sm">
-              Sign in to access your saved study notes and bookmarked question papers across devices.
-            </p>
-            <button
-              type="button"
-              onClick={() => openSignInPrompt({ reason: 'library' })}
-              className="px-6 py-2.5 bg-primary hover:bg-primaryHover text-white rounded-xl font-semibold text-sm transition-colors"
-            >
-              Sign in to EduCrate
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex space-x-2 border-b border-border mb-6 pb-2 overflow-x-auto hide-scrollbar">
-              <button
-                type="button"
-                onClick={() => setActiveTab('notes')}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-colors whitespace-nowrap text-sm ${
-                  activeTab === 'notes'
-                    ? 'bg-primary/10 text-primaryText border border-primary/25'
-                    : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'
-                }`}
-              >
-                <FolderHeart size={16} />
-                Saved Notes
-                <span className="px-1.5 py-0.2 rounded-full bg-canvas border border-border text-[11px] tabular-nums">
-                  {savedNotes.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('pyqs')}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-colors whitespace-nowrap text-sm ${
-                  activeTab === 'pyqs'
-                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25'
-                    : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'
-                }`}
-              >
-                <FileQuestion size={16} />
-                Saved PYQs
-                <span className="px-1.5 py-0.2 rounded-full bg-canvas border border-border text-[11px] tabular-nums">
-                  {savedPyqs.length}
-                </span>
-              </button>
-            </div>
-
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-textMuted gap-3">
-                <Loader2 className="animate-spin text-primary" size={28} />
-                <p className="text-sm">Loading your library...</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {activeTab === 'notes' && (
-                  savedNotes.length === 0 ? (
-                    <div className="text-center text-textMuted py-16 bg-surface border border-border rounded-2xl">
-                      <FolderHeart className="mx-auto h-10 w-10 opacity-30 mb-3" />
-                      <p className="font-medium text-foreground text-sm">No saved notes yet</p>
-                      <p className="text-xs mt-1 mb-4">
-                        Bookmark any lecture note in a semester to access it quickly here.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/')}
-                        className="px-4 py-2 rounded-xl bg-primary/10 text-primaryText text-xs font-semibold hover:bg-primary/20 transition-colors"
-                      >
-                        Browse Semesters
-                      </button>
-                    </div>
-                  ) : (
-                    savedNotes.map((resource) => (
-                      <SavedItemRow
-                        key={resource._id}
-                        item={resource}
-                        isPyq={false}
-                        onPreview={setPreviewResource}
-                        onDownload={handleDownloadNote}
-                        onRemoveBookmark={handleRemoveNoteBookmark}
-                      />
-                    ))
-                  )
-                )}
-
-                {activeTab === 'pyqs' && (
-                  savedPyqs.length === 0 ? (
-                    <div className="text-center text-textMuted py-16 bg-surface border border-border rounded-2xl">
-                      <FileQuestion className="mx-auto h-10 w-10 opacity-30 mb-3" />
-                      <p className="font-medium text-foreground text-sm">No saved PYQs yet</p>
-                      <p className="text-xs mt-1 mb-4">
-                        Bookmark question papers in the PYQ Hub for quick exam revision.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/pyqs')}
-                        className="px-4 py-2 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/20 transition-colors"
-                      >
-                        Open PYQ Hub
-                      </button>
-                    </div>
-                  ) : (
-                    savedPyqs.map((pyq) => (
-                      <SavedItemRow
-                        key={pyq._id}
-                        item={pyq}
-                        isPyq={true}
-                        onPreview={setPreviewPyq}
-                        onDownload={handleDownloadPyq}
-                        onRemoveBookmark={handleRemovePyqBookmark}
-                      />
-                    ))
-                  )
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      </TooltipProvider>
 
       {previewResource && (
         <PDFPreviewModal

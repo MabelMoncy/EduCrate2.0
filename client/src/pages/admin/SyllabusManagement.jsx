@@ -3,10 +3,27 @@ import { Eye, Loader2, Plus, RefreshCw, ServerCrash, Trash2 } from 'lucide-react
 import { deleteSyllabus, getSyllabi } from '../../lib/api';
 import { filterAdminItems, getAvailableYears } from '../../lib/adminFilters';
 import AdminFilterBar, { DEFAULT_ADMIN_FILTERS } from '../../components/AdminFilterBar';
+import ConfirmModal from '../../components/ConfirmModal';
 import PDFViewerModal from '../../components/PDFViewerModal';
 import SyllabusUploadModal from '../../components/SyllabusUploadModal';
+import { useToast } from '../../context/ToastContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function SyllabusManagement() {
+  const toast = useToast();
   const [syllabi, setSyllabi] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -14,6 +31,7 @@ export default function SyllabusManagement() {
   const [busyId, setBusyId] = useState(null);
   const [previewTarget, setPreviewTarget] = useState(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const fetchSyllabi = useCallback(async () => {
     try {
@@ -38,216 +56,254 @@ export default function SyllabusManagement() {
     [syllabi, filters]
   );
 
-  const handleDelete = async (item) => {
-    if (!window.confirm(`Delete "${item.title}"? This permanently moves it to trash.`)) return;
-
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      setBusyId(item._id);
-      await deleteSyllabus(item._id);
-      setSyllabi((prev) => prev.filter((s) => s._id !== item._id));
+      setBusyId(deleteTarget._id);
+      await deleteSyllabus(deleteTarget._id);
+      setSyllabi((prev) => prev.filter((s) => s._id !== deleteTarget._id));
+      toast.success('Syllabus deleted.');
+      setDeleteTarget(null);
     } catch (err) {
-      alert(err.message || 'Could not delete syllabus. Please try again.');
+      toast.error(err.message || 'Could not delete syllabus. Please try again.');
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Manage Syllabus</h2>
-          <p className="text-sm text-textMuted">
-            Bulk-upload up to 10 syllabus PDFs per semester or remove outdated files.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={fetchSyllabi}
-            disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-surface border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surfaceElevated disabled:opacity-60"
-          >
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowUploadModal(true)}
-            className="flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primaryHover px-4 py-2.5 text-sm font-semibold text-white transition-colors shadow-lg shadow-primary/20 shrink-0"
-          >
-            <Plus size={16} />
-            Upload Syllabus
-          </button>
-        </div>
-      </div>
-
-      <AdminFilterBar
-        filters={filters}
-        onChange={setFilters}
-        onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
-        availableSubjects={[]}
-        availableYears={availableYears}
-        totalCount={syllabi.length}
-        filteredCount={filteredSyllabi.length}
-        searchPlaceholder="Search syllabus by title, semester..."
-        yearLabel="Upload Year"
-      />
-
-      {error && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
-          <ServerCrash size={18} />
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-2xl bg-surface border border-border shadow-card">
-        {loading ? (
-          <div className="flex items-center gap-3 p-6 text-textMuted">
-            <Loader2 className="animate-spin text-primary" size={20} />
-            Loading syllabi...
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+              Manage Syllabus
+            </h2>
+            <p className="text-xs sm:text-sm text-textMuted mt-0.5">
+              Bulk-upload up to 10 syllabus PDFs per semester or remove outdated files.
+            </p>
           </div>
-        ) : (
-          <>
-            {/* Mobile Card View */}
-            <div className="divide-y divide-border md:hidden">
-              {filteredSyllabi.length > 0 ? (
-                filteredSyllabi.map((item) => (
-                  <div key={item._id} className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-foreground text-sm truncate">{item.title}</p>
-                        {item.description && (
-                          <p className="text-xs text-textMuted truncate mt-0.5">{item.description}</p>
-                        )}
-                      </div>
-                      <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-canvas border border-border text-textSecondary">
-                        Syllabus
-                      </span>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-textMuted">
-                      <span className="rounded bg-canvas border border-border px-2 py-0.5 text-textSecondary font-medium">
-                        {item.semester}
-                      </span>
-                      <span>• {item.fileSize || '-'}</span>
-                    </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fetchSyllabi}
+              disabled={loading}
+              className="gap-1.5"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              Refresh
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setShowUploadModal(true)}
+              className="gap-1.5"
+            >
+              <Plus size={14} />
+              Upload Syllabus
+            </Button>
+          </div>
+        </div>
 
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[11px] text-textMuted">
-                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '-'}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewTarget(item)}
-                          className="rounded-lg bg-primary/10 px-2.5 py-2 text-primaryText transition-colors hover:bg-primary/20"
-                          title="Preview"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item)}
-                          disabled={busyId === item._id}
-                          className="rounded-lg bg-red-500/10 px-2.5 py-2 text-red-600 dark:text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
-                          title="Delete"
-                        >
-                          {busyId === item._id ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="px-4 py-8 text-center text-sm text-textMuted">
-                  No syllabi found.
-                </div>
-              )}
-            </div>
-
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="min-w-full divide-y divide-border text-left text-sm">
-                <thead className="bg-canvas text-xs uppercase tracking-wider text-textMuted">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Title</th>
-                    <th className="px-4 py-3 font-semibold">Semester</th>
-                    <th className="px-4 py-3 font-semibold">Type</th>
-                    <th className="px-4 py-3 font-semibold">Size</th>
-                    <th className="px-4 py-3 font-semibold">Date</th>
-                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredSyllabi.length > 0 ? (
-                    filteredSyllabi.map((item) => (
-                      <tr key={item._id} className="hover:bg-surfaceElevated/60 transition-colors">
-                        <td className="max-w-xs px-4 py-3">
-                          <p className="truncate font-medium text-foreground">{item.title}</p>
-                          <p className="truncate text-xs text-textMuted">{item.description}</p>
-                        </td>
-                        <td className="px-4 py-3 text-textSecondary">{item.semester}</td>
-                        <td className="px-4 py-3">
-                          <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-canvas border border-border text-textSecondary">
-                            Syllabus
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-textSecondary">{item.fileSize || '-'}</td>
-                        <td className="px-4 py-3 text-textSecondary">
-                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '-'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewTarget(item)}
-                              className="rounded-lg bg-primary/10 p-2 text-primaryText transition-colors hover:bg-primary/20"
-                              title="Preview"
-                            >
-                              <Eye size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(item)}
-                              disabled={busyId === item._id}
-                              className="rounded-lg bg-red-500/10 p-2 text-red-600 dark:text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
-                              title="Delete"
-                            >
-                              {busyId === item._id ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="6" className="px-4 py-8 text-center text-textMuted">
-                        No syllabi found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-
-      {previewTarget && (
-        <PDFViewerModal
-          syllabus={previewTarget}
-          onClose={() => setPreviewTarget(null)}
+        <AdminFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onReset={() => setFilters(DEFAULT_ADMIN_FILTERS)}
+          availableSubjects={[]}
+          availableYears={availableYears}
+          totalCount={syllabi.length}
+          filteredCount={filteredSyllabi.length}
+          searchPlaceholder="Search syllabus by title, semester..."
+          yearLabel="Upload Year"
         />
-      )}
 
-      <SyllabusUploadModal
-        isOpen={showUploadModal}
-        onClose={() => setShowUploadModal(false)}
-        onSuccess={fetchSyllabi}
-        semester={filters.semester !== 'all' ? filters.semester : 'S1'}
-      />
-    </div>
+        {error && (
+          <Alert variant="destructive">
+            <ServerCrash className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Card className="overflow-hidden">
+          {loading ? (
+            <div className="divide-y divide-border">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="p-4 flex items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-1/3" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                  <Skeleton className="h-8 w-20" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {/* Mobile Card View */}
+              <div className="divide-y divide-border md:hidden">
+                {filteredSyllabi.length > 0 ? (
+                  filteredSyllabi.map((item) => (
+                    <div key={item._id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground text-sm truncate">{item.title}</p>
+                          {item.description && (
+                            <p className="text-xs text-textMuted truncate mt-0.5">{item.description}</p>
+                          )}
+                        </div>
+                        <Badge variant="outline" className="shrink-0 text-[10px]">
+                          Syllabus
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-textMuted tabular-nums">
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                          {item.semester}
+                        </Badge>
+                        <span>&bull; {item.fileSize || '-'}</span>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[11px] text-textMuted tabular-nums">
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '-'}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewTarget(item)} title="Preview">
+                            <Eye size={15} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setDeleteTarget(item)}
+                            disabled={busyId === item._id}
+                            className="text-textMuted hover:text-destructive hover:bg-destructive/10"
+                            title="Delete"
+                          >
+                            {busyId === item._id ? <Loader2 className="animate-spin" size={15} /> : <Trash2 size={15} />}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="px-4 py-12 text-center text-sm text-textMuted">
+                    No syllabi found.
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader className="bg-canvas">
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Semester</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Size</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredSyllabi.length > 0 ? (
+                      filteredSyllabi.map((item) => (
+                        <TableRow key={item._id}>
+                          <TableCell className="max-w-xs">
+                            <p className="truncate font-medium text-foreground">{item.title}</p>
+                            {item.description && (
+                              <p className="truncate text-xs text-textMuted">{item.description}</p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[11px] tabular-nums">
+                              {item.semester}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[11px]">Syllabus</Badge>
+                          </TableCell>
+                          <TableCell className="text-textSecondary tabular-nums text-xs">
+                            {item.fileSize || '-'}
+                          </TableCell>
+                          <TableCell className="text-textSecondary tabular-nums text-xs">
+                            {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '-'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewTarget(item)}>
+                                    <Eye size={15} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Preview</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={() => setDeleteTarget(item)}
+                                    disabled={busyId === item._id}
+                                    className="text-textMuted hover:text-destructive hover:bg-destructive/10"
+                                  >
+                                    {busyId === item._id ? <Loader2 className="animate-spin" size={15} /> : <Trash2 size={15} />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Delete</TooltipContent>
+                              </Tooltip>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-24 text-center text-textMuted">
+                          No syllabi found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
+        </Card>
+
+        {previewTarget && (
+          <PDFViewerModal
+            syllabus={previewTarget}
+            onClose={() => setPreviewTarget(null)}
+          />
+        )}
+
+        <SyllabusUploadModal
+          isOpen={showUploadModal}
+          onClose={() => setShowUploadModal(false)}
+          onSuccess={fetchSyllabi}
+          semester={filters.semester !== 'all' ? filters.semester : 'S1'}
+        />
+
+        <ConfirmModal
+          isOpen={Boolean(deleteTarget)}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
+          busy={Boolean(deleteTarget && busyId === deleteTarget._id)}
+          title="Delete Syllabus?"
+          description={
+            deleteTarget
+              ? `Delete "${deleteTarget.title}"? This permanently moves it to trash.`
+              : ''
+          }
+          confirmLabel="Delete"
+        />
+      </div>
+    </TooltipProvider>
   );
 }

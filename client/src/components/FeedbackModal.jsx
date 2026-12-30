@@ -1,144 +1,81 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  X, Send, MessageSquarePlus, ChevronDown,
-  CheckCircle, AlertCircle,
-  Lightbulb, Wrench, Bug, HelpCircle,
+  Send,
+  MessageSquarePlus,
+  CheckCircle,
+  AlertCircle,
+  Lightbulb,
+  Wrench,
+  Bug,
+  HelpCircle,
+  Loader2,
 } from 'lucide-react';
 import { submitFeedback } from '../lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 const CATEGORIES = [
-  { value: 'feature', label: 'Suggest a new feature',     Icon: Lightbulb },
-  { value: 'improve', label: 'Improve an existing feature', Icon: Wrench   },
-  { value: 'bug',     label: 'Report a mistake / bug',     Icon: Bug       },
-  { value: 'other',   label: 'General enquiry',            Icon: HelpCircle },
+  { value: 'feature', label: 'Suggest a new feature', Icon: Lightbulb },
+  { value: 'improve', label: 'Improve an existing feature', Icon: Wrench },
+  { value: 'bug', label: 'Report a mistake / bug', Icon: Bug },
+  { value: 'other', label: 'General enquiry', Icon: HelpCircle },
 ];
 
-// ── Custom icon-dropdown ────────────────────────────────────────────────────
-function CategorySelect({ value, onChange }) {
-  const [open, setOpen]     = useState(false);
-  const ref                 = useRef(null);
-  const selected            = CATEGORIES.find(c => c.value === value);
-
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm transition-colors text-left
-          ${open
-            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-            : 'border-border bg-canvas hover:border-borderStrong'
-          }`}
-      >
-        {selected
-          ? <>
-              <selected.Icon size={16} className="text-primaryText flex-shrink-0" />
-              <span className="flex-1 text-foreground">{selected.label}</span>
-            </>
-          : <span className="flex-1 text-textMuted">Select a category…</span>
-        }
-        <ChevronDown
-          size={15}
-          className={`text-textMuted flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-
-      {open && (
-        <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-border bg-surface shadow-xl overflow-hidden">
-          {CATEGORIES.map(({ value: val, label, Icon }) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => { onChange(val); setOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-left
-                ${value === val
-                  ? 'bg-primary/10 text-primaryText font-medium'
-                  : 'text-textMuted hover:bg-surfaceElevated hover:text-foreground'
-                }`}
-            >
-              <Icon size={16} className="flex-shrink-0" />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Field wrapper ───────────────────────────────────────────────────────────
-function Field({ label, optional, children }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-textMuted mb-1.5">
-        {label}
-        {optional && <span className="ml-1 text-textMuted/70 font-normal">(optional)</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-const inputCls =
-  'w-full bg-canvas border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-foreground ' +
-  'placeholder:text-textMuted focus:outline-none focus:border-primary focus:bg-surface ' +
-  'focus:ring-1 focus:ring-primary/30 transition-colors';
-
-// ── Main component ──────────────────────────────────────────────────────────
 export default function FeedbackModal({ isOpen, onClose }) {
-  const [name,     setName]     = useState('');
-  const [email,    setEmail]    = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [category, setCategory] = useState('');
-  const [message,  setMessage]  = useState('');
-  const [status,   setStatus]   = useState('idle');   // 'idle' | 'loading' | 'success' | 'error'
+  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState('idle');
   const [errorMsg, setErrorMsg] = useState('');
 
   const reset = () => {
-    setName(''); setEmail(''); setCategory(''); setMessage('');
-    setStatus('idle'); setErrorMsg('');
+    setName('');
+    setEmail('');
+    setCategory('');
+    setMessage('');
+    setStatus('idle');
+    setErrorMsg('');
   };
 
-  const handleClose = () => { reset(); onClose(); };
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
 
   useEffect(() => {
-    if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setName(''); setEmail(''); setCategory(''); setMessage('');
-        setStatus('idle'); setErrorMsg('');
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+    if (!isOpen) reset();
+  }, [isOpen]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!message.trim() || status === 'loading') return;
 
-    // Honeypot check for bots
     if (e.currentTarget.elements.botcheck?.checked) {
       setStatus('success');
       setTimeout(handleClose, 3000);
       return;
     }
 
-    setStatus('loading'); setErrorMsg('');
+    setStatus('loading');
+    setErrorMsg('');
 
     try {
       await submitFeedback({
@@ -156,141 +93,130 @@ export default function FeedbackModal({ isOpen, onClose }) {
     }
   };
 
-  // ── Success screen ────────────────────────────────────────────────────────
-  if (status === 'success') {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-sm px-4">
-        <div className="bg-surface border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-[fadeInScale_0.2s_ease]">
-          <div className="h-0.5 w-full bg-gradient-to-r from-primary via-purple-400 to-pink-400" />
-          <div className="px-6 py-12 flex flex-col items-center text-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <CheckCircle size={32} className="text-primaryText" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-foreground mb-1">Feedback Sent!</h2>
-              <p className="text-sm text-textMuted leading-relaxed max-w-xs">
-                Thanks for reaching out. We&apos;ll review your message and get back to you soon.
-              </p>
-            </div>
-            <button
-              onClick={handleClose}
-              className="mt-1 px-8 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Form ──────────────────────────────────────────────────────────────────
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-sm px-4"
-      onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
-    >
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-[fadeInScale_0.2s_ease]">
-        {/* Accent bar matching site primary */}
-        <div className="h-0.5 w-full bg-gradient-to-r from-primary via-purple-400 to-pink-400" />
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <MessageSquarePlus size={17} className="text-primaryText" />
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className="sm:max-w-md">
+        {status === 'success' ? (
+          <div className="py-6 flex flex-col items-center text-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-secondary text-primaryText flex items-center justify-center">
+              <CheckCircle size={26} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Support & Feedback</h2>
-              <p className="text-[11px] text-textMuted">We&apos;d love to hear from you</p>
+              <DialogTitle className="text-lg font-bold mb-1">Feedback Sent!</DialogTitle>
+              <DialogDescription className="text-sm leading-relaxed max-w-xs">
+                Thanks for reaching out. We&apos;ll review your message and get back to you soon.
+              </DialogDescription>
             </div>
+            <Button type="button" onClick={handleClose} className="mt-1 px-8">
+              Close
+            </Button>
           </div>
-          <button
-            onClick={handleClose}
-            className="p-1.5 rounded-lg text-textMuted hover:text-foreground hover:bg-surfaceElevated transition-colors"
-            aria-label="Close"
-          >
-            <X size={17} />
-          </button>
-        </div>
+        ) : (
+          <>
+            <DialogHeader className="flex-row items-center gap-3 space-y-0 pb-2 border-b border-border">
+              <div className="w-9 h-9 rounded-lg bg-secondary text-primaryText flex items-center justify-center shrink-0">
+                <MessageSquarePlus size={17} />
+              </div>
+              <div className="text-left">
+                <DialogTitle className="text-sm font-bold">Support &amp; Feedback</DialogTitle>
+                <DialogDescription className="text-xs">We&apos;d love to hear from you</DialogDescription>
+              </div>
+            </DialogHeader>
 
-        {/* Body */}
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          {/* Honeypot */}
-          <input type="checkbox" name="botcheck" className="hidden" readOnly />
+            <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+              <input type="checkbox" name="botcheck" className="hidden" readOnly />
 
-          {/* Name */}
-          <Field label="Your Name" optional>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Celine John"
-              className={inputCls}
-            />
-          </Field>
+              <div className="space-y-1.5">
+                <Label htmlFor="feedback-name" className="text-xs text-textSecondary">
+                  Your Name <span className="text-textMuted font-normal">(optional)</span>
+                </Label>
+                <Input
+                  id="feedback-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Celine John"
+                  className="bg-canvas"
+                />
+              </div>
 
-          {/* Email */}
-          <Field label="Your Email" optional>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. you@example.com"
-              className={inputCls}
-            />
-            <p className="mt-1 text-[11px] text-textMuted">So we can reply to you directly.</p>
-          </Field>
+              <div className="space-y-1.5">
+                <Label htmlFor="feedback-email" className="text-xs text-textSecondary">
+                  Your Email <span className="text-textMuted font-normal">(optional)</span>
+                </Label>
+                <Input
+                  id="feedback-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. you@example.com"
+                  className="bg-canvas"
+                />
+                <p className="text-[11px] text-textMuted">So we can reply to you directly.</p>
+              </div>
 
-          {/* Category */}
-          <Field label="Type of feedback">
-            <CategorySelect value={category} onChange={setCategory} />
-          </Field>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-textSecondary">Type of feedback</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger className="bg-canvas">
+                    <SelectValue placeholder="Select a category…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map(({ value, label, Icon }) => (
+                      <SelectItem key={value} value={value}>
+                        <span className="flex items-center gap-2">
+                          <Icon size={14} className="text-primaryText" />
+                          {label}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Message */}
-          <Field label="Message">
-            <span className="sr-only">required</span>
-            <textarea
-              required
-              rows={5}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Describe your suggestion, report a mistake, or ask anything…"
-              className={`${inputCls} resize-none leading-relaxed`}
-            />
-          </Field>
+              <div className="space-y-1.5">
+                <Label htmlFor="feedback-message" className="text-xs text-textSecondary">
+                  Message
+                </Label>
+                <Textarea
+                  id="feedback-message"
+                  required
+                  rows={4}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Describe your suggestion, report a mistake, or ask anything…"
+                  className="bg-canvas resize-none"
+                />
+              </div>
 
-          {/* Error */}
-          {status === 'error' && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3">
-              <AlertCircle size={15} className="text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-red-700 dark:text-red-300">{errorMsg}</p>
-            </div>
-          )}
+              {status === 'error' && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="text-xs">{errorMsg}</AlertDescription>
+                </Alert>
+              )}
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={!message.trim() || status === 'loading'}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primaryHover disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-lg shadow-primary/25"
-          >
-            {status === 'loading' ? (
-              <>
-                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                </svg>
-                Sending…
-              </>
-            ) : (
-              <>
-                <Send size={15} />
-                Send Feedback
-              </>
-            )}
-          </button>
-        </form>
-      </div>
-    </div>
+              <Button
+                type="submit"
+                disabled={!message.trim() || status === 'loading'}
+                className="w-full gap-2"
+              >
+                {status === 'loading' ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    Sending…
+                  </>
+                ) : (
+                  <>
+                    <Send size={15} />
+                    Send Feedback
+                  </>
+                )}
+              </Button>
+            </form>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

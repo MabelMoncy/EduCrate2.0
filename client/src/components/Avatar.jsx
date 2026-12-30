@@ -47,7 +47,7 @@ export default function Avatar({
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClasses} rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0 select-none ${className}`}
+      className={`${sizeClasses} rounded-full bg-primary text-primary-foreground font-semibold flex items-center justify-center shrink-0 select-none ${className}`}
     >
       {getInitials(name, email)}
     </div>
