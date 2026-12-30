@@ -39,6 +39,22 @@ import {
   revokeMySessions,
   updateMyProfile,
 } from '../lib/api';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'];
 const CS_BRANCH = 'Computer Science & Engineering (CSE)';
@@ -80,11 +96,10 @@ export default function Account() {
     setSearchParams(next, { replace: true });
   };
 
-  // Contributions state
   const [loading, setLoading] = useState(true);
   const [uploadedPYQs, setUploadedPYQs] = useState([]);
   const [uploadedNotes, setUploadedNotes] = useState([]);
-  const [contribFilter, setContribFilter] = useState('all'); // 'all' | 'pyq' | 'note'
+  const [contribFilter, setContribFilter] = useState('all');
 
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showNotesUploadModal, setShowNotesUploadModal] = useState(false);
@@ -92,7 +107,6 @@ export default function Account() {
   const [previewPYQ, setPreviewPYQ] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
 
-  // Profile form state
   const [profileForm, setProfileForm] = useState({
     displayName: '',
     institution: '',
@@ -103,8 +117,7 @@ export default function Account() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingAttribution, setSavingAttribution] = useState(false);
 
-  // Security & Privacy action modals
-  const [deleteTarget, setDeleteTarget] = useState(null); // { id, kind: 'pyq' | 'note', title }
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingItem, setDeletingItem] = useState(false);
   const [revokeModalOpen, setRevokeModalOpen] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
@@ -310,21 +323,21 @@ export default function Account() {
     switch (status) {
       case 'published':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 rounded-md">
-            <CheckCircle2 size={11} /> Published
-          </span>
+          <Badge variant="outline" className="gap-1 text-[10px] border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 size={10} /> Published
+          </Badge>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-amber-500/12 text-amber-700 dark:text-amber-400 rounded-md">
-            <Clock size={11} /> Pending
-          </span>
+          <Badge variant="brass" className="gap-1 text-[10px]">
+            <Clock size={10} /> Pending
+          </Badge>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-red-500/12 text-red-600 dark:text-red-400 rounded-md">
-            <AlertTriangle size={11} /> Action Needed
-          </span>
+          <Badge variant="destructive" className="gap-1 text-[10px]">
+            <AlertTriangle size={10} /> Action Needed
+          </Badge>
         );
       default:
         return null;
@@ -335,20 +348,16 @@ export default function Account() {
     return (
       <Layout>
         <div className="max-w-md mx-auto py-20 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center mx-auto mb-4">
-            <User size={26} />
+          <div className="w-12 h-12 rounded-xl bg-secondary text-primaryText flex items-center justify-center mx-auto mb-4">
+            <User size={22} />
           </div>
           <h1 className="text-2xl font-bold text-foreground mb-2">Account Settings</h1>
           <p className="text-sm text-textMuted mb-6">
             Sign in to manage your profile, track uploaded notes &amp; PYQs, and control your security settings.
           </p>
-          <button
-            type="button"
-            onClick={() => openSignInPrompt({ reason: 'default' })}
-            className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white text-sm font-semibold transition-colors"
-          >
+          <Button type="button" onClick={() => openSignInPrompt({ reason: 'default' })}>
             Sign in with Google
-          </button>
+          </Button>
         </div>
       </Layout>
     );
@@ -356,18 +365,20 @@ export default function Account() {
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto pb-20 space-y-6">
+      <div className="max-w-5xl mx-auto pb-16 space-y-6">
         {emailVerificationRequired && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <Alert className="border-brass-border bg-brass-muted text-brass-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="font-semibold text-sm text-foreground">Email verification required</p>
-              <p className="text-xs text-amber-700 dark:text-amber-200/80">
+              <AlertTitle className="text-foreground">Email verification required</AlertTitle>
+              <AlertDescription className="text-xs text-brass-foreground/90">
                 Verify your email address to unlock your profile, bookmarks, and uploads.
-              </p>
+              </AlertDescription>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
+              <Button
                 type="button"
+                variant="brass"
+                size="sm"
                 onClick={async () => {
                   try {
                     await sendVerificationEmail();
@@ -376,12 +387,13 @@ export default function Account() {
                     toast.error('Could not send verification email. Please try again later.');
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 text-xs font-semibold transition-colors"
               >
                 Resend Email
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={async () => {
                   const updated = await refreshSession();
                   if (updated) {
@@ -391,16 +403,15 @@ export default function Account() {
                     toast.info('Email is not verified yet. Click the link in your inbox first.');
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-surface border border-border hover:bg-surfaceElevated text-foreground text-xs font-semibold transition-colors"
               >
                 I&apos;ve Verified
-              </button>
+              </Button>
             </div>
-          </div>
+          </Alert>
         )}
 
         {/* PAGE HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
               Account Settings
@@ -411,27 +422,31 @@ export default function Account() {
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
             {isAdmin && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => navigate('/admin')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 text-primaryText hover:bg-primary/20 text-xs font-semibold transition-colors"
+                className="gap-1.5"
               >
                 Admin Panel <ArrowUpRight size={14} />
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-red-500/10 hover:border-red-500/30 text-textSecondary hover:text-red-600 dark:hover:text-red-400 text-xs font-semibold transition-colors"
+              className="gap-1.5 hover:text-destructive hover:border-destructive/30"
             >
               <LogOut size={14} />
               Sign Out
-            </button>
+            </Button>
           </div>
-        </div>
+        </header>
 
-        {/* COMPACT OUTLINED IDENTITY STRIP */}
-        <div className="rounded-2xl border border-border bg-surface/70 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* COMPACT IDENTITY STRIP */}
+        <Card className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <Avatar
               src={profilePic}
@@ -444,14 +459,14 @@ export default function Account() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground truncate">{profileName}</span>
                 {emailVerified && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
-                    <ShieldCheck size={11} /> Verified
-                  </span>
+                  <Badge variant="outline" className="gap-1 text-[10px] border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                    <ShieldCheck size={10} /> Verified
+                  </Badge>
                 )}
                 {isAdmin && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/12 text-primaryText text-[11px] font-semibold">
+                  <Badge variant="secondary" className="text-[10px]">
                     Admin
-                  </span>
+                  </Badge>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-textMuted mt-0.5">
@@ -478,235 +493,217 @@ export default function Account() {
             </div>
           </div>
 
-          <span className="text-[11px] text-textMuted shrink-0 pl-13 sm:pl-0">
+          <span className="text-[11px] text-textMuted shrink-0">
             Joined {joinDate}
           </span>
-        </div>
+        </Card>
 
         {!firebaseUser && user ? (
-          <div className="bg-surface border border-border rounded-2xl p-8 text-center shadow-card">
+          <Card className="p-8 text-center">
             <h2 className="text-lg font-bold text-foreground mb-1.5">Admin Session Active</h2>
             <p className="text-sm text-textMuted mb-5 max-w-md mx-auto">
               You are signed in as an administrator ({user.email}). Student profile and privacy settings apply to Google student accounts.
             </p>
-            <button
-              type="button"
-              onClick={() => navigate('/admin')}
-              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
-            >
+            <Button type="button" onClick={() => navigate('/admin')}>
               Open Admin Control Center
-            </button>
-          </div>
+            </Button>
+          </Card>
         ) : (
           <>
             {/* SEGMENTED TAB NAVIGATION */}
-            <nav
-              aria-label="Account settings sections"
-              className="flex items-center gap-1.5 border-b border-border pb-3 overflow-x-auto hide-scrollbar"
-            >
-              {[
-                { id: 'profile', label: 'Profile', icon: User },
-                { id: 'contributions', label: 'Contributions', icon: UploadCloud, count: stats.total },
-                { id: 'security', label: 'Security', icon: Lock },
-                { id: 'privacy', label: 'Privacy', icon: ShieldCheck },
-              ].map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium transition-colors whitespace-nowrap text-xs sm:text-sm ${
-                      active
-                        ? 'bg-primary/10 text-primaryText border border-primary/25'
-                        : 'text-textMuted hover:text-foreground hover:bg-surfaceElevated border border-transparent'
-                    }`}
-                  >
-                    <Icon size={15} />
-                    {tab.label}
-                    {typeof tab.count === 'number' && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-canvas border border-border text-[11px] tabular-nums">
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="w-full sm:w-auto overflow-x-auto hide-scrollbar justify-start">
+                <TabsTrigger value="profile" className="gap-1.5">
+                  <User size={14} /> Profile
+                </TabsTrigger>
+                <TabsTrigger value="contributions" className="gap-1.5">
+                  <UploadCloud size={14} /> Contributions
+                  <Badge variant="outline" className="px-1.5 py-0 text-[10px] tabular-nums">
+                    {stats.total}
+                  </Badge>
+                </TabsTrigger>
+                <TabsTrigger value="security" className="gap-1.5">
+                  <Lock size={14} /> Security
+                </TabsTrigger>
+                <TabsTrigger value="privacy" className="gap-1.5">
+                  <ShieldCheck size={14} /> Privacy
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
             {/* 1. PROFILE TAB */}
             {activeTab === 'profile' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <form
-                  onSubmit={handleSaveProfile}
-                  className="lg:col-span-2 bg-surface border border-border rounded-2xl shadow-card overflow-hidden"
-                >
-                  <div className="px-5 py-4 border-b border-border">
-                    <h2 className="text-base font-semibold text-foreground">Personal &amp; Academic Details</h2>
-                    <p className="text-xs text-textMuted mt-0.5">
-                      Keep your KTU semester and institution up to date.
-                    </p>
-                  </div>
+                <Card className="lg:col-span-2 overflow-hidden">
+                  <form onSubmit={handleSaveProfile}>
+                    <CardHeader className="border-b border-border py-4 px-5">
+                      <CardTitle className="text-base">Personal &amp; Academic Details</CardTitle>
+                      <CardDescription className="text-xs">
+                        Keep your KTU semester and institution up to date.
+                      </CardDescription>
+                    </CardHeader>
 
-                  <div className="p-5 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-medium text-textSecondary mb-1.5">
-                          Display Name
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          maxLength={100}
-                          value={profileForm.displayName}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, displayName: e.target.value })
+                    <CardContent className="p-5 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <Label htmlFor="displayName" className="text-xs text-textSecondary">
+                            Display Name
+                          </Label>
+                          <Input
+                            id="displayName"
+                            type="text"
+                            required
+                            maxLength={100}
+                            value={profileForm.displayName}
+                            onChange={(e) =>
+                              setProfileForm({ ...profileForm, displayName: e.target.value })
+                            }
+                            className="bg-canvas"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-textSecondary">Current Semester</Label>
+                          <Select
+                            value={profileForm.currentSemester || '__none__'}
+                            onValueChange={(val) =>
+                              setProfileForm({
+                                ...profileForm,
+                                currentSemester: val === '__none__' ? '' : val,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="bg-canvas">
+                              <SelectValue placeholder="Not specified" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">Not specified</SelectItem>
+                              {SEMESTERS.map((s) => (
+                                <SelectItem key={s} value={s}>
+                                  {s} (Semester {s.slice(1)})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-textSecondary">Branch / Department</Label>
+                          <Select
+                            value={profileForm.branch || '__none__'}
+                            onValueChange={(val) =>
+                              setProfileForm({
+                                ...profileForm,
+                                branch: val === '__none__' ? '' : val,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="bg-canvas">
+                              <SelectValue placeholder="Not specified" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">Not specified</SelectItem>
+                              <SelectItem value={CS_BRANCH}>{CS_BRANCH}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <Label htmlFor="institution" className="text-xs text-textSecondary">
+                            Institution / College (Optional)
+                          </Label>
+                          <Input
+                            id="institution"
+                            type="text"
+                            maxLength={150}
+                            placeholder="e.g. Govt. Model Engineering College, Thrikkakara"
+                            value={profileForm.institution}
+                            onChange={(e) =>
+                              setProfileForm({ ...profileForm, institution: e.target.value })
+                            }
+                            className="bg-canvas"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-border flex items-center justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">Use Google profile photo</p>
+                          <p className="text-xs text-textMuted">
+                            Turn off to show a clean initials avatar instead.
+                          </p>
+                        </div>
+                        <Switch
+                          checked={profileForm.useAvatarPhoto}
+                          onCheckedChange={(checked) =>
+                            setProfileForm((prev) => ({
+                              ...prev,
+                              useAvatarPhoto: checked,
+                            }))
                           }
-                          className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none transition-colors"
+                          aria-label="Use Google profile photo"
                         />
                       </div>
+                    </CardContent>
 
-                      <div>
-                        <label className="block text-xs font-medium text-textSecondary mb-1.5">
-                          Current Semester
-                        </label>
-                        <select
-                          value={profileForm.currentSemester}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, currentSemester: e.target.value })
-                          }
-                          className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none transition-colors"
-                        >
-                          <option value="">Not specified</option>
-                          {SEMESTERS.map((s) => (
-                            <option key={s} value={s}>
-                              {s} (Semester {s.slice(1)})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-textSecondary mb-1.5">
-                          Branch / Department
-                        </label>
-                        <select
-                          value={profileForm.branch}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, branch: e.target.value })
-                          }
-                          className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none transition-colors"
-                        >
-                          <option value="">Not specified</option>
-                          <option value={CS_BRANCH}>{CS_BRANCH}</option>
-                        </select>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-medium text-textSecondary mb-1.5">
-                          Institution / College (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={150}
-                          placeholder="e.g. Govt. Model Engineering College, Thrikkakara"
-                          value={profileForm.institution}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, institution: e.target.value })
-                          }
-                          className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:border-primary focus:bg-surface focus:outline-none transition-colors"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-border flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">Use Google profile photo</p>
-                        <p className="text-xs text-textMuted">
-                          Turn off to show a clean initials avatar instead.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={profileForm.useAvatarPhoto}
-                        onClick={() =>
-                          setProfileForm((prev) => ({
-                            ...prev,
-                            useAvatarPhoto: !prev.useAvatarPhoto,
-                          }))
-                        }
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                          profileForm.useAvatarPhoto ? 'bg-primary' : 'bg-borderStrong'
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                            profileForm.useAvatarPhoto ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="px-5 py-3.5 bg-canvas/50 border-t border-border flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={savingProfile}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50"
-                    >
-                      {savingProfile ? (
-                        <>
-                          <Loader2 size={15} className="animate-spin" /> Saving...
-                        </>
-                      ) : (
-                        <>
-                          <Save size={15} /> Save Changes
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
+                    <CardFooter className="px-5 py-3.5 bg-canvas/50 border-t border-border justify-end">
+                      <Button type="submit" disabled={savingProfile} size="sm" className="gap-2">
+                        {savingProfile ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save size={14} /> Save Changes
+                          </>
+                        )}
+                      </Button>
+                    </CardFooter>
+                  </form>
+                </Card>
 
                 <div className="space-y-4">
-                  <div className="bg-surface border border-border rounded-2xl p-5 shadow-card">
+                  <Card className="p-5">
                     <h3 className="text-sm font-semibold text-foreground mb-3">Contributions</h3>
                     <div className="grid grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded-xl bg-canvas border border-border">
+                      <div className="p-3 rounded-lg bg-canvas border border-border">
                         <p className="text-xl font-bold text-foreground tabular-nums">{stats.published}</p>
                         <p className="text-[11px] text-textMuted">Published</p>
                       </div>
-                      <div className="p-3 rounded-xl bg-canvas border border-border">
-                        <p className="text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                      <div className="p-3 rounded-lg bg-brass-muted/60 border border-brass-border">
+                        <p className="text-xl font-bold text-brass-foreground tabular-nums">
                           {stats.pending}
                         </p>
-                        <p className="text-[11px] text-textMuted">Pending</p>
+                        <p className="text-[11px] text-brass-foreground/80">Pending</p>
                       </div>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setActiveTab('contributions')}
-                      className="w-full mt-3.5 py-2 rounded-xl bg-primary/10 text-primaryText hover:bg-primary/20 text-xs font-semibold transition-colors"
+                      className="w-full mt-3.5"
                     >
                       Manage Uploads
-                    </button>
-                  </div>
+                    </Button>
+                  </Card>
 
-                  <div className="bg-surface border border-border rounded-2xl p-5 shadow-card">
+                  <Card className="p-5">
                     <h3 className="text-sm font-semibold text-foreground mb-1">My Library</h3>
                     <p className="text-xs text-textMuted mb-3.5 leading-relaxed">
                       View all your bookmarked Notes &amp; PYQs in one place.
                     </p>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => navigate('/library')}
-                      className="w-full py-2 rounded-xl bg-canvas border border-border hover:bg-surfaceElevated text-foreground text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+                      className="w-full gap-2"
                     >
                       <BookOpen size={14} className="text-primaryText" />
                       Open Library
-                    </button>
-                  </div>
+                    </Button>
+                  </Card>
                 </div>
               </div>
             )}
@@ -715,83 +712,89 @@ export default function Account() {
             {activeTab === 'contributions' && (
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="inline-flex items-center p-1 rounded-xl bg-surface border border-border self-start">
-                    {[
-                      { key: 'all', label: `All (${allContributions.length})` },
-                      { key: 'pyq', label: `PYQs (${uploadedPYQs.length})` },
-                      { key: 'note', label: `Notes (${uploadedNotes.length})` },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        type="button"
-                        onClick={() => setContribFilter(f.key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                          contribFilter === f.key
-                            ? 'bg-primary text-white shadow-sm'
-                            : 'text-textMuted hover:text-foreground'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs value={contribFilter} onValueChange={setContribFilter} className="self-start">
+                    <TabsList className="h-8 p-0.5">
+                      <TabsTrigger value="all" className="text-xs px-3 py-1">
+                        All ({allContributions.length})
+                      </TabsTrigger>
+                      <TabsTrigger value="pyq" className="text-xs px-3 py-1">
+                        PYQs ({uploadedPYQs.length})
+                      </TabsTrigger>
+                      <TabsTrigger value="note" className="text-xs px-3 py-1">
+                        Notes ({uploadedNotes.length})
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
 
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setShowNotesUploadModal(true)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-surfaceElevated hover:bg-border/60 text-foreground border border-border text-xs font-semibold transition-colors"
+                      className="gap-1.5"
                     >
-                      <BookOpen size={15} />
+                      <BookOpen size={14} />
                       Upload Notes
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      size="sm"
                       onClick={() => {
                         setResubmitPyq(null);
                         setShowUploadModal(true);
                       }}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors"
+                      className="gap-1.5"
                     >
-                      <UploadCloud size={15} />
+                      <UploadCloud size={14} />
                       Upload PYQ
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                <div className="bg-surface border border-border shadow-card rounded-2xl overflow-hidden">
+                <Card className="overflow-hidden">
                   {loading ? (
-                    <div className="p-16 flex flex-col items-center gap-3 text-textMuted">
-                      <Loader2 className="animate-spin text-primary" size={26} />
-                      <p className="text-sm">Loading contributions...</p>
+                    <div className="divide-y divide-border">
+                      {[0, 1, 2].map((idx) => (
+                        <div key={idx} className="p-4 flex items-center gap-3">
+                          <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
+                          <div className="flex-1 space-y-2">
+                            <Skeleton className="h-4 w-2/3" />
+                            <Skeleton className="h-3 w-1/3" />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ) : filteredContributions.length === 0 ? (
                     <div className="p-14 text-center text-textMuted flex flex-col items-center">
-                      <UploadCloud size={40} className="opacity-20 mb-3" />
-                      <p className="font-medium text-foreground text-sm">No uploads yet</p>
+                      <UploadCloud size={36} className="opacity-25 mb-3" />
+                      <p className="font-semibold text-foreground text-sm">No uploads yet</p>
                       <p className="text-xs mt-1 mb-4">
                         Share lecture notes or question papers to help fellow KTU students.
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => setShowNotesUploadModal(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surfaceElevated hover:bg-border/60 text-foreground border border-border text-xs font-semibold transition-colors"
+                          className="gap-1.5"
                         >
                           <BookOpen size={14} />
                           Upload Notes
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          size="sm"
                           onClick={() => {
                             setResubmitPyq(null);
                             setShowUploadModal(true);
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white text-xs font-semibold transition-colors"
+                          className="gap-1.5"
                         >
                           <UploadCloud size={14} />
                           Upload PYQ
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : (
@@ -801,15 +804,15 @@ export default function Account() {
                         return (
                           <div
                             key={`${item._kind}-${item._id}`}
-                            className="p-4 sm:p-5 hover:bg-surfaceElevated/60 transition-colors space-y-2.5"
+                            className="p-4 hover:bg-accent/40 transition-colors space-y-2.5"
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="flex items-start gap-3 min-w-0">
                                 <div
-                                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                                     isPyq
-                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                                      : 'bg-primary/10 text-primaryText'
+                                      ? 'bg-brass-muted text-brass-foreground'
+                                      : 'bg-secondary text-primaryText'
                                   }`}
                                 >
                                   {isPyq ? <FileQuestion size={17} /> : <UploadCloud size={17} />}
@@ -821,7 +824,7 @@ export default function Account() {
                                     </h3>
                                     {getStatusBadge(item.status)}
                                   </div>
-                                  <p className="text-xs text-textMuted mt-0.5">
+                                  <p className="text-xs text-textMuted mt-0.5 tabular-nums">
                                     {isPyq ? 'PYQ' : 'Notes'} &bull; {item.semester} &bull; {item.subject}
                                     {item.year ? ` (${item.year})` : ''} &bull;{' '}
                                     {item.createdAt
@@ -831,33 +834,38 @@ export default function Account() {
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                                 {isPyq && item.status === 'rejected' && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="secondary"
+                                    size="sm"
                                     onClick={() => {
                                       setResubmitPyq(item);
                                       setShowUploadModal(true);
                                     }}
-                                    className="px-3 py-1.5 rounded-xl bg-primary/15 text-primaryText hover:bg-primary/25 text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+                                    className="gap-1.5 h-8 text-xs"
                                   >
-                                    <RefreshCw size={13} /> Resubmit
-                                  </button>
+                                    <RefreshCw size={12} /> Resubmit
+                                  </Button>
                                 )}
                                 {(!isPyq || item.status === 'published' || item.status === 'pending') && (
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
                                     onClick={() =>
                                       isPyq ? setPreviewPYQ(item) : setPreviewResource(item)
                                     }
-                                    className="p-2 rounded-xl bg-canvas border border-border text-textSecondary hover:text-foreground hover:bg-surfaceElevated transition-colors"
                                     title="Preview"
                                   >
                                     <Eye size={15} />
-                                  </button>
+                                  </Button>
                                 )}
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
                                   onClick={() =>
                                     setDeleteTarget({
                                       id: item._id,
@@ -865,16 +873,16 @@ export default function Account() {
                                       title: item.title,
                                     })
                                   }
-                                  className="p-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
+                                  className="text-textMuted hover:text-destructive hover:bg-destructive/10"
                                   title="Delete"
                                 >
                                   <Trash2 size={15} />
-                                </button>
+                                </Button>
                               </div>
                             </div>
 
                             {isPyq && item.status === 'rejected' && item.moderationNote && (
-                              <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+                              <div className="rounded-lg border border-brass-border bg-brass-muted px-3.5 py-2 text-xs text-brass-foreground">
                                 <span className="font-semibold">Reviewer feedback: </span>
                                 {item.moderationNote}
                               </div>
@@ -884,23 +892,23 @@ export default function Account() {
                       })}
                     </div>
                   )}
-                </div>
+                </Card>
               </div>
             )}
 
             {/* 3. SECURITY TAB */}
             {activeTab === 'security' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="bg-surface border border-border rounded-2xl shadow-card overflow-hidden">
-                  <div className="px-5 py-4 border-b border-border flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Card className="overflow-hidden">
+                  <CardHeader className="px-5 py-4 border-b border-border flex-row items-center gap-3 space-y-0">
+                    <div className="w-9 h-9 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                       <ShieldCheck size={18} />
                     </div>
                     <div>
-                      <h2 className="text-sm font-semibold text-foreground">Sign-In &amp; Verification</h2>
-                      <p className="text-xs text-textMuted">Protected via Google OAuth 2.0</p>
+                      <CardTitle className="text-sm">Sign-In &amp; Verification</CardTitle>
+                      <CardDescription className="text-xs">Protected via Google OAuth 2.0</CardDescription>
                     </div>
-                  </div>
+                  </CardHeader>
 
                   <dl className="px-5 divide-y divide-border text-xs sm:text-sm">
                     <div className="py-3 flex justify-between gap-4">
@@ -922,12 +930,12 @@ export default function Account() {
                       <dd className="font-medium text-foreground">{joinDate}</dd>
                     </div>
                   </dl>
-                </div>
+                </Card>
 
-                <div className="bg-surface border border-border rounded-2xl shadow-card overflow-hidden flex flex-col justify-between">
-                  <div className="p-5">
+                <Card className="overflow-hidden flex flex-col justify-between">
+                  <CardContent className="p-5">
                     <div className="flex items-center gap-3 mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-primary/10 text-primaryText flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-secondary text-primaryText flex items-center justify-center shrink-0">
                         <MonitorOff size={18} />
                       </div>
                       <div>
@@ -938,28 +946,30 @@ export default function Account() {
                     <p className="text-xs text-textMuted leading-relaxed">
                       Signed in on a college lab PC or another device? Revoke all refresh tokens to immediately sign out every active session across all browsers.
                     </p>
-                  </div>
+                  </CardContent>
 
-                  <div className="px-5 py-3.5 bg-canvas/50 border-t border-border">
-                    <button
+                  <CardFooter className="px-5 py-3.5 bg-canvas/50 border-t border-border">
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setRevokeModalOpen(true)}
-                      className="w-full py-2 px-4 rounded-xl border border-border bg-surface hover:bg-surfaceElevated text-foreground text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+                      className="w-full gap-2"
                     >
-                      <MonitorOff size={14} className="text-red-500" />
+                      <MonitorOff size={14} className="text-destructive" />
                       Sign Out of All Devices
-                    </button>
-                  </div>
-                </div>
+                    </Button>
+                  </CardFooter>
+                </Card>
               </div>
             )}
 
             {/* 4. PRIVACY TAB */}
             {activeTab === 'privacy' && (
-              <div className="space-y-5">
-                <div className="bg-surface border border-border rounded-2xl p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-4">
+                <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5">
-                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primaryText flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-secondary text-primaryText flex items-center justify-center shrink-0">
                       <EyeOff size={18} />
                     </div>
                     <div>
@@ -973,28 +983,18 @@ export default function Account() {
                     <span className="text-xs font-medium text-textSecondary">
                       {showPublicAttribution ? 'Public Name' : 'Anonymous'}
                     </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showPublicAttribution}
+                    <Switch
+                      checked={showPublicAttribution}
                       disabled={savingAttribution}
-                      onClick={handleToggleAttribution}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
-                        showPublicAttribution ? 'bg-primary' : 'bg-borderStrong'
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                          showPublicAttribution ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
+                      onCheckedChange={handleToggleAttribution}
+                      aria-label="Toggle public contributor attribution"
+                    />
                   </div>
-                </div>
+                </Card>
 
-                <div className="bg-surface border border-red-500/30 rounded-2xl p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <Card className="border-destructive/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5">
-                    <div className="w-9 h-9 rounded-xl bg-red-500/12 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-destructive/12 text-destructive flex items-center justify-center shrink-0">
                       <AlertTriangle size={18} />
                     </div>
                     <div>
@@ -1004,17 +1004,19 @@ export default function Account() {
                       </p>
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="destructive"
+                    size="sm"
                     onClick={() => {
                       setUploadAction('anonymize');
                       setDeleteAccountOpen(true);
                     }}
-                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors shrink-0 self-end sm:self-center"
+                    className="shrink-0 self-end sm:self-center"
                   >
                     Delete Account
-                  </button>
-                </div>
+                  </Button>
+                </Card>
               </div>
             )}
           </>
@@ -1055,7 +1057,7 @@ export default function Account() {
         requireText="DELETE"
         requireTextLabel="Type DELETE to confirm permanent account deletion"
       >
-        <div className="space-y-2.5 rounded-xl border border-border bg-canvas p-3.5 text-xs">
+        <div className="space-y-2.5 rounded-lg border border-border bg-canvas p-3.5 text-xs">
           <p className="font-semibold text-foreground">What should happen to your uploaded PDFs?</p>
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input

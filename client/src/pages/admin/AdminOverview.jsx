@@ -1,9 +1,25 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, ServerCrash, FileText, Database, Pin, FileQuestion, Clock, ArrowRight, HardDrive, Flame, RefreshCw } from 'lucide-react';
+import {
+  ServerCrash,
+  FileText,
+  Database,
+  Pin,
+  FileQuestion,
+  Clock,
+  ArrowRight,
+  HardDrive,
+  Flame,
+  RefreshCw,
+} from 'lucide-react';
 import { getAllResources, getAllPYQs, getPendingPYQs, getAdminStorageStats } from '../../lib/api';
 import { VALID_SEMESTERS } from '../../lib/semesterData';
 import { useAuth } from '../../context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const formatBytes = (bytes = 0) => {
   const value = Number(bytes) || 0;
@@ -30,8 +46,7 @@ export default function AdminOverview() {
       try {
         setLoading(true);
         setError('');
-        
-        // Fetch all resources, published PYQs, pending PYQs, and accurate storage stats in parallel
+
         const [resData, pyqs, pendingPyqs, storageData] = await Promise.all([
           getAllResources(),
           getAllPYQs(),
@@ -42,7 +57,6 @@ export default function AdminOverview() {
         setPyqCount(Array.isArray(pyqs) ? pyqs.length : 0);
         setPendingPyqCount(Array.isArray(pendingPyqs) ? pendingPyqs.length : 0);
         setStorageStats(storageData);
-
       } catch (err) {
         setError(err.message || 'Failed to load admin overview.');
       } finally {
@@ -61,19 +75,19 @@ export default function AdminOverview() {
       const fresh = await getAdminStorageStats({ refresh: true });
       setStorageStats(fresh);
     } catch {
-      // Non-fatal: keep last known stats
+      // Non-fatal
     } finally {
       setRefreshingStorage(false);
     }
   }, []);
 
   const stats = useMemo(() => {
-    const pinnedCount = resources.filter(resource => resource.isPinned).length;
-    const semesterCounts = VALID_SEMESTERS.map(semester => ({
+    const pinnedCount = resources.filter((resource) => resource.isPinned).length;
+    const semesterCounts = VALID_SEMESTERS.map((semester) => ({
       semester,
-      count: resources.filter(resource => resource.semester === semester).length,
+      count: resources.filter((resource) => resource.semester === semester).length,
     }));
-    const maxCount = Math.max(1, ...semesterCounts.map(item => item.count));
+    const maxCount = Math.max(1, ...semesterCounts.map((item) => item.count));
 
     const b2Bytes = storageStats?.backblaze?.totalBytes || 0;
     const mongoBytes = storageStats?.mongodb?.usedBytes || 0;
@@ -89,103 +103,123 @@ export default function AdminOverview() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-surface border border-border p-5 text-textMuted">
-        <Loader2 className="animate-spin text-primary" size={20} />
-        Loading admin overview...
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          {[0, 1, 2, 3, 4].map((idx) => (
+            <Card key={idx} className="p-4 space-y-3">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="h-3 w-28" />
+            </Card>
+          ))}
+        </div>
+        <Card className="p-6 space-y-4">
+          <Skeleton className="h-5 w-44" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <Skeleton className="h-36 rounded-lg" />
+            <Skeleton className="h-36 rounded-lg" />
+            <Skeleton className="h-36 rounded-lg" />
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-5 text-red-700 dark:text-red-300">
-        <ServerCrash size={20} />
-        {error}
-      </div>
+      <Alert variant="destructive">
+        <ServerCrash className="h-4 w-4" />
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {pendingPyqCount > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+        <Alert className="border-brass-border bg-brass-muted text-brass-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
-              <Clock size={20} />
-            </div>
+            <Clock size={18} className="mt-0.5 shrink-0" />
             <div>
-              <h3 className="text-base font-bold text-foreground">
+              <AlertTitle className="text-foreground">
                 {pendingPyqCount} Pending PYQ Upload{pendingPyqCount !== 1 ? 's' : ''} Awaiting Review
-              </h3>
-              <p className="text-xs text-amber-800 dark:text-amber-200/80 mt-0.5">
+              </AlertTitle>
+              <AlertDescription className="text-xs text-brass-foreground/90">
                 Students have uploaded question papers that need admin approval before appearing in the student portal.
-              </p>
+              </AlertDescription>
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="brass"
+            size="sm"
             onClick={() => navigate('/admin/pyqs?tab=pending')}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 shrink-0"
+            className="gap-1.5 shrink-0 self-start sm:self-center"
           >
-            Review Pending PYQs
-            <ArrowRight size={16} />
-          </button>
-        </div>
+            Review Pending
+            <ArrowRight size={14} />
+          </Button>
+        </Alert>
       )}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
+      {/* Compact 5-Card KPI Grid */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         <StatCard
           label="Total Notes"
           value={stats.totalDocuments}
-          helper="Study materials in MongoDB"
+          helper="Materials in MongoDB"
           Icon={FileText}
         />
         <StatCard
-          label="Total Storage Used"
+          label="Storage Used"
           value={storageStats ? formatBytes(stats.totalStorageBytes) : 'Unavailable'}
-          helper="Backblaze B2 + MongoDB Atlas"
+          helper="B2 + MongoDB Atlas"
           Icon={Database}
         />
         <StatCard
           label="Pinned Notes"
           value={stats.pinnedCount}
-          helper="Shown in Department Papers"
+          helper="Department highlights"
           Icon={Pin}
         />
         <StatCard
-          label="Total Published PYQs"
+          label="Published PYQs"
           value={pyqCount}
-          helper="Total live question papers"
+          helper="Live question papers"
           Icon={FileQuestion}
         />
         <StatCard
-          label="Pending PYQ Approvals"
+          label="Pending PYQs"
           value={pendingPyqCount}
-          helper="Student uploads awaiting review"
+          helper="Awaiting moderation"
           Icon={Clock}
+          accentBrass={pendingPyqCount > 0}
         />
       </section>
 
-      <section className="rounded-2xl bg-surface border border-border shadow-card p-4 sm:p-6">
-        <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Storage Breakdown */}
+      <Card>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-foreground">Storage Breakdown</h2>
-            <p className="text-xs sm:text-sm text-textMuted">
+            <CardTitle className="text-base sm:text-lg">Storage Breakdown</CardTitle>
+            <CardDescription className="text-xs sm:text-sm">
               Live usage across Backblaze B2, MongoDB Atlas, and Firebase against free-tier limits.
-            </p>
+            </CardDescription>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={handleRefreshStorage}
             disabled={refreshingStorage}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-canvas border border-border px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-surfaceElevated transition-colors disabled:opacity-60 self-start sm:self-auto"
+            className="gap-1.5 self-start sm:self-auto"
           >
-            <RefreshCw size={14} className={refreshingStorage ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={refreshingStorage ? 'animate-spin' : ''} />
             Refresh Usage
-          </button>
-        </div>
+          </Button>
+        </CardHeader>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <CardContent className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <StorageSplitCard
             title="Backblaze B2"
             subtitle="PDFs & WebP Thumbnails"
@@ -226,7 +260,7 @@ export default function AdminOverview() {
 
           <StorageSplitCard
             title="Firebase (Spark Plan)"
-            subtitle="Authentication Only (No Firestore/Storage)"
+            subtitle="Authentication Only"
             Icon={Flame}
             usedLabel="0 B"
             limitLabel="1 GiB Firestore"
@@ -238,64 +272,72 @@ export default function AdminOverview() {
               'Student files are stored on Backblaze B2',
             ]}
           />
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
-      <section className="rounded-2xl bg-surface border border-border shadow-card p-4 sm:p-6">
-        <div className="mb-4 sm:mb-6">
-          <h2 className="text-lg sm:text-xl font-bold text-foreground">Uploads by Semester</h2>
-          <p className="text-xs sm:text-sm text-textMuted">A quick distribution view across S1-S8.</p>
-        </div>
+      {/* Semester Distribution */}
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base sm:text-lg">Uploads by Semester</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">
+            Distribution of study notes across S1–S8.
+          </CardDescription>
+        </CardHeader>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <CardContent className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {stats.semesterCounts.map(({ semester, count }) => (
-            <div key={semester} className="rounded-xl bg-canvas border border-border p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="font-semibold text-foreground">{semester}</span>
-                <span className="text-sm text-textMuted">{count} file{count !== 1 ? 's' : ''}</span>
+            <div key={semester} className="rounded-lg bg-canvas border border-border p-3.5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-sm font-semibold text-foreground">{semester}</span>
+                <span className="text-xs text-textMuted tabular-nums">
+                  {count} file{count !== 1 ? 's' : ''}
+                </span>
               </div>
-              <div className="h-2 rounded-full bg-border">
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${(count / stats.maxCount) * 100}%` }}
-                />
-              </div>
+              <Progress value={(count / stats.maxCount) * 100} className="h-1.5" />
             </div>
           ))}
-        </div>
-      </section>
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
-function StatCard({ label, value, helper, Icon }) {
+function StatCard({ label, value, helper, Icon, accentBrass = false }) {
   return (
-    <div className="rounded-2xl bg-surface border border-border shadow-card p-6">
-      <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primaryText">
-        <Icon size={22} />
+    <Card className="p-4 flex flex-col justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-textMuted truncate">{label}</span>
+        <div
+          className={`p-1.5 rounded-md shrink-0 ${
+            accentBrass
+              ? 'bg-brass-muted text-brass-foreground'
+              : 'bg-secondary text-primaryText'
+          }`}
+        >
+          <Icon size={14} />
+        </div>
       </div>
-      <p className="text-sm font-medium text-textMuted">{label}</p>
-      <p className="mt-1 text-3xl font-bold text-foreground">{value}</p>
-      <p className="mt-2 text-xs text-textMuted">{helper}</p>
-    </div>
+      <div>
+        <p className="text-2xl font-bold text-foreground tabular-nums leading-tight">{value}</p>
+        <p className="text-[11px] text-textMuted mt-0.5 truncate">{helper}</p>
+      </div>
+    </Card>
   );
 }
 
 function StorageSplitCard({ title, subtitle, Icon, usedLabel, limitLabel, percent, details = [], error }) {
   const clampedPercent = Math.min(100, Math.max(0, percent || 0));
-  const barColor =
-    clampedPercent >= 85 ? 'bg-red-500' : clampedPercent >= 65 ? 'bg-amber-500' : 'bg-primary';
 
   return (
-    <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col justify-between gap-3">
+    <div className="rounded-lg bg-canvas border border-border p-4 flex flex-col justify-between gap-3">
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primaryText shrink-0">
-              <Icon size={18} />
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-secondary text-primaryText shrink-0">
+              <Icon size={16} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-foreground truncate">{title}</h3>
+              <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>
               <p className="text-[11px] text-textMuted truncate">{subtitle}</p>
             </div>
           </div>
@@ -305,20 +347,15 @@ function StorageSplitCard({ title, subtitle, Icon, usedLabel, limitLabel, percen
         </div>
 
         <div className="mt-3 flex items-baseline justify-between gap-2">
-          <span className="text-xl font-bold text-foreground tabular-nums">{usedLabel}</span>
+          <span className="text-lg font-bold text-foreground tabular-nums">{usedLabel}</span>
           <span className="text-xs text-textMuted tabular-nums">of {limitLabel}</span>
         </div>
 
-        <div className="mt-2 h-2 rounded-full bg-border overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all ${barColor}`}
-            style={{ width: `${clampedPercent}%` }}
-          />
-        </div>
+        <Progress value={clampedPercent} className="mt-2 h-1.5" />
       </div>
 
       {error ? (
-        <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>
+        <p className="text-[11px] text-destructive">{error}</p>
       ) : (
         <ul className="space-y-1 border-t border-border pt-2.5 text-[11px] text-textMuted tabular-nums">
           {details.map((line) => (

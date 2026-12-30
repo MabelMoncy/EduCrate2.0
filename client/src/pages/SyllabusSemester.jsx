@@ -1,21 +1,35 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import NotFound from './NotFound';
 import PDFViewerModal from '../components/PDFViewerModal';
 import {
-  ArrowRight,
+  AlertCircle,
   Download,
   Eye,
   FileText,
-  Loader2,
   ScrollText,
+  Search,
   X,
 } from 'lucide-react';
 import { getSyllabi, getSyllabusFileUrl } from '../lib/api';
 import { VALID_SEMESTERS } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import usePageMeta from '../hooks/usePageMeta';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 
 export default function SyllabusSemester() {
   const { semId } = useParams();
@@ -87,8 +101,8 @@ export default function SyllabusSemester() {
     schema: syllabusSchema,
   });
 
-  const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt } = useAuth();
+  const toast = useToast();
 
   useEffect(() => {
     if (!isValidSem) {
@@ -166,10 +180,10 @@ export default function SyllabusSemester() {
         }
       } catch {
         if (nextTab) nextTab.close();
-        alert('Could not download syllabus. Please try again.');
+        toast.error('Could not download syllabus. Please try again.');
       }
     },
-    [isSignedIn, openSignInPrompt]
+    [isSignedIn, openSignInPrompt, toast]
   );
 
   if (isValidSem && semId !== normalizedSemId) {
@@ -182,46 +196,45 @@ export default function SyllabusSemester() {
 
   return (
     <Layout>
-      <header className="mb-8">
-        <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <button
-            type="button"
-            className="hover:text-foreground transition-colors"
-            onClick={() => navigate('/syllabus')}
-          >
-            RESOURCES
-          </button>
-          <ArrowRight size={12} />
-          <button
-            type="button"
-            className="hover:text-foreground transition-colors"
-            onClick={() => navigate('/syllabus')}
-          >
-            SYLLABUS
-          </button>
-          <ArrowRight size={12} />
-          <span className="text-foreground font-medium tracking-wider">
-            SEM {semNumber}
-          </span>
-        </div>
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/">Dashboard</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/syllabus">Syllabus</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>SEM {semNumber}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
-        <div className="mb-6">
-          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+      <header className="mb-6 pb-5 border-b border-border space-y-5">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mb-1.5">
             SEM {semNumber} Syllabus
           </h1>
-          <p className="text-textMuted max-w-2xl text-sm md:text-base">
-            Official KTU 2024 Scheme syllabus PDFs for Semester {semNumber} ({normalizedSemId}). Select any subject file below to view or download.
+          <p className="text-textMuted max-w-2xl text-sm">
+            Official KTU 2024 Scheme syllabus PDFs for Semester {semNumber} ({normalizedSemId}).
           </p>
         </div>
 
         {/* Search Input */}
-        <div className="w-full max-w-md relative mb-8">
-          <input
+        <div className="w-full max-w-md relative">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
+          <Input
             type="text"
             placeholder="Search syllabus files..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-4 pr-10 py-3 rounded-xl bg-surface border border-border text-base sm:text-sm text-foreground placeholder:text-textMuted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+            className="pl-9 pr-9 bg-card"
           />
           {searchQuery && (
             <button
@@ -230,82 +243,96 @@ export default function SyllabusSemester() {
               aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-foreground"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           )}
         </div>
       </header>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
-          {error}
-        </div>
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-textMuted">
-          <Loader2 className="animate-spin mb-4 text-primary" size={32} />
-          <p>Loading syllabus files...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[0, 1, 2, 3, 4, 5].map((idx) => (
+            <Card key={idx} className="p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <Skeleton className="w-10 h-10 rounded-lg shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              </div>
+              <Skeleton className="h-9 w-full rounded-md" />
+            </Card>
+          ))}
         </div>
       ) : filteredFiles.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredFiles.map((item) => (
-            <div
-              key={item._id}
-              className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover hover:border-primary/40 transition-all p-5 flex flex-col group"
-            >
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-canvas border border-border text-textSecondary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <FileText size={20} />
+            <Card key={item._id} className="flex flex-col justify-between hover:border-primary/40 transition-colors group">
+              <CardHeader className="p-5 pb-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-canvas border border-border text-textSecondary flex items-center justify-center shrink-0">
+                    <FileText size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">
+                      {item.title}
+                    </CardTitle>
+                    <span className="inline-block text-[11px] font-medium text-primaryText mt-1 tabular-nums">
+                      {normalizedSemId} &bull; {item.fileSize || 'PDF'}
+                    </span>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-semibold text-foreground text-sm line-clamp-2 leading-snug">
-                    {item.title}
-                  </h2>
-                  <span className="inline-block text-[11px] font-medium text-primaryText mt-1 tabular-nums">
-                    {normalizedSemId} &bull; {item.fileSize || 'PDF'}
-                  </span>
+              </CardHeader>
+
+              <CardContent className="p-5 pt-0 flex-1 flex flex-col justify-between gap-4">
+                <p className="text-xs text-textMuted line-clamp-2">
+                  {item.description || `SEM ${semNumber} syllabus document (${item.title}).`}
+                </p>
+
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleViewSyllabus(item)}
+                    className="flex-1 gap-2"
+                  >
+                    <Eye size={15} />
+                    View Syllabus
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => handleDownloadSyllabus(item)}
+                    title={`Download ${item.title}`}
+                    aria-label={`Download ${item.title}`}
+                  >
+                    <Download size={15} />
+                  </Button>
                 </div>
-              </div>
-
-              <p className="text-xs text-textMuted line-clamp-2 flex-1">
-                {item.description || `SEM ${semNumber} syllabus document (${item.title}).`}
-              </p>
-
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleViewSyllabus(item)}
-                  className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-primary hover:bg-primaryHover text-white font-semibold text-sm transition-colors"
-                >
-                  <Eye size={16} />
-                  View Syllabus
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadSyllabus(item)}
-                  title={`Download ${item.title}`}
-                  aria-label={`Download ${item.title}`}
-                  className="p-2 rounded-xl border bg-canvas border-border text-textMuted hover:text-foreground hover:bg-surfaceElevated transition-colors"
-                >
-                  <Download size={16} />
-                </button>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-canvas border border-border flex items-center justify-center mb-4">
-            <ScrollText size={32} className="text-textMuted opacity-50" />
+        <Card className="py-16 px-4 flex flex-col items-center justify-center text-center">
+          <div className="w-12 h-12 rounded-xl bg-canvas border border-border flex items-center justify-center mb-3">
+            <ScrollText size={24} className="text-textMuted opacity-60" />
           </div>
-          <p className="text-foreground font-medium text-lg">No Syllabus Found</p>
-          <p className="text-textMuted text-sm mt-2">
+          <p className="text-foreground font-semibold text-base">No Syllabus Found</p>
+          <p className="text-textMuted text-sm mt-1">
             {searchQuery
               ? `No syllabus files match "${searchQuery}".`
               : `No syllabus files have been uploaded for SEM ${semNumber} yet.`}
           </p>
-        </div>
+        </Card>
       )}
 
       {previewTarget && (

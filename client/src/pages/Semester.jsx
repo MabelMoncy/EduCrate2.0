@@ -1,25 +1,22 @@
 import React, { memo, useState, useEffect, useCallback, useMemo } from 'react';
-import { Navigate, useParams, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import NotFound from './NotFound';
 import PDFPreviewModal from '../components/PDFPreviewModal';
 import SemesterUploadModal from '../components/SemesterUploadModal';
+import ConfirmModal from '../components/ConfirmModal';
 import {
   FileText,
-  ArrowLeft,
   Download,
   Eye,
-  Loader2,
   Upload,
   BookOpen,
   Folder,
-  FolderOpen,
   FolderHeart,
-  ChevronRight,
-  ChevronDown,
   Trash2,
   Pin,
   ScrollText,
+  MoreVertical,
 } from 'lucide-react';
 import {
   deleteResource,
@@ -31,17 +28,42 @@ import {
 } from '../lib/api';
 import { getSubjectsForSemester, VALID_SEMESTERS } from '../lib/semesterData';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import usePageMeta from '../hooks/usePageMeta';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-// ── Tab constants ──────────────────────────────────────────────────────────────
 const TAB_NOTES = 'notes';
 
 export default function Semester() {
-  const { id } = useParams();           // e.g. 'S4'
+  const { id } = useParams();
   const normalizedId = typeof id === 'string' ? id.toUpperCase() : '';
   const isValidSem = VALID_SEMESTERS.includes(normalizedId);
-  const navigate = useNavigate();
   const { isSignedIn, openSignInPrompt, firebaseUser } = useAuth();
+  const toast = useToast();
 
   const semesterNumber = normalizedId ? normalizedId.replace('S', '') : '';
   const semesterSchema = useMemo(
@@ -65,19 +87,17 @@ export default function Semester() {
   const subjects = useMemo(() => getSubjectsForSemester(normalizedId), [normalizedId]);
   const hasSubjects = subjects.length > 0;
 
-  // ── State ──────────────────────────────────────────────────────────────────
-  const [notes, setNotes] = useState({});   // { [subject]: Resource[] }
+  const [notes, setNotes] = useState({});
   const [loadingNotes, setLoadingNotes] = useState(false);
-  const [openFolders, setOpenFolders] = useState({});   // { [subject]: bool }
   const [previewResource, setPreviewResource] = useState(null);
   const [hasSyllabus, setHasSyllabus] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [uploadModal, setUploadModal] = useState({
     isOpen: false,
     type: TAB_NOTES,
-    subject: '',   // pre-selected subject when opened from a specific folder
+    subject: '',
   });
-
-  // ── Data fetching ──────────────────────────────────────────────────────────
 
   const fetchAllNotes = useCallback(async () => {
     if (!isValidSem) return;
@@ -85,8 +105,8 @@ export default function Semester() {
     try {
       const data = await getAllResources({ semester: normalizedId, type: TAB_NOTES });
       const grouped = {};
-      subjects.forEach(subject => { grouped[subject] = []; });
-      data.forEach(r => {
+      subjects.forEach((subject) => { grouped[subject] = []; });
+      data.forEach((r) => {
         if (grouped[r.subject] !== undefined) {
           grouped[r.subject].push(r);
         } else if (!hasSubjects) {
@@ -97,8 +117,7 @@ export default function Semester() {
           grouped['Other'].push(r);
         }
       });
-      // Sort pinned notes to the top of each subject
-      Object.keys(grouped).forEach(subj => {
+      Object.keys(grouped).forEach((subj) => {
         grouped[subj].sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
       });
       setNotes(grouped);
@@ -109,7 +128,6 @@ export default function Semester() {
     }
   }, [normalizedId, isValidSem, hasSubjects, subjects]);
 
-  // Fetch on mount and whenever semester changes
   useEffect(() => {
     fetchAllNotes();
   }, [fetchAllNotes]);
@@ -129,16 +147,6 @@ export default function Semester() {
       });
     return () => controller.abort();
   }, [normalizedId, isValidSem]);
-
-  const handleViewSyllabus = useCallback(() => {
-    if (!hasSyllabus) return;
-    navigate(`/syllabus/${normalizedId}`);
-  }, [hasSyllabus, navigate, normalizedId]);
-
-  // ── Folder toggle ──────────────────────────────────────────────────────────
-  const toggleFolder = useCallback((subject) => {
-    setOpenFolders(prev => ({ ...prev, [subject]: !prev[subject] }));
-  }, []);
 
   const handlePreview = useCallback((resource) => {
     if (!isSignedIn) {
@@ -169,11 +177,10 @@ export default function Semester() {
       }
     } catch {
       if (nextTab) nextTab.close();
-      alert('Could not open file. Please try again.');
+      toast.error('Could not open file. Please try again.');
     }
-  }, [isSignedIn, openSignInPrompt]);
+  }, [isSignedIn, openSignInPrompt, toast]);
 
-  // subject is optional — passed when clicking upload from inside a specific subject folder
   const handleUploadClick = useCallback((type, subject = '') => {
     if (!isSignedIn) {
       openSignInPrompt({
@@ -185,20 +192,17 @@ export default function Semester() {
     }
   }, [isSignedIn, openSignInPrompt]);
 
-  // ── Upload success ─────────────────────────────────────────────────────────
   const handleUploadSuccess = useCallback(() => {
     if (uploadModal.type === TAB_NOTES) {
       fetchAllNotes();
     }
   }, [uploadModal.type, fetchAllNotes]);
 
-  // ── Total counts ──────────────────────────────────────────────────────────
   const totalNotes = useMemo(
     () => Object.values(notes).reduce((sum, arr) => sum + arr.length, 0),
     [notes]
   );
 
-  // ── Bookmarks & Delete ─────────────────────────────────────────────────────
   const [savedResourceIds, setSavedResourceIds] = useState(new Set());
 
   useEffect(() => {
@@ -210,7 +214,7 @@ export default function Semester() {
     getMyBookmarks()
       .then((list) => {
         if (!active || !Array.isArray(list)) return;
-        setSavedResourceIds(new Set(list.filter(Boolean).map(r => r._id)));
+        setSavedResourceIds(new Set(list.filter(Boolean).map((r) => r._id)));
       })
       .catch(() => {});
     return () => {
@@ -224,8 +228,7 @@ export default function Semester() {
       return;
     }
     const wasBookmarked = savedResourceIds.has(resource._id);
-    // Optimistic update
-    setSavedResourceIds(prev => {
+    setSavedResourceIds((prev) => {
       const next = new Set(prev);
       if (wasBookmarked) next.delete(resource._id);
       else next.add(resource._id);
@@ -233,15 +236,14 @@ export default function Semester() {
     });
     try {
       const res = await toggleBookmark(resource._id);
-      setSavedResourceIds(prev => {
+      setSavedResourceIds((prev) => {
         const next = new Set(prev);
         if (res.isBookmarked) next.add(resource._id);
         else next.delete(resource._id);
         return next;
       });
     } catch {
-      // Revert on failure
-      setSavedResourceIds(prev => {
+      setSavedResourceIds((prev) => {
         const next = new Set(prev);
         if (wasBookmarked) next.add(resource._id);
         else next.delete(resource._id);
@@ -250,21 +252,26 @@ export default function Semester() {
     }
   }, [isSignedIn, openSignInPrompt, savedResourceIds]);
 
-  const handleDelete = useCallback(async (resource) => {
-    if (!window.confirm(`Delete "${resource.title}"? This cannot be undone.`)) return;
+  const confirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await deleteResource(resource._id);
-      setNotes(prev => {
+      await deleteResource(deleteTarget._id);
+      setNotes((prev) => {
         const updated = {};
         for (const [subject, items] of Object.entries(prev)) {
-          updated[subject] = items.filter(r => r._id !== resource._id);
+          updated[subject] = items.filter((r) => r._id !== deleteTarget._id);
         }
         return updated;
       });
+      toast.success('Note deleted.');
+      setDeleteTarget(null);
     } catch (err) {
-      alert(err.message || 'Failed to delete. Please try again.');
+      toast.error(err.message || 'Failed to delete. Please try again.');
+    } finally {
+      setDeleting(false);
     }
-  }, []);
+  }, [deleteTarget, toast]);
 
   if (isValidSem && id !== normalizedId) {
     return <Navigate to={`/semester/${normalizedId}`} replace />;
@@ -274,125 +281,165 @@ export default function Semester() {
     return <NotFound />;
   }
 
-  // ── Render ─────────────────────────────────────────────────────────────────
+  const allSubjectKeys = [...subjects, ...(notes['Other']?.length > 0 ? ['Other'] : [])];
+
   return (
     <Layout>
-      {/* Back navigation */}
-      <button
-        onClick={() => navigate('/')}
-        className="flex items-center gap-2 text-textMuted hover:text-foreground transition-colors mb-6 text-sm"
-      >
-        <ArrowLeft size={18} />
-        Back to Dashboard
-      </button>
+      <TooltipProvider delayDuration={200}>
+        {/* Breadcrumb */}
+        <Breadcrumb className="mb-4">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/">Dashboard</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Semester {semesterNumber}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
-      {/* Page header */}
-      <header className="mb-8 flex flex-col sm:flex-row justify-between items-start gap-3">
-        <div>
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-1">
-            Semester {semesterNumber}
-          </h2>
-          <p className="text-textMuted text-sm">
-            Browse and upload notes and question papers for each subject.
-          </p>
-        </div>
-        {/* Summary badges */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {hasSyllabus && (
-            <button
-              type="button"
-              onClick={handleViewSyllabus}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors bg-primary/10 text-primaryText border-primary/25 hover:bg-primary/20 cursor-pointer"
-              title={`Open SEM ${semesterNumber} Syllabus folder`}
-            >
-              <ScrollText size={14} />
-              View Syllabus
-            </button>
-          )}
-          <span className="bg-primary/10 text-primaryText text-xs font-semibold px-3 py-1.5 rounded-full border border-primary/20">
-            {totalNotes} note{totalNotes !== 1 ? 's' : ''}
-          </span>
-        </div>
-      </header>
-
-      {/* Notes View */}
-      <section>
-        {/* Tab toolbar */}
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-semibold text-foreground">
-            {hasSubjects ? 'Subject Folders' : 'All Notes'}
-          </h3>
-          <button
-            onClick={() => handleUploadClick(TAB_NOTES)}
-            className="flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors"
-            id="upload-notes-btn"
-          >
-            <Upload size={16} />
-            Upload Notes
-          </button>
-        </div>
-
-        {loadingNotes ? (
-          <div className="flex flex-col items-center gap-3 py-20 text-textMuted">
-            <Loader2 className="animate-spin" size={32} />
-            <p className="text-sm">Loading notes…</p>
+        {/* Page header */}
+        <header className="mb-6 pb-5 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div>
+            <div className="flex items-center gap-2.5 mb-1">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+                Semester {semesterNumber}
+              </h1>
+              <Badge variant="outline" className="tabular-nums">
+                {totalNotes} note{totalNotes !== 1 ? 's' : ''}
+              </Badge>
+            </div>
+            <p className="text-textMuted text-sm">
+              Browse and upload subject-wise lecture notes and study guides.
+            </p>
           </div>
-        ) : hasSubjects ? (
-          /* Subject folder grid */
-          <div className="space-y-3">
-            {subjects.map(subject => (
-              <SubjectFolder
-                key={subject}
-                subject={subject}
-                isOpen={!!openFolders[subject]}
-                items={notes[subject] ?? []}
-                onToggle={toggleFolder}
-                onUploadClick={handleUploadClick}
-                savedResourceIds={savedResourceIds}
-                currentUid={isSignedIn ? firebaseUser?.uid : null}
-                onToggleBookmark={handleToggleBookmark}
-                onPreview={handlePreview}
-                onDownload={handleDownload}
-                onDelete={handleDelete}
-              />
-            ))}
-            {notes['Other']?.length > 0 && (
-              <SubjectFolder
-                key="Other"
-                subject="Other"
-                isOpen={!!openFolders['Other']}
-                items={notes['Other']}
-                onToggle={toggleFolder}
-                onUploadClick={handleUploadClick}
-                savedResourceIds={savedResourceIds}
-                currentUid={isSignedIn ? firebaseUser?.uid : null}
-                onToggleBookmark={handleToggleBookmark}
-                onPreview={handlePreview}
-                onDownload={handleDownload}
-                onDelete={handleDelete}
-              />
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {hasSyllabus && (
+              <Button asChild variant="secondary" size="sm" className="gap-1.5">
+                <Link to={`/syllabus/${normalizedId}`}>
+                  <ScrollText size={14} />
+                  View Syllabus
+                </Link>
+              </Button>
             )}
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleUploadClick(TAB_NOTES)}
+              className="gap-1.5"
+              id="upload-notes-btn"
+            >
+              <Upload size={14} />
+              Upload Notes
+            </Button>
           </div>
-        ) : (
-          /* Fallback flat list for semesters without subject config */
-          <FlatNotesList
-            items={Object.values(notes).flat()}
-            savedResourceIds={savedResourceIds}
-            isSignedIn={isSignedIn}
-            firebaseUser={firebaseUser}
-            onToggleBookmark={handleToggleBookmark}
-            onPreview={handlePreview}
-            onDownload={handleDownload}
-            onDelete={handleDelete}
-            onUpload={() => handleUploadClick(TAB_NOTES)}
-          />
-        )}
-      </section>
+        </header>
 
-      {/* ── Modals ── */}
+        {/* Notes View */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-semibold text-foreground">
+              {hasSubjects ? 'Subject Folders' : 'All Notes'}
+            </h2>
+          </div>
+
+          {loadingNotes ? (
+            <div className="space-y-3">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <Card key={idx} className="p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3 flex-1">
+                    <Skeleton className="h-5 w-5 rounded" />
+                    <Skeleton className="h-4 w-56" />
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </Card>
+              ))}
+            </div>
+          ) : hasSubjects ? (
+            <Accordion type="multiple" className="space-y-2.5">
+              {allSubjectKeys.map((subject) => {
+                const items = notes[subject] ?? [];
+                const count = items.length;
+                return (
+                  <AccordionItem
+                    key={subject}
+                    value={subject}
+                    className="rounded-xl bg-card border border-border shadow-card overflow-hidden px-0"
+                  >
+                    <AccordionTrigger className="px-4 py-3.5 hover:no-underline hover:bg-accent/50 transition-colors">
+                      <div className="flex items-center gap-3 flex-1 min-w-0 pr-3 text-left">
+                        <Folder size={18} className="text-primaryText flex-shrink-0" />
+                        <span className="font-medium text-foreground text-sm truncate flex-1">
+                          {subject}
+                        </span>
+                        <Badge
+                          variant={count > 0 ? 'secondary' : 'outline'}
+                          className="text-[11px] tabular-nums shrink-0"
+                        >
+                          {count} file{count !== 1 ? 's' : ''}
+                        </Badge>
+                      </div>
+                    </AccordionTrigger>
+
+                    <AccordionContent className="pb-0 border-t border-border bg-canvas/50">
+                      {count > 0 ? (
+                        <div className="divide-y divide-border">
+                          {items.map((item, i) => (
+                            <ResourceRow
+                              key={item._id || i}
+                              item={item}
+                              isBookmarked={savedResourceIds.has(item._id)}
+                              isOwner={Boolean(isSignedIn && firebaseUser?.uid && item.uploadedBy === firebaseUser.uid)}
+                              onToggleBookmark={handleToggleBookmark}
+                              onPreview={handlePreview}
+                              onDownload={handleDownload}
+                              onDelete={setDeleteTarget}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-8 px-4 flex flex-col items-center gap-2 text-center">
+                          <FileText className="text-textMuted opacity-35" size={32} />
+                          <p className="text-sm text-textMuted">No notes uploaded yet for this subject.</p>
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            onClick={() => handleUploadClick(TAB_NOTES, subject)}
+                            className="h-auto p-0 text-xs"
+                          >
+                            Upload the first one →
+                          </Button>
+                        </div>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                );
+              })}
+            </Accordion>
+          ) : (
+            <FlatNotesList
+              items={Object.values(notes).flat()}
+              savedResourceIds={savedResourceIds}
+              isSignedIn={isSignedIn}
+              firebaseUser={firebaseUser}
+              onToggleBookmark={handleToggleBookmark}
+              onPreview={handlePreview}
+              onDownload={handleDownload}
+              onDelete={setDeleteTarget}
+              onUpload={() => handleUploadClick(TAB_NOTES)}
+            />
+          )}
+        </section>
+      </TooltipProvider>
+
       <SemesterUploadModal
         isOpen={uploadModal.isOpen}
-        onClose={() => setUploadModal(prev => ({ ...prev, isOpen: false }))}
+        onClose={() => setUploadModal((prev) => ({ ...prev, isOpen: false }))}
         onSuccess={handleUploadSuccess}
         semester={id}
         uploadType={uploadModal.type}
@@ -405,11 +452,24 @@ export default function Semester() {
           onClose={() => setPreviewResource(null)}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete Note?"
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.title}"? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
+        variant="danger"
+        busy={deleting}
+      />
     </Layout>
   );
 }
-
-// ── Pure presentational sub-components (outside main component for perf) ────
 
 const ResourceRow = memo(function ResourceRow({
   item,
@@ -421,137 +481,137 @@ const ResourceRow = memo(function ResourceRow({
   onDelete,
 }) {
   return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group">
-      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <FileText className="text-primaryText" size={16} />
+    <div className="flex items-center gap-3 px-4 py-3 bg-card hover:bg-accent/40 transition-colors group">
+      <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center flex-shrink-0">
+        <FileText className="text-primaryText" size={15} />
       </div>
-      <div className="flex-1 min-w-0">
+      <button
+        type="button"
+        onClick={() => onPreview(item)}
+        className="flex-1 min-w-0 text-left"
+      >
         <p className="font-medium text-foreground text-sm truncate flex items-center gap-1.5">
           {item.isPinned && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
-              <Pin size={10} /> Pinned
-            </span>
+            <Badge variant="brass" className="gap-1 text-[10px] px-1.5 py-0 shrink-0">
+              <Pin size={9} /> Pinned
+            </Badge>
           )}
           <span className="truncate">{item.title}</span>
         </p>
-        <p className="text-xs text-textMuted truncate">{item.description}</p>
-        <p className="text-xs text-textMuted/80 mt-0.5">
-          {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Unknown date'}
-        </p>
-      </div>
-      <div className="flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
-        <button
-          type="button"
-          onClick={() => onToggleBookmark(item)}
-          className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
-          title={isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
-          aria-label={isBookmarked ? `Remove bookmark for ${item.title}` : `Save ${item.title} to Library`}
-        >
-          <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onPreview(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Preview PDF"
-          aria-label={`Preview ${item.title}`}
-        >
-          <Eye size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onDownload(item)}
-          className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors"
-          title="Download"
-          aria-label={`Download ${item.title}`}
-        >
-          <Download size={15} />
-        </button>
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => onDelete(item)}
-            className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
-            title="Delete my upload"
-            aria-label={`Delete ${item.title}`}
-          >
-            <Trash2 size={15} />
-          </button>
+        {item.description && (
+          <p className="text-xs text-textMuted truncate">{item.description}</p>
         )}
-      </div>
-    </div>
-  );
-});
-
-const SubjectFolder = memo(function SubjectFolder({
-  subject,
-  isOpen,
-  items,
-  onToggle,
-  onUploadClick,
-  savedResourceIds,
-  currentUid,
-  onToggleBookmark,
-  onPreview,
-  onDownload,
-  onDelete,
-}) {
-  const count = items.length;
-
-  return (
-    <div className="rounded-xl bg-surface border border-border shadow-card overflow-hidden transition-colors">
-      <button
-        type="button"
-        onClick={() => onToggle(subject)}
-        className="w-full flex items-center gap-3 px-4 py-3.5 bg-surface hover:bg-surfaceElevated transition-colors text-left"
-      >
-        {isOpen
-          ? <FolderOpen size={20} className="text-primaryText flex-shrink-0" />
-          : <Folder size={20} className="text-textMuted flex-shrink-0" />
-        }
-        <span className="flex-1 font-medium text-foreground text-sm truncate">{subject}</span>
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mr-2 flex-shrink-0 ${count > 0
-            ? 'bg-primary/10 text-primaryText'
-            : 'bg-canvas border border-border text-textMuted'
-          }`}>
-          {count} file{count !== 1 ? 's' : ''}
-        </span>
-        {isOpen
-          ? <ChevronDown size={16} className="text-textMuted flex-shrink-0" />
-          : <ChevronRight size={16} className="text-textMuted flex-shrink-0" />
-        }
+        <p className="text-[11px] text-textMuted mt-0.5 tabular-nums">
+          {item.fileSize || '—'} &bull;{' '}
+          {item.createdAt
+            ? new Date(item.createdAt).toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            : 'Unknown date'}
+        </p>
       </button>
 
-      {isOpen && (
-        <div className="border-t border-border bg-canvas p-3 space-y-2">
-          {count > 0 ? (
-            items.map((item, i) => (
-              <ResourceRow
-                key={item._id || i}
-                item={item}
-                isBookmarked={savedResourceIds.has(item._id)}
-                isOwner={Boolean(currentUid && item.uploadedBy === currentUid)}
-                onToggleBookmark={onToggleBookmark}
-                onPreview={onPreview}
-                onDownload={onDownload}
-                onDelete={onDelete}
-              />
-            ))
-          ) : (
-            <div className="py-8 flex flex-col items-center gap-2 text-center">
-              <FileText className="text-textMuted opacity-35" size={36} />
-              <p className="text-sm text-textMuted">No notes uploaded yet for this subject.</p>
-              <button
+      {/* Desktop Action Buttons */}
+      <div className="hidden sm:flex items-center gap-1 flex-shrink-0">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onToggleBookmark(item)}
+              className={isBookmarked ? 'text-primaryText bg-secondary' : 'text-textMuted'}
+              aria-label={isBookmarked ? `Remove bookmark for ${item.title}` : `Save ${item.title} to Library`}
+            >
+              <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{isBookmarked ? 'Remove Bookmark' : 'Save to Library'}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onPreview(item)}
+              className="text-textMuted hover:text-primaryText"
+              aria-label={`Preview ${item.title}`}
+            >
+              <Eye size={15} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Preview PDF</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onDownload(item)}
+              className="text-textMuted hover:text-primaryText"
+              aria-label={`Download ${item.title}`}
+            >
+              <Download size={15} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Download</TooltipContent>
+        </Tooltip>
+
+        {isOwner && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
                 type="button"
-                onClick={() => onUploadClick(TAB_NOTES, subject)}
-                className="mt-1 text-xs text-primaryText font-medium hover:underline"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onDelete(item)}
+                className="text-textMuted hover:text-destructive hover:bg-destructive/10"
+                aria-label={`Delete ${item.title}`}
               >
-                Upload the first one →
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+                <Trash2 size={15} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Delete Upload</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+
+      {/* Mobile Overflow Menu */}
+      <div className="sm:hidden shrink-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Actions for ${item.title}`}>
+              <MoreVertical size={16} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => onPreview(item)}>
+              <Eye size={14} className="mr-2" /> Preview PDF
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onDownload(item)}>
+              <Download size={14} className="mr-2" /> Download
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onToggleBookmark(item)}>
+              <FolderHeart size={14} className="mr-2" />
+              {isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
+            </DropdownMenuItem>
+            {isOwner && (
+              <DropdownMenuItem
+                onClick={() => onDelete(item)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 size={14} className="mr-2" /> Delete
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 });
@@ -569,85 +629,31 @@ function FlatNotesList({
 }) {
   if (items.length === 0) {
     return (
-      <EmptyState
-        icon={BookOpen}
-        message="No notes uploaded yet."
-        sub="Upload notes to get started."
-        onUpload={onUpload}
-        uploadLabel="Upload Notes"
-      />
+      <Card className="py-16 px-4 flex flex-col items-center gap-3 text-center">
+        <BookOpen className="text-textMuted opacity-30" size={44} />
+        <p className="text-foreground font-semibold">No notes uploaded yet.</p>
+        <p className="text-textMuted text-sm">Upload notes to get started.</p>
+        <Button type="button" onClick={onUpload} className="mt-2 gap-2">
+          <Upload size={15} />
+          Upload Notes
+        </Button>
+      </Card>
     );
   }
   return (
-    <div className="space-y-2.5">
-      {items.map((item, i) => {
-        const isBookmarked = savedResourceIds?.has(item._id);
-        const isOwner = isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid;
-        return (
-          <div
-            key={item._id || i}
-            className="flex items-center gap-3 p-4 rounded-xl bg-surface border border-border shadow-card hover:bg-surfaceElevated transition-colors group"
-          >
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <FileText className="text-primaryText" size={18} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-foreground text-sm truncate flex items-center gap-1.5">
-                {item.isPinned && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/25 flex-shrink-0">
-                    <Pin size={10} /> Pinned
-                  </span>
-                )}
-                <span className="truncate">{item.title}</span>
-              </p>
-              <p className="text-xs text-textMuted truncate">{item.description}</p>
-              <p className="text-xs text-textMuted/80 mt-0.5">
-                {item.subject && <span className="text-primaryText mr-2">{item.subject}</span>}
-                {item.fileSize || '—'} &bull; {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => onToggleBookmark(item)}
-                className={`p-2 rounded-lg transition-colors ${isBookmarked ? 'bg-primary/15 text-primaryText hover:bg-primary/25' : 'bg-canvas border border-border text-textMuted hover:bg-surfaceElevated hover:text-foreground'}`}
-                title={isBookmarked ? 'Remove Bookmark' : 'Save to Library'}
-              >
-                <FolderHeart size={15} className={isBookmarked ? 'fill-current' : ''} />
-              </button>
-              <button onClick={() => onPreview(item)} className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors" title="Preview"><Eye size={15} /></button>
-              <button type="button" onClick={() => onDownload(item)} className="p-2 rounded-lg bg-primary/10 text-primaryText hover:bg-primary/20 transition-colors" title="Download"><Download size={15} /></button>
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => onDelete(item)}
-                  className="p-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
-                  title="Delete my upload"
-                >
-                  <Trash2 size={15} />
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function EmptyState({ icon: Icon, message, sub, onUpload, uploadLabel }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-20 text-center">
-      <Icon className="text-textMuted opacity-30" size={52} />
-      <p className="text-foreground font-medium">{message}</p>
-      <p className="text-textMuted text-sm">{sub}</p>
-      <button
-        onClick={onUpload}
-        className="mt-3 flex items-center gap-2 bg-primary hover:bg-primaryHover text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors"
-      >
-        <Upload size={16} />
-        {uploadLabel}
-      </button>
-    </div>
+    <Card className="divide-y divide-border overflow-hidden">
+      {items.map((item, i) => (
+        <ResourceRow
+          key={item._id || i}
+          item={item}
+          isBookmarked={savedResourceIds?.has(item._id)}
+          isOwner={Boolean(isSignedIn && firebaseUser && item.uploadedBy === firebaseUser.uid)}
+          onToggleBookmark={onToggleBookmark}
+          onPreview={onPreview}
+          onDownload={onDownload}
+          onDelete={onDelete}
+        />
+      ))}
+    </Card>
   );
 }

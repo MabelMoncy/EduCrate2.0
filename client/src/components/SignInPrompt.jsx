@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, ShieldCheck, User, X } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
-// Official Google "G" logo SVG
 const GoogleLogo = () => (
-  <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+  <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <g>
       <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4" />
       <path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853" />
@@ -35,14 +43,15 @@ export default function SignInPrompt() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const isOpen = signInPrompt?.isOpen;
+  const isOpen = Boolean(signInPrompt?.isOpen);
   const reasonText = REASON_COPY[signInPrompt?.reason] || REASON_COPY.default;
 
   useEffect(() => {
-    if (isOpen) { setBusy(false); setError(''); }
+    if (isOpen) {
+      setBusy(false);
+      setError('');
+    }
   }, [isOpen, signInPrompt?.reason]);
-
-  if (!isOpen) return null;
 
   const handleSignIn = async () => {
     setBusy(true);
@@ -64,88 +73,68 @@ export default function SignInPrompt() {
   const signInDisabled = busy || firebaseLoading || !isFirebaseConfigured;
 
   return (
-    <div
-      className="fixed inset-0 z-[9000] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="signin-title"
-    >
-      <div className="absolute inset-0 bg-slate-950/50 dark:bg-black/70 backdrop-blur-md" onClick={closeSignInPrompt} />
-
-      <section className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl animate-[fadeInScale_0.2s_ease]">
-        {/* Accent bar */}
-        <div className="h-0.5 w-full bg-gradient-to-r from-primary via-purple-400 to-pink-400" />
-
-        <button
-          type="button"
-          onClick={closeSignInPrompt}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-textMuted transition-colors hover:bg-surfaceElevated hover:text-foreground"
-          aria-label="Close"
-        >
-          <X size={17} />
-        </button>
-
-        <div className="p-7">
-          <div className="mb-6 flex flex-col items-center text-center gap-2.5">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primaryText flex items-center justify-center">
-              <User size={24} />
-            </div>
-            <h2 id="signin-title" className="text-xl font-bold text-foreground">
-              Sign in to <span className="text-primaryText">Edu</span>Crate
-            </h2>
-            <p className="text-xs text-textMuted leading-relaxed">
-              {reasonText}
-            </p>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && closeSignInPrompt()}>
+      <DialogContent className="sm:max-w-sm p-6">
+        <DialogHeader className="items-center text-center sm:text-center space-y-2">
+          <div className="w-11 h-11 rounded-xl bg-secondary text-primaryText flex items-center justify-center mb-1">
+            <User size={20} />
           </div>
+          <DialogTitle className="text-xl font-bold">
+            Sign in to <span className="text-primaryText">Edu</span>Crate
+          </DialogTitle>
+          <DialogDescription className="text-xs leading-relaxed">
+            {reasonText}
+          </DialogDescription>
+        </DialogHeader>
 
-          {/* Firebase misconfigured warning */}
-          {!isFirebaseConfigured && (
-            <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
-              <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+        {!isFirebaseConfigured && (
+          <Alert className="border-brass-border bg-brass-muted text-brass-foreground">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs">
               Google Sign-In is temporarily unavailable. Please try again later.
-            </div>
-          )}
+            </AlertDescription>
+          </Alert>
+        )}
 
-          {/* Error */}
-          {error && (
-            <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-xs leading-5 text-red-700 dark:text-red-200">
-              <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
-              {error}
-            </div>
-          )}
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs">{error}</AlertDescription>
+          </Alert>
+        )}
 
-          <div className="grid gap-3">
-            {/* Google sign-in button */}
-            <button
-              type="button"
-              onClick={handleSignIn}
-              disabled={signInDisabled}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-gray-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {busy || firebaseLoading
-                ? <Loader2 className="animate-spin text-gray-600" size={18} />
-                : <GoogleLogo />
-              }
-              Sign in with Google
-            </button>
+        <div className="grid gap-2.5 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSignIn}
+            disabled={signInDisabled}
+            className="w-full h-10 gap-2.5 font-semibold bg-white text-neutral-900 hover:bg-neutral-50 border-input"
+          >
+            {busy || firebaseLoading
+              ? <Loader2 className="animate-spin text-neutral-600" size={16} />
+              : <GoogleLogo />
+            }
+            Sign in with Google
+          </Button>
 
-            <button
-              type="button"
-              onClick={closeSignInPrompt}
-              className="w-full rounded-xl bg-canvas border border-border px-4 py-2.5 text-sm font-medium text-textMuted transition-colors hover:bg-surfaceElevated hover:text-foreground"
-            >
-              Not now
-            </button>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-border flex items-start gap-2 text-[11px] text-textMuted leading-relaxed">
-            <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-            <span>
-              We only use your Google account to save bookmarks and credit uploads. No spam, delete anytime.
-            </span>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={closeSignInPrompt}
+            className="w-full text-textMuted"
+          >
+            Not now
+          </Button>
         </div>
-      </section>
-    </div>
+
+        <div className="pt-3 border-t border-border flex items-start gap-2 text-[11px] text-textMuted leading-relaxed">
+          <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            We only use your Google account to save bookmarks and credit uploads. No spam, delete anytime.
+          </span>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

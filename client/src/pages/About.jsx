@@ -2,6 +2,13 @@ import React, { useMemo } from 'react';
 import { Check } from 'lucide-react';
 import Layout from '../components/Layout';
 import usePageMeta from '../hooks/usePageMeta';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 
 const FAQS = [
   {
@@ -65,30 +72,36 @@ export default function About() {
   return (
     <Layout>
       <article className="max-w-4xl mx-auto space-y-10 text-textSecondary leading-relaxed">
-        <header className="mb-8 text-center md:text-left mt-4 md:mt-0">
-          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">About EduCrate 2.0</h1>
-          <p className="text-textMuted max-w-2xl mx-auto md:mx-0">
+        <header className="pb-5 border-b border-border">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mb-1.5">
+            About EduCrate 2.0
+          </h1>
+          <p className="text-textMuted text-sm sm:text-base max-w-2xl">
             A centralized digital repository for KTU B.Tech 2024 Scheme notes, PYQs, and study materials.
           </p>
         </header>
 
-        <section aria-labelledby="what-is-educrate" className="bg-surface border border-border shadow-card p-6 md:p-8 rounded-xl space-y-4">
-          <h2 id="what-is-educrate" className="text-xl md:text-2xl font-bold text-foreground">
-            What is EduCrate and who is it for?
-          </h2>
-          <p>
-            EduCrate is a centralized note-sharing and study repository built exclusively for APJ Abdul Kalam Technological University (KTU) B.Tech students following the 2024 Scheme. It brings together lecture notes, previous year question papers (PYQs), assignments, and syllabus-aligned study materials in one place.
-          </p>
-          <p>
-            Resources are organized semester-wise (S1–S8) and subject-wise so students do not have to hunt through scattered messaging groups or broken links before exams.
-          </p>
+        <section aria-labelledby="what-is-educrate">
+          <Card>
+            <CardContent className="p-6 space-y-3 text-sm sm:text-base">
+              <h2 id="what-is-educrate" className="text-lg sm:text-xl font-semibold text-foreground">
+                What is EduCrate and who is it for?
+              </h2>
+              <p>
+                EduCrate is a centralized note-sharing and study repository built exclusively for APJ Abdul Kalam Technological University (KTU) B.Tech students following the 2024 Scheme. It brings together lecture notes, previous year question papers (PYQs), assignments, and syllabus-aligned study materials in one place.
+              </p>
+              <p>
+                Resources are organized semester-wise (S1–S8) and subject-wise so students do not have to hunt through scattered messaging groups or broken links before exams.
+              </p>
+            </CardContent>
+          </Card>
         </section>
 
         <section aria-labelledby="key-features">
-          <h2 id="key-features" className="text-2xl font-bold text-foreground mb-4 text-center md:text-left">
+          <h2 id="key-features" className="text-lg sm:text-xl font-semibold text-foreground mb-4">
             What does EduCrate include?
           </h2>
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[
               'Exclusive coverage of the KTU B.Tech 2024 Scheme syllabus',
               'Lecture notes, previous year question papers (PYQs), and study guides',
@@ -97,9 +110,12 @@ export default function About() {
               'Moderated student uploads for reliable community sharing',
               'Personal Library bookmarks and in-browser PDF preview',
             ].map((feature, index) => (
-              <li key={index} className="flex items-start gap-3 bg-surface border border-border shadow-card p-4 rounded-lg">
-                <div className="w-6 h-6 rounded-full bg-primary/12 text-primaryText flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Check size={14} />
+              <li
+                key={index}
+                className="flex items-start gap-3 bg-card border border-border shadow-card p-4 rounded-xl text-sm"
+              >
+                <div className="w-5 h-5 rounded-full bg-secondary text-primaryText flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Check size={12} />
                 </div>
                 <span className="text-foreground">{feature}</span>
               </li>
@@ -108,24 +124,34 @@ export default function About() {
         </section>
 
         <section aria-labelledby="faq-heading" className="space-y-4">
-          <h2 id="faq-heading" className="text-2xl font-bold text-foreground text-center md:text-left">
+          <h2 id="faq-heading" className="text-lg sm:text-xl font-semibold text-foreground">
             Frequently Asked Questions
           </h2>
-          <div className="space-y-4">
-            {FAQS.map((item) => (
-              <div key={item.question} className="bg-surface border border-border shadow-card p-5 rounded-xl">
-                <h3 className="text-lg font-semibold text-foreground mb-2">{item.question}</h3>
-                <p className="text-textSecondary text-sm md:text-base">{item.answer}</p>
-              </div>
+          <Accordion type="single" collapsible className="space-y-2.5">
+            {FAQS.map((item, idx) => (
+              <AccordionItem
+                key={item.question}
+                value={`faq-${idx}`}
+                className="bg-card border border-border rounded-xl px-4 shadow-card"
+              >
+                <AccordionTrigger className="text-sm sm:text-base font-semibold text-foreground text-left hover:no-underline">
+                  {item.question}
+                </AccordionTrigger>
+                <AccordionContent className="text-textSecondary text-sm leading-relaxed">
+                  {item.answer}
+                </AccordionContent>
+              </AccordionItem>
             ))}
-          </div>
+          </Accordion>
         </section>
 
-        <div className="bg-primary/10 border border-primary/20 p-6 rounded-xl text-center">
-          <p className="text-primaryText font-medium text-lg">
-            EduCrate aims to be a reliable academic companion for KTU 2024 Scheme students by keeping quality study resources accessible in one centralized platform.
-          </p>
-        </div>
+        <Card className="bg-secondary/60 border-border">
+          <CardContent className="p-6 text-center">
+            <p className="text-secondary-foreground font-medium text-sm sm:text-base">
+              EduCrate aims to be a reliable academic companion for KTU 2024 Scheme students by keeping quality study resources accessible in one centralized platform.
+            </p>
+          </CardContent>
+        </Card>
       </article>
     </Layout>
   );

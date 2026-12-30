@@ -30,7 +30,7 @@ export function ThemeProvider({ children }) {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0B0E17' : '#FCFBFF');
+      metaTheme.setAttribute('content', isDark ? '#0a0a09' : '#fcfcfa');
     }
 
     try {

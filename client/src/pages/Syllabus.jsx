@@ -1,10 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { ArrowRight, Loader2, ScrollText } from 'lucide-react';
+import { AlertCircle, ScrollText } from 'lucide-react';
 import { getSyllabi } from '../lib/api';
 import { VALID_SEMESTERS } from '../lib/semesterData';
 import usePageMeta from '../hooks/usePageMeta';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 
 export default function Syllabus() {
   const syllabusSchema = useMemo(
@@ -88,67 +100,84 @@ export default function Syllabus() {
 
   return (
     <Layout>
-      <header className="mb-10">
-        <div className="flex items-center gap-2 text-sm text-textMuted mb-4">
-          <span>Resources</span>
-          <ArrowRight size={14} />
-          <span>Syllabus</span>
-          <ArrowRight size={14} />
-          <span className="text-foreground font-medium">2024 Scheme</span>
-        </div>
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/">Dashboard</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Syllabus (2024 Scheme)</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
-        <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+      <header className="mb-8 pb-5 border-b border-border">
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mb-1.5">
           2024 Scheme Syllabus
         </h1>
-        <p className="text-textMuted max-w-2xl text-sm md:text-base">
+        <p className="text-textMuted max-w-2xl text-sm">
           Access semester-wise syllabus PDFs for the 2024 academic scheme. Select your semester to view available subject files.
         </p>
       </header>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
-          {error}
-        </div>
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-textMuted">
-          <Loader2 className="animate-spin mb-4 text-primary" size={32} />
-          <p className="text-sm">Loading syllabus folders...</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          {[0, 1, 2, 3].map((idx) => (
+            <Card key={idx} className="p-4 h-28 flex flex-col justify-between">
+              <div className="flex justify-between">
+                <Skeleton className="h-5 w-10" />
+                <Skeleton className="h-5 w-14 rounded-full" />
+              </div>
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            </Card>
+          ))}
         </div>
       ) : semesterFolders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-canvas border border-border flex items-center justify-center mb-4">
-            <ScrollText size={32} className="text-textMuted opacity-50" />
+        <Card className="py-16 px-4 flex flex-col items-center justify-center text-center">
+          <div className="w-12 h-12 rounded-xl bg-canvas border border-border flex items-center justify-center mb-3">
+            <ScrollText size={24} className="text-textMuted opacity-60" />
           </div>
-          <p className="text-foreground font-medium text-lg">No Syllabus Available</p>
-          <p className="text-textMuted text-sm mt-2">
+          <p className="text-foreground font-semibold text-base">No Syllabus Available</p>
+          <p className="text-textMuted text-sm mt-1">
             Semester syllabus folders will appear here once uploaded by the admin.
           </p>
-        </div>
+        </Card>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {semesterFolders.map(({ semId, semNumber, files }) => (
             <button
               key={semId}
               type="button"
               onClick={() => navigate(`/syllabus/${semId}`)}
-              className="text-left relative p-3.5 sm:p-4 rounded-xl border transition-all h-28 sm:h-32 flex flex-col justify-between group bg-surface border-border shadow-card hover:bg-surfaceElevated hover:border-primary/40 hover:shadow-card-hover active:scale-[0.99] cursor-pointer"
+              className="text-left relative p-4 rounded-xl border transition-all h-28 flex flex-col justify-between group bg-card border-border shadow-card hover:bg-accent/50 hover:border-primary/40 cursor-pointer"
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-canvas border border-border text-textSecondary tabular-nums">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-canvas border border-border text-textSecondary tabular-nums">
                   {semId}
                 </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-canvas border border-border text-textSecondary">
+                <Badge variant="outline" className="text-[10px] px-2 py-0">
                   Syllabus
-                </span>
+                </Badge>
               </div>
 
               <div>
-                <h3 className="text-base font-semibold text-foreground">
+                <h2 className="text-base font-semibold text-foreground group-hover:text-primaryText transition-colors">
                   SEM {semNumber} Syllabus
-                </h3>
-                <p className="text-xs text-textMuted mt-0.5 tabular-nums group-hover:text-primaryText transition-colors">
+                </h2>
+                <p className="text-xs text-textMuted mt-0.5 tabular-nums">
                   {files.length} {files.length === 1 ? 'file' : 'files'}
                 </p>
               </div>
