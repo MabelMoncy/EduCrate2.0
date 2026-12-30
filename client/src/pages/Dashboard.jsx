@@ -301,13 +301,23 @@ export default function Dashboard() {
           ))}
         </Card>
       ) : recentResources.length > 0 ? (
-        <Card className={showAll ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-border overflow-hidden' : 'divide-y divide-border overflow-hidden'}>
+        <div
+          className={
+            showAll
+              ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3'
+              : 'rounded-xl border border-border bg-card shadow-card divide-y divide-border overflow-hidden'
+          }
+        >
           {recentResources.map((item, i) => {
             const isPyqItem = semesterMode === 'pyqs';
             return (
               <div
                 key={item._id || i}
-                className="flex items-center gap-3 p-3.5 bg-card hover:bg-accent/50 transition-colors group"
+                className={
+                  showAll
+                    ? 'flex items-center gap-3 p-3.5 rounded-xl border border-border bg-card shadow-card hover:bg-accent/50 transition-colors group'
+                    : 'flex items-center gap-3 p-3.5 bg-card hover:bg-accent/50 transition-colors group'
+                }
               >
                 <div
                   className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ${
@@ -352,7 +362,7 @@ export default function Dashboard() {
               </div>
             );
           })}
-        </Card>
+        </div>
       ) : (
         <Card className="p-8 text-center">
           <p className="text-textMuted text-sm">

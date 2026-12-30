@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Sun,
   UploadCloud,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -26,14 +27,7 @@ import PDFPreviewModal from './PDFPreviewModal';
 import PYQViewerModal from './PYQViewerModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  CommandDialog,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from '@/components/ui/command';
+import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,11 +42,18 @@ export default function TopNav({ onMenuClick }) {
   const location = useLocation();
   const navigate = useNavigate();
   const searchValue = searchParams.get('q') || '';
-  const [commandOpen, setCommandOpen] = useState(false);
   const [inputValue, setInputValue] = useState(searchValue);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [previewTarget, setPreviewTarget] = useState(null);
+
+  const desktopSearchRef = useRef(null);
+  const desktopInputRef = useRef(null);
+  const mobileSearchRef = useRef(null);
+  const mobileInputRef = useRef(null);
+  const debounceTimerRef = useRef(null);
 
   const {
     firebaseUser,
@@ -81,12 +82,24 @@ export default function TopNav({ onMenuClick }) {
     setInputValue(searchValue);
   }, [searchValue]);
 
-  // Global Cmd+K / Ctrl+K shortcut for search
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
+  // Global Cmd+K / Ctrl+K shortcut focuses the inline search input
   useEffect(() => {
     const down = (e) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setCommandOpen((open) => !open);
+        if (window.innerWidth < 768) {
+          setMobileSearchOpen(true);
+          window.setTimeout(() => mobileInputRef.current?.focus(), 0);
+        } else {
+          desktopInputRef.current?.focus();
+          setSuggestionsOpen(true);
+        }
       }
     };
     document.addEventListener('keydown', down);
@@ -94,8 +107,24 @@ export default function TopNav({ onMenuClick }) {
   }, []);
 
   useEffect(() => {
+    const handleClickOutside = (event) => {
+      const inDesktop = desktopSearchRef.current?.contains(event.target);
+      const inMobile = mobileSearchRef.current?.contains(event.target);
+      if (!inDesktop && !inMobile) {
+        setSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
     const q = inputValue.trim();
-    if (!q || !commandOpen) {
+    if (!q || !suggestionsOpen) {
       if (!q) {
         setSuggestions([]);
         setSuggestionsLoading(false);
@@ -138,7 +167,7 @@ export default function TopNav({ onMenuClick }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [inputValue, commandOpen]);
+  }, [inputValue, suggestionsOpen]);
 
   const commitSearch = (value) => {
     const nextParams = new URLSearchParams(location.pathname === '/' ? searchParams : '');
@@ -148,7 +177,7 @@ export default function TopNav({ onMenuClick }) {
     } else {
       nextParams.delete('q');
     }
-    setCommandOpen(false);
+    setSuggestionsOpen(false);
     if (location.pathname !== '/') {
       const query = nextParams.toString();
       navigate(query ? `/?${query}` : '/');
@@ -157,9 +186,48 @@ export default function TopNav({ onMenuClick }) {
     }
   };
 
+  const handleSearch = (value) => {
+    setInputValue(value);
+    setSuggestionsOpen(true);
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = window.setTimeout(() => {
+      const nextParams = new URLSearchParams(location.pathname === '/' ? searchParams : '');
+      if (value.trim()) {
+        nextParams.set('q', value.trim());
+        nextParams.set('view', 'all');
+      } else {
+        nextParams.delete('q');
+      }
+      if (location.pathname === '/') {
+        setSearchParams(nextParams);
+      }
+    }, 250);
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      setSuggestionsOpen(false);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      commitSearch(inputValue);
+    }
+  };
+
+  const clearSearch = () => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    setInputValue('');
+    setSuggestions([]);
+    setSuggestionsOpen(false);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('q');
+    setSearchParams(nextParams);
+  };
+
   const handleSelectSuggestion = (item) => {
     const isPyq = item._kind === 'pyq';
-    setCommandOpen(false);
+    setSuggestionsOpen(false);
     if (!isSignedIn) {
       openSignInPrompt({
         reason: 'preview',
@@ -172,14 +240,84 @@ export default function TopNav({ onMenuClick }) {
 
   const handleSignIn = () => openSignInPrompt({ reason: 'welcome' });
 
-  const notesResults = suggestions.filter((s) => s._kind === 'notes');
-  const pyqResults = suggestions.filter((s) => s._kind === 'pyq');
+  const renderSuggestionsDropdown = () => {
+    if (!suggestionsOpen || !inputValue.trim()) return null;
+    return (
+      <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
+        {suggestionsLoading ? (
+          <div className="flex items-center gap-2.5 p-3.5 text-xs text-textMuted">
+            <Loader2 size={14} className="animate-spin text-primaryText" />
+            Searching PDFs...
+          </div>
+        ) : suggestions.length > 0 ? (
+          <>
+            <ul className="max-h-72 overflow-y-auto divide-y divide-border">
+              {suggestions.map((item) => {
+                const isPyq = item._kind === 'pyq';
+                return (
+                  <li key={`${item._kind}-${item._id}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSuggestion(item)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-accent transition-colors"
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${
+                          isPyq
+                            ? 'bg-brass-muted text-brass-foreground'
+                            : 'bg-secondary text-primaryText'
+                        }`}
+                      >
+                        {isPyq ? <FileQuestion size={15} /> : <FileText size={15} />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {item.title}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                          {item.semester && (
+                            <Badge variant="outline" className="px-1.5 py-0 text-[10px] shrink-0">
+                              {item.semester}
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={isPyq ? 'brass' : 'secondary'}
+                            className="px-1.5 py-0 text-[10px] shrink-0"
+                          >
+                            {isPyq ? `PYQ${item.year ? ` ${item.year}` : ''}` : 'Notes'}
+                          </Badge>
+                          <span className="text-[11px] text-textMuted truncate">
+                            {item.subject}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={() => commitSearch(inputValue)}
+              className="w-full border-t border-border bg-canvas px-3 py-2 text-xs font-semibold text-primaryText hover:bg-accent transition-colors text-center"
+            >
+              View all results for &quot;{inputValue.trim()}&quot;
+            </button>
+          </>
+        ) : (
+          <div className="p-3.5 text-xs text-textMuted text-center">
+            No PDFs matched &quot;{inputValue.trim()}&quot;
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
       <header className="bg-surface/90 backdrop-blur-md border-b border-border sticky top-0 z-20 w-full">
         <nav className="h-14 flex items-center justify-between px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto gap-3">
-          {/* Left: Mobile Menu + Brand + Desktop Search Trigger */}
+          {/* Left: Mobile Menu + Brand + Desktop Inline Search */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <Button
               type="button"
@@ -199,33 +337,58 @@ export default function TopNav({ onMenuClick }) {
               <span className="text-primaryText">Edu</span>Crate
             </Link>
 
-            {/* Desktop Command Search Trigger */}
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              className="hidden md:flex items-center justify-between gap-3 w-72 lg:w-80 h-9 px-3 rounded-md border border-input bg-canvas text-xs text-textMuted hover:bg-accent hover:text-foreground transition-colors"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search size={14} className="shrink-0" />
-                <span className="truncate">
-                  {searchValue ? `Search: "${searchValue}"` : 'Search notes, subjects, PYQs...'}
-                </span>
-              </span>
-              <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-card px-1.5 font-mono text-[10px] font-medium text-textMuted">
-                ⌘K
-              </kbd>
-            </button>
+            {/* Desktop Inline Search */}
+            <div className="relative hidden md:block w-72 lg:w-96" ref={desktopSearchRef}>
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" />
+              <Input
+                ref={desktopInputRef}
+                type="text"
+                value={inputValue}
+                onFocus={() => setSuggestionsOpen(true)}
+                onChange={(e) => handleSearch(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search notes, subjects, PYQs..."
+                aria-label="Search resources"
+                className="bg-canvas pl-9 pr-14 h-9 text-sm"
+              />
+              {inputValue ? (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-textMuted hover:text-foreground p-0.5 rounded"
+                  aria-label="Clear search"
+                >
+                  <X size={14} />
+                </button>
+              ) : (
+                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-5 select-none items-center rounded border border-border bg-card px-1.5 font-mono text-[10px] font-medium text-textMuted">
+                  ⌘K
+                </kbd>
+              )}
+              {renderSuggestionsDropdown()}
+            </div>
           </div>
 
-          {/* Right: Mobile Search Icon + Theme + Notifications + Account */}
+          {/* Right: Mobile Search Toggle + Theme + Notifications + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Button
               type="button"
-              variant="ghost"
+              variant={mobileSearchOpen ? 'secondary' : 'ghost'}
               size="icon-sm"
               className="md:hidden text-textMuted hover:text-foreground"
-              onClick={() => setCommandOpen(true)}
-              aria-label="Search resources"
+              onClick={() => {
+                setMobileSearchOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    window.setTimeout(() => mobileInputRef.current?.focus(), 0);
+                  } else {
+                    setSuggestionsOpen(false);
+                  }
+                  return next;
+                });
+              }}
+              aria-label="Toggle search bar"
+              aria-expanded={mobileSearchOpen}
             >
               <Search size={18} />
             </Button>
@@ -334,127 +497,38 @@ export default function TopNav({ onMenuClick }) {
             )}
           </div>
         </nav>
-      </header>
 
-      {/* Unified Command Search Dialog (Desktop Cmd+K & Mobile Search) */}
-      <CommandDialog
-        open={commandOpen}
-        onOpenChange={setCommandOpen}
-        commandProps={{ shouldFilter: !inputValue.trim() }}
-      >
-        <CommandInput
-          placeholder="Search notes, subjects, or PYQs..."
-          value={inputValue}
-          onValueChange={setInputValue}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && inputValue.trim() && suggestions.length === 0) {
-              commitSearch(inputValue);
-            }
-          }}
-        />
-        <CommandList>
-          {suggestionsLoading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs text-textMuted">
-              <Loader2 size={15} className="animate-spin text-primaryText" />
-              Searching repository...
+        {/* Mobile Inline Search Bar (expandable) */}
+        {mobileSearchOpen && (
+          <div className="px-3 pb-3 md:hidden" ref={mobileSearchRef}>
+            <div className="relative">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" />
+              <Input
+                ref={mobileInputRef}
+                type="text"
+                value={inputValue}
+                onFocus={() => setSuggestionsOpen(true)}
+                onChange={(e) => handleSearch(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search notes, subjects, PYQs..."
+                aria-label="Search PDFs"
+                className="bg-canvas pl-9 pr-9 h-9 text-sm"
+              />
+              {inputValue && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-textMuted hover:text-foreground p-0.5 rounded"
+                  aria-label="Clear search"
+                >
+                  <X size={14} />
+                </button>
+              )}
+              {renderSuggestionsDropdown()}
             </div>
-          ) : !inputValue.trim() ? (
-            <CommandGroup heading="Quick Navigation">
-              <CommandItem onSelect={() => { setCommandOpen(false); navigate('/'); }}>
-                <FileText size={15} className="mr-2 text-primaryText" />
-                Dashboard &amp; Semesters
-              </CommandItem>
-              <CommandItem onSelect={() => { setCommandOpen(false); navigate('/pyqs'); }}>
-                <FileQuestion size={15} className="mr-2 text-brass-foreground" />
-                2024 Scheme PYQ Hub
-              </CommandItem>
-              <CommandItem onSelect={() => { setCommandOpen(false); navigate('/syllabus'); }}>
-                <FileText size={15} className="mr-2 text-textMuted" />
-                Official Syllabus PDFs
-              </CommandItem>
-              <CommandItem onSelect={() => { setCommandOpen(false); navigate('/library'); }}>
-                <FolderHeart size={15} className="mr-2 text-primaryText" />
-                My Saved Library
-              </CommandItem>
-            </CommandGroup>
-          ) : suggestions.length === 0 ? (
-            <>
-              <div className="py-6 text-center text-xs text-textMuted">
-                No PDFs matched &quot;{inputValue.trim()}&quot;.
-              </div>
-              <CommandSeparator />
-              <CommandGroup>
-                <CommandItem onSelect={() => commitSearch(inputValue)} className="justify-center text-xs font-semibold text-primaryText">
-                  Search all resources for &quot;{inputValue.trim()}&quot;
-                </CommandItem>
-              </CommandGroup>
-            </>
-          ) : (
-            <>
-              {notesResults.length > 0 && (
-                <CommandGroup heading="Lecture Notes">
-                  {notesResults.map((item) => (
-                    <CommandItem
-                      key={`notes-${item._id}`}
-                      value={`notes ${item.title} ${item.subject} ${item.semester}`}
-                      onSelect={() => handleSelectSuggestion(item)}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <FileText size={15} className="text-primaryText shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-foreground truncate">{item.title}</p>
-                          <p className="text-[11px] text-textMuted truncate">{item.subject}</p>
-                        </div>
-                      </div>
-                      {item.semester && (
-                        <Badge variant="outline" className="text-[10px] shrink-0">
-                          {item.semester}
-                        </Badge>
-                      )}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {pyqResults.length > 0 && (
-                <CommandGroup heading="Question Papers (PYQs)">
-                  {pyqResults.map((item) => (
-                    <CommandItem
-                      key={`pyq-${item._id}`}
-                      value={`pyq ${item.title} ${item.subject} ${item.semester} ${item.year || ''}`}
-                      onSelect={() => handleSelectSuggestion(item)}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <FileQuestion size={15} className="text-brass-foreground shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-foreground truncate">{item.title}</p>
-                          <p className="text-[11px] text-textMuted truncate">
-                            {item.subject}{item.year ? ` • ${item.year}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                      {item.semester && (
-                        <Badge variant="brass" className="text-[10px] shrink-0">
-                          {item.semester}
-                        </Badge>
-                      )}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              <CommandSeparator />
-              <CommandGroup>
-                <CommandItem onSelect={() => commitSearch(inputValue)} className="justify-center text-xs font-semibold text-primaryText">
-                  View all results for &quot;{inputValue.trim()}&quot;
-                </CommandItem>
-              </CommandGroup>
-            </>
-          )}
-        </CommandList>
-      </CommandDialog>
+          </div>
+        )}
+      </header>
 
       {previewTarget && (
         previewTarget.isPyq ? (
