@@ -24,7 +24,7 @@ const createLocalFileId = () => `note-file-${Date.now()}-${nextLocalFileId++}`;
 /**
  * SemesterUploadModal
  *
- * Context-aware upload modal supporting bulk upload (up to 5 PDFs at a time)
+ * Context-aware upload modal supporting bulk upload (up to 10 PDFs at a time)
  * for study notes into a single selected semester and subject.
  *
  * Props:

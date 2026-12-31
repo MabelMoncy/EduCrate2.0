@@ -99,7 +99,7 @@ const loginLimiter = rateLimit({
 
 const uploadRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 25,                   // Supports multi-file bulk notes batches (up to 5 PDFs/batch) while preventing abuse
+  max: 50,                   // Supports multi-file bulk notes/PYQ batches (up to 10 PDFs/batch) while preventing abuse
   message: { message: 'Too many upload attempts from this IP. Please try again in 10 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -107,7 +107,7 @@ const uploadRateLimit = rateLimit({
 
 const perUserUploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 30,
+  max: 60,
   skip: (req) => !req.firebaseUser?.uid || Boolean(req.user && req.headers?.['x-admin-upload'] === 'true'),
   keyGenerator: (req) => `uid:${req.firebaseUser?.uid || 'anon'}`,
   message: { message: 'Too many uploads for your account. Please try again later.' },

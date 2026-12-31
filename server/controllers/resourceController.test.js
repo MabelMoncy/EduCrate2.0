@@ -198,11 +198,11 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     assert.match(err2.message, /Title is required/);
   });
 
-  it('MAX_BULK_NOTES_COUNT enforces 5 PDFs per batch', () => {
-    assert.equal(MAX_BULK_NOTES_COUNT, 5);
+  it('MAX_BULK_NOTES_COUNT enforces 10 PDFs per batch', () => {
+    assert.equal(MAX_BULK_NOTES_COUNT, 10);
   });
 
-  it('createPresignedUploadBatch rejects PYQ requests and enforces 1..5 PDF limit and single semester/subject validation', async () => {
+  it('createPresignedUploadBatch rejects PYQ requests and enforces 1..10 PDF limit and single semester/subject validation', async () => {
     const validFileMeta = { fileName: 'module1.pdf', fileSize: 1024, contentType: 'application/pdf' };
 
     // Rejects PYQ type
@@ -216,7 +216,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     assert.equal(resPyq.statusCode, 400);
     assert.match(errPyq.message, /only supported for study notes/);
 
-    // Rejects > 5 files
+    // Rejects > 10 files
     const resTooMany = makeRes();
     let errTooMany;
     await createPresignedUploadBatch(
@@ -226,14 +226,14 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
           type: 'notes',
           semester: 'S4',
           subject: 'PCCST403 - Operating Systems (PCC)',
-          files: Array.from({ length: 6 }, () => validFileMeta),
+          files: Array.from({ length: 11 }, () => validFileMeta),
         },
       },
       resTooMany,
       (e) => { errTooMany = e; }
     );
     assert.equal(resTooMany.statusCode, 400);
-    assert.match(errTooMany.message, /between 1 and 5 PDF notes/);
+    assert.match(errTooMany.message, /between 1 and 10 PDF notes/);
 
     // Rejects invalid subject for selected semester
     const resBadSubj = makeRes();
@@ -354,7 +354,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
       /^educrate\/pyq\/S4\/2024\/PCCST403_-_Operating_Systems__PCC_\//
     );
 
-    // Rejects > 5 PYQ files
+    // Rejects > 10 PYQ files
     const resTooMany = makeRes();
     let errTooMany;
     await createPresignedUploadBatch(
@@ -364,7 +364,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
           kind: 'pyq',
           semester: 'S4',
           subject: validSubject,
-          files: Array.from({ length: 6 }, () => ({
+          files: Array.from({ length: 11 }, () => ({
             fileName: 'OS_2024.pdf',
             fileSize: 1024,
             contentType: 'application/pdf',
@@ -376,7 +376,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
       (e) => { errTooMany = e; }
     );
     assert.equal(resTooMany.statusCode, 400);
-    assert.match(errTooMany.message, /between 1 and 5 PYQ PDFs/);
+    assert.match(errTooMany.message, /between 1 and 10 PYQ PDFs/);
 
     // Rejects invalid year in PYQ batch
     const resBadYear = makeRes();
@@ -431,7 +431,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     assert.match(errOver50.message, /between 1 byte and 50 MB/);
   });
 
-  it('registerDirectResourcesBatch rejects PYQ type, > 5 items, cross-subject storageKeys, and duplicate keys', async () => {
+  it('registerDirectResourcesBatch rejects PYQ type, > 10 items, cross-subject storageKeys, and duplicate keys', async () => {
     const validSubject = 'PCCST403 - Operating Systems (PCC)';
     const validPrefix = 'educrate/S4/notes/PCCST403_-_Operating_Systems__PCC_/';
 
@@ -453,7 +453,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
     assert.equal(resPyq.statusCode, 400);
     assert.match(errPyq.message, /only supported for study notes/);
 
-    // Rejects > 5 items
+    // Rejects > 10 items
     const resTooMany = makeRes();
     let errTooMany;
     await registerDirectResourcesBatch(
@@ -461,7 +461,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
         body: {
           semester: 'S4',
           subject: validSubject,
-          items: Array.from({ length: 6 }, (_, i) => ({
+          items: Array.from({ length: 11 }, (_, i) => ({
             title: `Mod ${i + 1}`,
             storageKey: `${validPrefix}${i}_mod.pdf`,
           })),
@@ -471,7 +471,7 @@ describe('resourceController — Soft-delete guards, bookmarks & upload validati
       (e) => { errTooMany = e; }
     );
     assert.equal(resTooMany.statusCode, 400);
-    assert.match(errTooMany.message, /between 1 and 5 PDF notes/);
+    assert.match(errTooMany.message, /between 1 and 10 PDF notes/);
 
     // Rejects storageKey belonging to a different semester/subject
     const resCrossFolder = makeRes();

@@ -35,7 +35,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const SEARCH_MAX_LENGTH = 200; // Prevent catastrophic-backtracking regex via long inputs
 const LIMIT_MAX = 100;         // Prevent full-table dumps via large limits
-const MAX_BULK_NOTES_COUNT = 5; // Maximum PDFs allowed in a single bulk notes upload
+const MAX_BULK_NOTES_COUNT = 10; // Maximum PDFs allowed in a single bulk notes upload
 const MAX_BOOKMARKS_PER_USER = 500; // Prevent unbounded Student document array growth
 
 const buildResourceQuery = ({ semester, isPinned, subject, type, search } = {}) => {
@@ -889,7 +889,7 @@ const validatePresignBatchPayload = (body) => {
   return storageKeys;
 };
 
-// ── @desc    Generate presigned B2 upload URLs for a bulk notes batch (1–5 PDFs)
+// ── @desc    Generate presigned B2 upload URLs for a bulk notes batch (1–10 PDFs)
 // ── @route   POST /api/storage/presign-upload-batch                         ────
 // ── @access  Authenticated admin or Firebase user                           ────
 const createPresignedUploadBatch = async (req, res, next) => {
@@ -1018,7 +1018,7 @@ const saveDirectBatchNote = async ({ item, semester, subject, isAdmin, actorId, 
   });
 };
 
-// ── @desc    Register a bulk batch of direct-to-B2 uploaded notes (1–5 PDFs)
+// ── @desc    Register a bulk batch of direct-to-B2 uploaded notes (1–10 PDFs)
 // ── @route   POST /api/resources/direct-batch                               ────
 // ── @access  Authenticated admin or Firebase user                           ────
 const registerDirectResourcesBatch = async (req, res, next) => {
