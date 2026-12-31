@@ -63,6 +63,6 @@
     "protobufjs": "^8.0.0",
     "react-router": "8.5.1",
     "minimatch": "^11.0.0",
-    "glob": "^14.0.0"
+    "glob": "^15.0.0"
   }
 }
