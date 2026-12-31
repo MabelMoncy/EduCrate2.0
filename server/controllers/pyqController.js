@@ -30,7 +30,7 @@ const sanitise = (str) => str.replace(/[^a-zA-Z0-9\-_]/g, '_');
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SEARCH_MAX_LENGTH = 200;
 
-export const MAX_BULK_PYQ_COUNT = 5;
+export const MAX_BULK_PYQ_COUNT = 10;
 const MIN_PYQ_YEAR = 2000;
 const MAX_PYQ_YEAR = 2100;
 const MAX_BOOKMARKS_PER_USER = 500;
@@ -526,7 +526,7 @@ const processDirectPYQBatch = async (
   }
 };
 
-// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as a student (1–5 PDFs, up to 50 MB each)
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as a student (1–10 PDFs, up to 50 MB each)
 // @route   POST /api/pyq/direct-batch
 // @access  Authenticated Student (protectUser)
 export const registerStudentDirectPYQBatch = async (req, res, next) =>
@@ -537,7 +537,7 @@ export const registerStudentDirectPYQBatch = async (req, res, next) =>
     shouldClearCache: false,
   });
 
-// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as an admin (1–5 PDFs, up to 50 MB each)
+// @desc    Register a bulk batch of direct-to-B2 uploaded PYQs as an admin (1–10 PDFs, up to 50 MB each)
 // @route   POST /api/pyq/admin/direct-batch
 // @access  Authenticated Admin (protectAdmin)
 export const registerAdminDirectPYQBatch = async (req, res, next) =>

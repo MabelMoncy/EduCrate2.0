@@ -206,6 +206,7 @@ export const getAllResources = async (params = {}, { signal } = {}) => {
 const DIRECT_UPLOAD_THRESHOLD_BYTES = 3.2 * 1024 * 1024;
 const MAX_UPLOAD_SIZE_BYTES = (Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 50) * 1024 * 1024;
 const BULK_UPLOAD_CONCURRENCY = 2;
+const DIRECT_NOTES_REGISTER_CHUNK_SIZE = 3;
 
 const directUploadToB2 = async (file, meta, { adminUpload = false } = {}) => {
   const presignHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
@@ -322,7 +323,7 @@ export const uploadResource = async (formData, { adminUpload = false } = {}) => 
 };
 
 /**
- * Uploads a batch of 1–5 PDF study notes for a single semester and subject.
+ * Uploads a batch of 1–10 PDF study notes for a single semester and subject.
  * Automatically watermarks each PDF, routes files <= 3.5 MB through multipart
  * upload (preserving server thumbnail generation), and batches files > 3.5 MB
  * through presigned direct-to-B2 upload + batch registration.
@@ -487,62 +488,67 @@ export const uploadNotesBatch = async ({ semester, subject, items, adminUpload =
       });
 
       if (uploadedLargeItems.length > 0) {
-        try {
-          const batchHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
-          if (adminUpload) batchHeaders['X-Admin-Upload'] = 'true';
+        const batchHeaders = await jsonHeaders({ csrf: true, auth: !adminUpload });
+        if (adminUpload) batchHeaders['X-Admin-Upload'] = 'true';
 
-          const regRes = await fetch(`${API_URL}/resources/direct-batch`, {
-            method: 'POST',
-            headers: batchHeaders,
-            credentials: 'include',
-            body: JSON.stringify({
-              semester,
-              subject,
-              type: 'notes',
-              items: uploadedLargeItems.map((it) => ({
-                title: it.title.trim(),
-                description: (it.description || '').trim(),
-                storageKey: it.storageKey,
-                uploadToken: it.uploadToken,
-              })),
-            }),
-          });
-          if (!regRes.ok && adminUpload) notifyIfAdminUnauthorized(regRes);
-
-          let regData = null;
+        // Register large notes in small chunks so student full-PDF verification
+        // stays well within Vercel serverless timeout and memory limits.
+        for (let start = 0; start < uploadedLargeItems.length; start += DIRECT_NOTES_REGISTER_CHUNK_SIZE) {
+          const chunk = uploadedLargeItems.slice(start, start + DIRECT_NOTES_REGISTER_CHUNK_SIZE);
           try {
-            regData = await regRes.json();
-          } catch {
-            regData = null;
-          }
+            const regRes = await fetch(`${API_URL}/resources/direct-batch`, {
+              method: 'POST',
+              headers: batchHeaders,
+              credentials: 'include',
+              body: JSON.stringify({
+                semester,
+                subject,
+                type: 'notes',
+                items: chunk.map((it) => ({
+                  title: it.title.trim(),
+                  description: (it.description || '').trim(),
+                  storageKey: it.storageKey,
+                  uploadToken: it.uploadToken,
+                })),
+              }),
+            });
+            if (!regRes.ok && adminUpload) notifyIfAdminUnauthorized(regRes);
 
-          if (Array.isArray(regData?.results) && regData.results.length === uploadedLargeItems.length) {
-            regData.results.forEach((resEntry, idx) => {
-              const targetItem = uploadedLargeItems[idx];
-              if (resEntry.status === 'fulfilled') {
-                updateItem(targetItem.id, {
-                  status: 'done',
-                  resource: resEntry.resource,
-                  error: null,
-                });
-              } else {
-                updateItem(targetItem.id, {
-                  status: 'error',
-                  error: resEntry.message || 'Failed to save uploaded note.',
-                });
-              }
-            });
-          } else if (!regRes.ok) {
-            const fallbackMsg = regData?.message || regData?.error || 'Failed to save uploaded notes.';
-            uploadedLargeItems.forEach((it) => {
-              updateItem(it.id, { status: 'error', error: fallbackMsg });
+            let regData = null;
+            try {
+              regData = await regRes.json();
+            } catch {
+              regData = null;
+            }
+
+            if (Array.isArray(regData?.results) && regData.results.length === chunk.length) {
+              regData.results.forEach((resEntry, idx) => {
+                const targetItem = chunk[idx];
+                if (resEntry.status === 'fulfilled') {
+                  updateItem(targetItem.id, {
+                    status: 'done',
+                    resource: resEntry.resource,
+                    error: null,
+                  });
+                } else {
+                  updateItem(targetItem.id, {
+                    status: 'error',
+                    error: resEntry.message || 'Failed to save uploaded note.',
+                  });
+                }
+              });
+            } else if (!regRes.ok) {
+              const fallbackMsg = regData?.message || regData?.error || 'Failed to save uploaded notes.';
+              chunk.forEach((it) => {
+                updateItem(it.id, { status: 'error', error: fallbackMsg });
+              });
+            }
+          } catch (err) {
+            const message = err.message || 'Failed to save uploaded notes.';
+            chunk.forEach((it) => {
+              updateItem(it.id, { status: 'error', error: message });
             });
           }
-        } catch (err) {
-          const message = err.message || 'Failed to save uploaded notes.';
-          uploadedLargeItems.forEach((it) => {
-            updateItem(it.id, { status: 'error', error: message });
-          });
         }
       }
     }
@@ -898,7 +904,7 @@ export const uploadPYQ = async (formData, { adminUpload = false } = {}) => {
 };
 
 /**
- * Uploads a batch of 1–5 PYQ PDFs for a single semester and subject, allowing a
+ * Uploads a batch of 1–10 PYQ PDFs for a single semester and subject, allowing a
  * per-file exam year. Watermarks each PDF, routes files <= 3.2 MB through
  * multipart upload (preserving server thumbnail generation), and batches files
  * > 3.2 MB (up to 50 MB) through presigned direct-to-B2 upload + batch registration.

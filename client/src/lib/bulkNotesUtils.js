@@ -1,5 +1,5 @@
-export const MAX_BULK_NOTES_FILES = 5;
-export const MAX_BULK_PYQ_FILES = 5;
+export const MAX_BULK_NOTES_FILES = 10;
+export const MAX_BULK_PYQ_FILES = 10;
 export const MAX_BULK_SYLLABUS_FILES = 10;
 export const MIN_PYQ_YEAR = 2000;
 export const MAX_PYQ_YEAR = 2100;

@@ -904,8 +904,8 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         };
       };
 
-      it('MAX_BULK_PYQ_COUNT is capped at 5', () => {
-        assert.equal(MAX_BULK_PYQ_COUNT, 5);
+      it('MAX_BULK_PYQ_COUNT is capped at 10', () => {
+        assert.equal(MAX_BULK_PYQ_COUNT, 10);
       });
 
       it('registerStudentDirectPYQBatch registers multi-year large PDFs as pending student uploads and strips HTML', async () => {
@@ -1012,8 +1012,8 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
         assert.equal(createdDocs[0].fileSize, '20.00 MB');
       });
 
-      it('rejects > 5 items, cross-folder/year storageKeys, and duplicate storageKeys', async () => {
-        // > 5 items
+      it('rejects > 10 items, cross-folder/year storageKeys, and duplicate storageKeys', async () => {
+        // > 10 items
         const resTooMany = makeRes();
         let errTooMany;
         await registerStudentDirectPYQBatch(
@@ -1022,7 +1022,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
             body: {
               semester: 'S4',
               subject: validSubject,
-              items: Array.from({ length: 6 }, (_, i) => ({
+              items: Array.from({ length: 11 }, (_, i) => ({
                 title: `Paper ${i}`,
                 year: 2024,
                 storageKey: `educrate/pyq/S4/2024/${safeSubj}/${i}_p.pdf`,
@@ -1033,7 +1033,7 @@ describe('pyqController — Content Sanitization & Stored XSS Prevention', () =>
           (e) => { errTooMany = e; }
         );
         assert.equal(resTooMany.statusCode, 400);
-        assert.match(errTooMany.message, /between 1 and 5 PYQ PDFs/);
+        assert.match(errTooMany.message, /between 1 and 10 PYQ PDFs/);
 
         // Mismatched year in storageKey
         const resWrongYear = makeRes();
